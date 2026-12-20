@@ -1,0 +1,138 @@
+// ============================================================================
+//  面板控制器：向 worker 要报表，按状态渲染；所有交互走 data-act 委托
+//  面板只做展示和筛选，读文件、联网、开终端都在 worker 里
+// ============================================================================
+import { mainView } from './views.js'
+import { settingsView } from './settings.js'
+
+const host = globalThis.orca
+const app = document.getElementById('app')
+const PREFS = 'orca-usage-panel.prefs.v1'
+
+const S = {
+  // 时间段每次打开都从「今天」开始，不记忆；day 是 'YYYY-MM-DD'，calMonth 是月历正在看的 'YYYY-MM'
+  view: 'main', unit: 'tok', range: 'today', day: null, calOpen: false, calMonth: null,
+  offDev: {}, offSrc: {}, srcOpen: false, pick: -1, kind: 'all', more: false,
+  sync: { syncing: false, machines: [], syncedAt: null }, showStrip: false,
+  editing: null, priceDiff: null, priceStatus: null
+}
+let R = null
+
+function request(name, input) {
+  if (host && host.plugin && host.plugin.request) return host.plugin.request(name, input || {}, { timeoutMs: 120000 })
+  if (globalThis.__PREVIEW__) return globalThis.__PREVIEW__(name, input)
+  return Promise.reject(new Error('Orca 不可用'))
+}
+
+function loadPrefs() {
+  try { const p = JSON.parse(localStorage.getItem(PREFS) || '{}'); S.kind = p.kind || S.kind; S.srcOpen = !!p.srcOpen } catch { /* 隐私模式等 */ }
+}
+function savePrefs() {
+  try { localStorage.setItem(PREFS, JSON.stringify({ kind: S.kind, srcOpen: S.srcOpen })) } catch { /* 忽略 */ }
+}
+
+function render() {
+  if (!R) { app.innerHTML = '<div class="empty pad">正在读取用量…</div>'; return }
+  if (!R.days.length) { app.innerHTML = '<div class="empty pad">还没有读到用量。</div>'; return }
+  const y = window.scrollY
+  app.innerHTML = S.view === 'settings' ? settingsView(R, S) : mainView(R, S)
+  window.scrollTo(0, y)
+}
+
+async function load() {
+  try {
+    const res = await request('usage.get')
+    R = res.report
+    S.unit = res.unit || S.unit
+    S.sync.syncing = res.syncing
+    S.sync.syncedAt = res.syncedAt
+    if (!S.sync.machines.length) S.sync.machines = R.machines
+  } catch (e) {
+    app.innerHTML = `<div class="empty pad">读取失败：${String(e.message || e)}</div>`
+    return
+  }
+  render()
+}
+
+async function loadPriceStatus() {
+  try { S.priceStatus = await request('prices.status') } catch { S.priceStatus = null }
+  render()
+}
+
+// ---------------------------------------------------------------- 交互 ----
+const ACTIONS = {
+  unit: (v) => { S.unit = v; request('unit.set', { unit: v }) },
+  range: (v) => { S.range = v; S.day = null; S.pick = -1; S.calOpen = false },
+  // 选某一天：月历格子、7/30 天的柱子都走这里；空值表示今天
+  day: (v) => { S.range = v ? 'day' : 'today'; S.day = v || null; S.pick = -1; S.calOpen = false; if (v) S.calMonth = v.slice(0, 7) },
+  cal: () => { S.calOpen = !S.calOpen; if (!S.calMonth && R) S.calMonth = (S.day || R.days[R.days.length - 1]).slice(0, 7) },
+  calMonth: (v) => {
+    const [y, m] = S.calMonth.split('-').map(Number)
+    const d = new Date(y, m - 1 + Number(v), 1)
+    S.calMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+  },
+  kind: (v) => { S.kind = v },
+  pick: (v, el) => { const i = Number(el.dataset.i); S.pick = S.pick === i ? -1 : i },
+  dev: (v) => { S.offDev = { ...S.offDev, [v]: !S.offDev[v] } },
+  src: (v) => { S.offSrc = { ...S.offSrc, [v]: !S.offSrc[v] } },
+  srcOpen: () => { S.srcOpen = !S.srcOpen },
+  more: () => { S.more = !S.more },
+  view: (v) => { S.view = v; S.editing = null; if (v === 'settings') loadPriceStatus(); window.scrollTo(0, 0) },
+  refresh: () => { if (S.sync.syncing) return; S.sync.syncing = true; S.showStrip = true; request('usage.refresh') },
+  closeStrip: () => { S.showStrip = false },
+  include: async (v, el) => { await request('filter.set', { key: v, included: el.checked }); await load() },
+  edit: (v) => { S.editing = v },
+  closeEdit: () => { S.editing = null },
+  saveEdit: async () => {
+    const price = {}
+    for (const input of app.querySelectorAll('.edit input[data-field]')) {
+      const x = input.value.trim()
+      price[input.dataset.field] = x === '' ? null : Number(x)
+    }
+    if (price.in === null || Number.isNaN(price.in)) return
+    await request('prices.set', { model: S.editing, price })
+    S.editing = null
+    await load()
+  },
+  clearEdit: async () => { await request('prices.set', { model: S.editing, price: null }); S.editing = null; await load() },
+  priceRefresh: async () => {
+    S.priceDiff = { loading: true }
+    render()
+    try { S.priceDiff = await request('prices.refresh') } catch (e) { S.priceDiff = { rows: [], errors: { all: e.message } } }
+    render()
+  },
+  priceApply: async () => { await request('prices.apply'); S.priceDiff = { applied: true }; await load(); loadPriceStatus() },
+  priceDiscard: () => { request('prices.discard'); S.priceDiff = null }
+}
+
+app.addEventListener('click', async (ev) => {
+  const el = ev.target.closest('[data-act]')
+  if (!el || el.tagName === 'INPUT') return
+  const fn = ACTIONS[el.dataset.act]
+  if (!fn) return
+  await fn(el.dataset.v, el)
+  savePrefs()
+  render()
+})
+
+app.addEventListener('change', async (ev) => {
+  const el = ev.target
+  if (el.tagName !== 'INPUT' || !el.dataset.act) return
+  await ACTIONS[el.dataset.act](el.dataset.v, el)
+  render()
+})
+
+// ---------------------------------------------------------------- 推送 ----
+if (host && host.plugin && host.plugin.on) {
+  host.plugin.on('sync.progress', (p) => {
+    S.sync.syncing = p.syncing
+    S.sync.machines = p.machines
+    if (!p.syncing) S.sync.syncedAt = Date.now()
+    render()
+  })
+  host.plugin.on('usage.changed', () => load())
+}
+
+loadPrefs()
+render()
+load()

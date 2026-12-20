@@ -1,0 +1,135 @@
+// ============================================================================
+//  Orca 通道：在远程环境的某个工作区里开一个后台终端，跑采集脚本，再把输出读回来
+//
+//  插件宿主 API 只看得到本机这一个 Orca 运行时；配对的远程环境
+//  要经 Orca 自己的 CLI：`orca terminal create/read/close --environment <环境>`，走的是 Orca 的连接。
+//
+//  终端里敲的只有一行 `printf %s <base64> | base64 -d | sh`，所以 zsh / bash / fish 都一样。
+//  sh 脚本：找 node（Orca 远程运行时自带的 ~/.orca-remote/runtimes/*/bin/node，没有再用 PATH 里的）
+//         → 采集脚本按哈希缓存在 ~/.cache/orca-usage-panel → 运行，按页打印结果
+// ============================================================================
+import { execFile } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { gunzipSync } from 'node:zlib'
+import { COLLECTOR_B64, COLLECTOR_HASH } from './payload.mjs'
+
+const TAG = '@@OUP'
+const POLL_MS = 1000
+const TIMEOUT_MS = 180_000
+
+const NODE = [
+  // 优先用 Orca 远程运行时自带的 Node（版本够新，有 node:sqlite 和 zstd），没有再用 PATH 里的
+  'N=$(ls -d "$HOME"/.orca-remote/runtimes/*/bin/node 2>/dev/null | tail -n 1)',
+  '[ -n "$N" ] || N=$(command -v node 2>/dev/null)',
+  '[ -n "$N" ] || { echo "@@""OUP $NONCE ERROR 这台机器上找不到 Node"; exit 0; }',
+  'D="$HOME/.cache/orca-usage-panel"; F="$D/collector-' + COLLECTOR_HASH + '.cjs"; mkdir -p "$D"'
+].join('\n')
+
+const script = (nonce, body) => `NONCE=${nonce}\n${NODE}\n${body}\n`
+
+function runScript(nonce, tz) {
+  const install = `[ -f "$F" ] || "$N" -e 'require("fs").writeFileSync(process.argv[1], require("zlib").gunzipSync(Buffer.from(process.argv[2], "base64")))' "$F" '${COLLECTOR_B64}'`
+  return script(nonce, `${install}\n"$N" "$F" run ${nonce} '${tz.replace(/[^\w/+-]/g, '')}'`)
+}
+
+const pageScript = (nonce, k) => script(nonce, `"$N" "$F" page ${nonce} ${k}`)
+export const typed = (sh) => `printf %s ${Buffer.from(sh).toString('base64')} | base64 -d | sh`
+
+// ---- 在终端输出里找第 k 页；没打印完返回 null ----
+export function parsePage(lines, nonce, k) {
+  const err = lines.find((l) => l.startsWith(`${TAG} ${nonce} ERROR`))
+  if (err) throw new Error(err.slice(`${TAG} ${nonce} ERROR `.length).trim() || '采集失败')
+  const begin = lines.findIndex((l) => l.startsWith(`${TAG} ${nonce} BEGIN ${k} `))
+  const end = lines.findIndex((l) => l.startsWith(`${TAG} ${nonce} END ${k}`))
+  if (begin < 0 || end < begin) return null
+  const pages = Number(lines[begin].trim().split(/\s+/)[5]) || 1
+  // 终端可能把长行折成几行：只留 base64 字符再拼起来
+  return { pages, text: lines.slice(begin + 1, end).join('').replace(/[^A-Za-z0-9+/=]/g, '') }
+}
+
+export function decode(text) {
+  return JSON.parse(gunzipSync(Buffer.from(text, 'base64')).toString('utf8'))
+}
+
+// ============================================================================
+//  传输：Orca CLI（真用）/ 任意实现了 create·read·close 的对象（测试用）
+// ============================================================================
+export function orcaCli() {
+  const candidates = [
+    process.env.ORCA_CLI,
+    process.resourcesPath && join(process.resourcesPath, 'bin', 'orca'),
+    '/Applications/Orca.app/Contents/Resources/bin/orca',
+    join(process.env.HOME || '', 'Applications', 'Orca.app', 'Contents', 'Resources', 'bin', 'orca')
+  ].filter(Boolean)
+  return candidates.find((p) => existsSync(p)) || 'orca'
+}
+
+export function cliRun(args, { cli = orcaCli(), timeout = 60_000 } = {}) {
+  return new Promise((resolve, reject) => {
+    execFile(cli, [...args, '--json'], { timeout, maxBuffer: 64 * 1024 * 1024, env: process.env }, (error, stdout) => {
+      let out = null
+      try { out = JSON.parse(stdout) } catch { /* 不是 JSON */ }
+      if (out && out.ok) return resolve(out.result)
+      reject(new Error((out && out.error && out.error.message) || (error && error.message) || 'orca CLI 失败'))
+    })
+  })
+}
+
+export function cliTransport(envId, worktreeId) {
+  const env = ['--environment', envId]
+  const cursors = {}
+  return {
+    async create(command) {
+      const r = await cliRun(['terminal', 'create', ...env, '--worktree', `id:${worktreeId}`, '--title', '用量采集', '--command', command])
+      return r.terminal.handle
+    },
+    // 不带游标的读取最多给 ~500 行尾巴；从 0 开始按游标往后读，读到的行不重叠，攒起来就是全部输出
+    async read(handle) {
+      const seen = (cursors[handle] = cursors[handle] || { at: '0', lines: [] })
+      for (let i = 0; i < 50; i++) {
+        const t = (await cliRun(['terminal', 'read', ...env, '--terminal', handle, '--cursor', seen.at, '--limit', '5000'])).terminal
+        seen.lines.push(...(t.tail || []))
+        const moved = t.nextCursor !== seen.at
+        seen.at = t.nextCursor
+        if (!t.limited || !moved) break
+      }
+      return seen.lines
+    },
+    close(handle) { delete cursors[handle]; return cliRun(['terminal', 'close', ...env, '--terminal', handle]).catch(() => {}) }
+  }
+}
+
+// 环境里随便挑一个工作区（终端必须开在工作区里）；一个都没有返回 null
+export async function firstWorktree(envId) {
+  const r = await cliRun(['worktree', 'list', '--environment', envId, '--limit', '5'])
+  const ws = r.worktrees || []
+  return ws.length ? ws[0].id : null
+}
+
+async function runInTerminal(t, sh, nonce, k, signal) {
+  const handle = await t.create(typed(sh))
+  try {
+    const until = Date.now() + TIMEOUT_MS
+    while (Date.now() < until) {
+      if (signal && signal.aborted) throw new Error('已取消')
+      await sleep(POLL_MS)
+      const page = parsePage(await t.read(handle), nonce, k)
+      if (page) return page
+    }
+    throw new Error('超时')
+  } finally {
+    t.close(handle)
+  }
+}
+
+export async function collectRemote(transport, { tz, signal } = {}) {
+  const nonce = randomBytes(6).toString('hex')
+  const first = await runInTerminal(transport, runScript(nonce, tz), nonce, 0, signal)
+  let text = first.text
+  for (let k = 1; k < first.pages; k++) text += (await runInTerminal(transport, pageScript(nonce, k), nonce, k, signal)).text
+  return decode(text)
+}
+
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)) }

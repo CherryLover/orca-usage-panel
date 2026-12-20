@@ -1,0 +1,172 @@
+// ============================================================================
+//  采集入口：在一台机器上跑一遍，产出这台机器的用量摘要
+//
+//    问 Orca（用过哪些 provider、账号目录、会话名、Bot）
+//      → 每个 provider 找读取器，按账号目录读原生记录（按文件缓存，只读新增的字节）
+//      → 全局去重 → 按 Orca 主机所在时区分到 天 × 小时 × provider × 模型
+//
+//  同一份代码：Orca 主机上由插件 worker 直接 import；远程机器上被打包成脚本经终端运行
+// ============================================================================
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { homedir, hostname } from 'node:os'
+import { basename, dirname, join } from 'node:path'
+import { readOrca } from './orca-db.mjs'
+import { READERS } from './readers/index.mjs'
+import { readNewLines, stat } from './util.mjs'
+
+const CACHE_VERSION = 1
+const MIN_SESSION_TOKENS = 1000
+
+export async function collect({ home = homedir(), tz = 'UTC', cacheFile = defaultCache(home) } = {}) {
+  const orca = await readOrca(home)
+  const cache = loadCache(cacheFile)
+  const providers = {}
+  const units = []
+  const used = new Set(orca.records.map((r) => r.provider))
+
+  for (const id of new Set([...used, ...Object.keys(READERS)])) {
+    const reader = READERS[id]
+    if (!reader) { providers[id] = { status: 'no-reader', orcaSessions: count(orca.records, id) }; continue }
+    const roots = rootsFor(reader, home, orca)
+    const files = [...new Set(roots.flatMap((r) => reader.files(r)))]
+    if (!files.length && !used.has(id)) continue
+    providers[id] = { status: files.length ? 'ok' : 'no-data', roots, files: files.length, orcaSessions: count(orca.records, id) }
+    for (const f of files) units.push(await readFile(reader, f, cache))
+  }
+  saveCache(cacheFile, cache, units)
+  return summarize({ orca, providers, units, tz })
+}
+
+function defaultCache(home) { return join(home, '.cache', 'orca-usage-panel', `collect-v${CACHE_VERSION}.json`) }
+function count(records, id) { return records.filter((r) => r.provider === id).length }
+
+// 账号目录：读取器自己的默认目录 + Orca 记下的每个账号目录（多账号时不止一个）
+function rootsFor(reader, home, orca) {
+  const fromOrca = orca.records.filter((r) => r.provider === reader.id && r.home).map((r) => r.home)
+  return [...new Set([...reader.defaultHomes(home, orca.dirs), ...fromOrca].filter(Boolean))]
+}
+
+// ---- 单个文件：没变就用缓存；追加写的 jsonl 只读新增部分 ----
+async function readFile(reader, path, cache) {
+  const s = stat(path)
+  const old = cache.files[path]
+  if (old && s && old.size === s.size && old.mtime === s.mtime) return { provider: reader.id, path, ...old }
+  if (reader.mode === 'file') {
+    const st = await reader.read(path, s ? s.mtime : Date.now())
+    return { provider: reader.id, path, size: s.size, mtime: s.mtime, st }
+  }
+  const resume = old && s && s.size > old.size
+  const st = resume ? old.st : { sid: null, proj: null, title: null, entries: [] }
+  const { lines, offset } = readNewLines(path, resume ? old.offset : 0, s ? s.size : 0)
+  reader.parse(lines, st)
+  return { provider: reader.id, path, size: s.size, mtime: s.mtime, offset, st }
+}
+
+function loadCache(file) {
+  try {
+    const c = JSON.parse(readFileSync(file, 'utf8'))
+    if (c.v === CACHE_VERSION) return c
+  } catch { /* 第一次跑或缓存损坏：从头读 */ }
+  return { v: CACHE_VERSION, files: {} }
+}
+
+function saveCache(file, cache, units) {
+  const files = {}
+  for (const u of units) files[u.path] = { size: u.size, mtime: u.mtime, offset: u.offset, st: u.st }
+  try {
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file + '.tmp', JSON.stringify({ v: CACHE_VERSION, files }))
+    renameSync(file + '.tmp', file)
+  } catch { /* 缓存写不了只影响下次速度 */ }
+  cache.files = files
+}
+
+// ============================================================================
+//  汇总：去重、分桶、会话、Bot
+// ============================================================================
+function summarize({ orca, providers, units, tz }) {
+  const bucket = bucketer(tz)
+  const seen = new Set()
+  const cells = new Map()
+  const bySid = new Map()
+  for (const u of units) {
+    // 子代理的记录带着父会话的 sessionId：并进父会话，会话明细按 Orca 的对话算
+    const sid = u.st.sid || basename(u.path).replace(/\.\w+$/, '')
+    const s = session(bySid, u, sid)
+    for (const e of u.st.entries) {
+      if (e[0]) { if (seen.has(e[0])) continue; seen.add(e[0]) }
+      if (!(e[1] > 0)) continue
+      const v = e.slice(3, 8)
+      const total = v[0] + v[1] + v[2] + v[3] + v[4]
+      if (!total) continue
+      const model = e[2] || '?'
+      const [day, hour] = bucket(e[1]).split('|')
+      const key = `${day}|${hour}|${u.provider}|${model}`
+      const c = cells.get(key) || [0, 0, 0, 0, 0]
+      const d = s.days[day] || (s.days[day] = [0, 0, 0, 0, 0])
+      for (let k = 0; k < 5; k++) { c[k] += v[k]; d[k] += v[k] }
+      cells.set(key, c)
+      s.models[model] = (s.models[model] || 0) + total
+      s.total += total
+      s.last = Math.max(s.last, e[1])
+    }
+  }
+  const sessions = [...bySid.values()].filter((s) => s.total >= MIN_SESSION_TOKENS).map((s) => ({
+    p: s.p, sid: s.sid, title: s.title, proj: s.proj, last: s.last, days: s.days,
+    model: Object.keys(s.models).sort((a, b) => s.models[b] - s.models[a])[0]
+  }))
+  linkOrca(sessions, orca)
+  return {
+    v: 1,
+    machine: { hostname: hostname(), platform: process.platform },
+    tz,
+    generatedAt: Date.now(),
+    orca: { dirs: orca.dirs, catalog: orca.catalog },
+    providers,
+    cells: [...cells].map(([k, v]) => { const [day, hour, p, m] = k.split('|'); return [day, Number(hour), p, m, ...v] }),
+    sessions,
+    bots: orca.bots.map(({ id, name, agent, tasks }) => ({ id, name, agent, tasks }))
+  }
+}
+
+function session(map, u, sid) {
+  const key = `${u.provider}|${sid}`
+  let s = map.get(key)
+  if (!s) map.set(key, (s = { p: u.provider, sid, title: null, proj: null, days: {}, models: {}, total: 0, last: 0 }))
+  // 标题、项目优先取主记录（文件名就是会话 id 的那个），子代理的第一句话不算
+  const main = basename(u.path).startsWith(sid)
+  if (u.st.title && (main || !s.title)) s.title = u.st.title
+  if (u.st.proj && (main || !s.proj)) s.proj = basename(u.st.proj)
+  return s
+}
+
+// 会话名、Orca 记的模型、所属 Bot：按原生会话 id 对上 Orca 的会话记录
+function linkOrca(sessions, orca) {
+  const byNative = new Map()
+  for (const r of orca.records) for (const n of r.natives) byNative.set(n, r)
+  const botOf = new Map()
+  for (const b of orca.bots) for (const s of b.orcaSessions) botOf.set(s, b.id)
+  for (const s of sessions) {
+    const r = byNative.get(s.sid)
+    if (!r) continue
+    s.name = r.name || null
+    s.orcaModel = r.model || null
+    if (botOf.has(r.orcaId)) s.bot = botOf.get(r.orcaId)
+  }
+}
+
+// 时间戳 → "YYYY-MM-DD|H"（Orca 主机的时区）。同一刻钟只算一次（兼容半小时时区）
+function bucketer(tz) {
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' })
+  const memo = new Map()
+  return (ms) => {
+    const h = Math.floor(ms / 900000)
+    let v = memo.get(h)
+    if (!v) {
+      const p = Object.fromEntries(fmt.formatToParts(new Date(h * 900000)).map((x) => [x.type, x.value]))
+      v = `${p.year}-${p.month}-${p.day}|${Number(p.hour)}`
+      memo.set(h, v)
+    }
+    return v
+  }
+}

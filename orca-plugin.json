@@ -1,0 +1,59 @@
+{
+  "manifestVersion": 2,
+  "id": "multi-machine-usage",
+  "name": "多设备用量",
+  "version": "0.1.0",
+  "execution": "trusted-worker",
+  "description": "把 Orca 连着的每台机器上的 Token 用量合在一个面板里：今日概览、趋势、活动热力图、模型和会话明细，可切换按 API 标价估算的费用。provider 和模型由 Orca 自己发现，不写死。",
+  "author": {
+    "name": "CherryLover",
+    "url": "https://github.com/CherryLover"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/CherryLover/orca-usage-panel",
+  "engines": {
+    "orca": ">=1.4.300"
+  },
+  "pluginApi": 1,
+  "main": "src/worker/index.mjs",
+  "contributes": {
+    "panels": [
+      {
+        "id": "usage",
+        "title": "用量",
+        "icon": "bar-chart-3",
+        "entry": "panel/index.html",
+        "whenHidden": "keep"
+      }
+    ],
+    "commands": [
+      {
+        "id": "toggleSidebar",
+        "title": "多设备用量：显示或隐藏右侧边栏",
+        "action": "sidebar.right.toggle"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "today",
+        "text": "今日 —",
+        "icon": "bar-chart-3",
+        "tooltip": "多设备用量",
+        "command": "toggleSidebar"
+      }
+    ],
+    "events": [
+      {
+        "on": "agent.status.changed"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "agent:read"
+    }
+  ]
+}

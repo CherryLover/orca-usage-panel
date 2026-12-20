@@ -1,0 +1,201 @@
+// ============================================================================
+//  Worker 组合根：唯一同时认识 Orca 和采集/报表的文件
+//
+//    发现设备 → 本机直接采集 / 远程经 Orca 终端采集 → 存下摘要（连不上时用上次的）
+//      → 按价格表算费用 → 面板请求时给数据集，状态栏显示今天的量
+//
+//  触发：启动时一次、之后每 15 分钟一次、面板点刷新、本机 agent 跑完一轮（只刷本机）
+// ============================================================================
+import { collect } from '../collect/main.mjs'
+import { cliTransport, collectRemote, firstWorktree } from './channel.mjs'
+import { discoverMachines } from './machines.mjs'
+import { createPriceBook } from './prices.mjs'
+import { buildReport, providerName } from './report.mjs'
+
+const SYNC_MS = 15 * 60 * 1000
+const AGENT_SETTLE_MS = 5000
+const STATUS_ID = 'today'
+
+let worker = null
+
+export default function activate(orca) {
+  worker = start(orca)
+}
+
+// 默认依赖：本机直接采集；远程环境经 Orca CLI 开终端。测试时换成假的
+const DEFAULTS = {
+  discover: () => discoverMachines(),
+  collectLocal: (tz) => collect({ tz }),
+  async collectEnv(envId, tz) {
+    const wt = await firstWorktree(envId)
+    if (!wt) { const e = new Error('Orca 里这台没有任何工作区，开不了终端'); e.code = 'no-workspace'; throw e }
+    return collectRemote(cliTransport(envId, wt), { tz })
+  }
+}
+
+export async function deactivate() {
+  await (worker && worker.stop())
+  worker = null
+}
+
+export function start(orca, deps = DEFAULTS) {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+  const store = storage(orca)
+  const prices = createPriceBook(store, { log: (m) => orca.log(m) })
+  const state = { machines: [], syncing: false, syncedAt: null, timer: null, agentTimer: null, stopped: false }
+
+  // ---------------------------------------------------------------- 同步 ----
+  async function loadMachines() {
+    const found = await deps.discover()
+    const saved = (await store.get('machines')) || {}
+    const old = new Map(state.machines.map((m) => [m.id, m]))
+    state.machines = found.map((m) => ({ ...(saved[m.id] || {}), ...(old.get(m.id) || {}), ...m, status: (old.get(m.id) || {}).status || 'idle' }))
+  }
+
+  async function persist() {
+    const saved = {}
+    for (const m of state.machines) if (m.summary) saved[m.id] = { summary: m.summary, syncedAt: m.syncedAt, name: m.name }
+    await store.set('machines', saved)
+  }
+
+  async function syncOne(m) {
+    m.status = 'syncing'
+    progress()
+    try {
+      m.summary = m.kind === 'local' ? await deps.collectLocal(tz) : await deps.collectEnv(m.envId, tz)
+      m.syncedAt = Date.now()
+      m.status = 'ok'
+      m.error = null
+    } catch (e) {
+      m.status = e.code === 'no-workspace' ? 'no-workspace' : 'error'
+      m.error = e.message
+      orca.log(`${m.name || m.id} 同步失败：${e.message}`)
+    }
+    progress()
+  }
+
+  async function sync({ only } = {}) {
+    if (state.syncing) return false
+    state.syncing = true
+    try {
+      if (!only) await loadMachines()
+      const excluded = (await store.get('excluded')) || {}
+      const targets = state.machines.filter((m) => (!only || m.id === only) && !excluded[`m:${m.id}`])
+      await Promise.all(targets.map(syncOne))
+      state.syncedAt = Date.now()
+      await persist()
+      await autoPrices()
+      orca.panels.post('usage.changed', { at: state.syncedAt })
+      await statusBar()
+    } catch (e) {
+      orca.log(`同步失败：${e.message}`)
+    } finally {
+      state.syncing = false
+      progress()
+    }
+    return true
+  }
+
+  function progress() {
+    try {
+      orca.panels.post('sync.progress', { syncing: state.syncing, machines: state.machines.map(({ id, name, kind, status, error, syncedAt }) => ({ id, name, kind, status, error, syncedAt })) })
+    } catch { /* 没有打开的面板 */ }
+  }
+
+  async function autoPrices() {
+    try { if (await prices.autoRefresh(modelsInUse())) orca.log('价格已自动更新') } catch (e) { orca.log(`价格自动更新失败：${e.message}`) }
+  }
+
+  function modelsInUse() {
+    const set = new Set()
+    for (const m of state.machines) if (m.summary) for (const c of m.summary.cells) set.add(c[3])
+    return [...set]
+  }
+
+  // ---------------------------------------------------------------- 报表 ----
+  async function report() {
+    const excluded = (await store.get('excluded')) || {}
+    return buildReport({ machines: state.machines, price: await prices.resolver(), tz, excluded })
+  }
+
+  async function statusBar() {
+    try {
+      const r = await report()
+      const unit = (await store.get('unit')) || 'tok'
+      const last = r.days.length - 1
+      const per = r.machines.filter((m) => m.included).map((m) => {
+        let tok = 0, usd = 0
+        for (const [k, c] of Object.entries(r.combos)) if (k.startsWith(m.id + '|')) { tok += c.tok[last]; usd += c.usd[last] }
+        return { name: m.name, tok, usd, status: m.status }
+      })
+      const tok = per.reduce((a, x) => a + x.tok, 0)
+      const usd = per.reduce((a, x) => a + x.usd, 0)
+      const lines = per.sort((a, b) => b.tok - a.tok).map((x) => `${x.name}  ${short(x.tok)}${tok ? `  ${Math.round((x.tok / tok) * 100)}%` : ''}${x.status === 'error' ? '  （连不上，显示上次数据）' : ''}`)
+      await orca.host.call('statusBar.update', {
+        id: STATUS_ID,
+        text: unit === 'usd' ? `今日 ≈$${Math.round(usd)}` : `今日 ${short(tok)}`,
+        tone: per.some((x) => x.status === 'error') ? 'warning' : 'neutral',
+        tooltip: [`今天 ${short(tok)} · ≈$${usd.toFixed(2)}`, ...lines].join('\n')
+      })
+    } catch (e) {
+      orca.log(`状态栏更新失败：${e.message}`)
+    }
+  }
+
+  // ---------------------------------------------------------------- 面板 ----
+  orca.panels.handle('usage.get', async () => ({ report: await report(), syncing: state.syncing, syncedAt: state.syncedAt, unit: (await store.get('unit')) || 'tok' }))
+  orca.panels.handle('usage.refresh', async () => { sync(); return { started: true } })
+  orca.panels.handle('unit.set', async ({ unit }) => { await store.set('unit', unit === 'usd' ? 'usd' : 'tok'); statusBar(); return { ok: true } })
+  orca.panels.handle('filter.set', async ({ key, included }) => {
+    const excluded = (await store.get('excluded')) || {}
+    if (included) delete excluded[key]
+    else excluded[key] = true
+    await store.set('excluded', excluded)
+    statusBar()
+    return { excluded }
+  })
+  orca.panels.handle('prices.status', async () => ({ ...(await prices.status()), rows: (await report()).prices }))
+  orca.panels.handle('prices.refresh', async () => prices.refresh(modelsInUse()))
+  orca.panels.handle('prices.apply', async () => { await prices.apply(); statusBar(); orca.panels.post('usage.changed', { at: Date.now() }); return { ok: true } })
+  orca.panels.handle('prices.discard', async () => { prices.discard(); return { ok: true } })
+  orca.panels.handle('prices.set', async ({ model, price }) => { await prices.setManual(model, price || null); statusBar(); orca.panels.post('usage.changed', { at: Date.now() }); return { ok: true } })
+
+  // ---------------------------------------------------------------- 事件 ----
+  try {
+    orca.events.on('agent.status.changed', (e) => {
+      if (state.stopped || !(e && (e.state === 'done' || (e.mainAgent && e.mainAgent.state === 'done')))) return
+      clearTimeout(state.agentTimer)
+      state.agentTimer = setTimeout(() => sync({ only: 'local' }), AGENT_SETTLE_MS)
+    })
+  } catch (e) { orca.log(`agent 事件不可用：${e.message}`) }
+
+  const tick = async () => {
+    await sync()
+    if (!state.stopped) state.timer = setTimeout(tick, SYNC_MS)
+  }
+  ;(async () => { await loadMachines(); await statusBar(); tick() })()
+
+  return {
+    async stop() {
+      state.stopped = true
+      clearTimeout(state.timer)
+      clearTimeout(state.agentTimer)
+    }
+  }
+}
+
+function storage(orca) {
+  return {
+    async get(key) { try { return (await orca.host.call('storage.get', { key })).value } catch { return null } },
+    async set(key, value) { await orca.host.call('storage.set', { key, value }) }
+  }
+}
+
+function short(n) {
+  if (n >= 1e9) return `${(n / 1e9).toFixed(n >= 1e10 ? 1 : 2).replace(/\.?0+$/, '')}B`
+  if (n >= 1e6) return `${n >= 1e8 ? Math.round(n / 1e6) : (n / 1e6).toFixed(1).replace(/\.0$/, '')}M`
+  if (n >= 1e3) return `${Math.round(n / 1e3)}K`
+  return String(Math.round(n))
+}
+
+export { providerName }

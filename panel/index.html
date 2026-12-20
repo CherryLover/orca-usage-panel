@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>用量</title>
+<style>/* ==========================================================================
+   颜色取 Orca 主题变量（--orca-*），缺省时用设计稿的深色值
+   ========================================================================== */
+:root {
+  --bg: var(--orca-background, #1f2125);
+  --fg: var(--orca-foreground, #e8e9ec);
+  --card: var(--orca-card, #17181b);
+  --muted: var(--orca-muted-foreground, #9a9fa8);
+  --line: var(--orca-border, #2c2f35);
+  --line2: var(--orca-input, #3a3d44);
+  --accent: var(--orca-accent, #26282d);
+  --on: var(--orca-secondary, #3a3d44);
+  --off: #4a4d55;
+  --heat0: var(--orca-muted, #26282d); --h1: #2f3557; --h2: #414c8f; --h3: #5a68c8; --h4: #8a96ff;
+  --warn: #e8b339;
+  --good: #7fc99a;
+  --link: #8fb8ff;
+  --radius: var(--orca-radius, 8px);
+}
+html.light { --h1: #d9def7; --h2: #aab5ee; --h3: #7181de; --h4: #3e4fc4; --warn: #a6760a; --good: #2f8a55; --link: #2f63c4; --off: #b8bbc2; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); }
+body { font: 13px/1.45 var(--orca-font-sans, Inter, -apple-system, 'PingFang SC', sans-serif); }
+button { font: inherit; color: inherit; cursor: pointer; }
+.num { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--orca-font-mono, ui-monospace, monospace); font-size: 11px; color: var(--muted); font-style: normal; }
+.muted, em { color: var(--muted); font-style: normal; font-size: 11px; }
+.warn { color: var(--warn) !important; }
+.good { color: var(--good) !important; }
+.manual { color: var(--link); }
+.strong { font-weight: 600; }
+.dim { color: var(--muted); }
+.sub { font-size: 11px; color: var(--muted); }
+.empty { color: var(--muted); padding: 12px 0; font-size: 12px; }
+.pad { padding: 16px; }
+.foot { font-size: 11px; color: var(--muted); line-height: 1.6; }
+
+/* ---- 顶栏 ---- */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 10; }
+.title { font-size: 15px; font-weight: 600; }
+.tools, .back { display: flex; align-items: center; gap: 6px; }
+.icon { width: 32px; height: 32px; padding: 0; border-radius: 8px; border: 1px solid var(--line); background: transparent; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 18px; }
+.icon:hover, .icon.busy { color: var(--link); }
+.seg { display: flex; gap: 2px; padding: 2px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.seg button { border: 0; border-radius: 6px; padding: 5px 10px; font-size: 12px; background: transparent; color: var(--muted); }
+.seg button.on { background: var(--on); color: var(--fg); }
+.btn { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--line2); background: var(--accent); font-size: 12px; }
+.btn.primary { background: var(--orca-primary, #e8e9ec); color: var(--orca-primary-foreground, #17181b); border-color: transparent; }
+.btn svg { width: 13px; height: 13px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.spin { display: inline-flex; animation: spin .9s linear infinite; }
+
+/* ---- 区块 ---- */
+section { padding: 16px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--line); }
+.row-b { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.row-b > * { min-width: 0; }
+.tools, .seg, .btn { flex: none; }
+.big { display: flex; align-items: baseline; gap: 10px; }
+.big > .num:first-child { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; }
+.big.small > .num:first-child { font-size: 20px; font-weight: 600; }
+.up { color: #f0a04b; font-size: 12px; } .down { color: var(--good); font-size: 12px; }
+.share { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--line); gap: 2px; }
+.list { display: flex; flex-direction: column; gap: 6px; }
+.drow { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto 40px; align-items: center; gap: 8px; }
+.drow .num:last-child { text-align: right; }
+i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: none; }
+
+/* ---- 刷新进度 ---- */
+.strip { margin: 12px 16px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); display: flex; flex-direction: column; gap: 6px; }
+.strip-head { display: flex; justify-content: space-between; font-size: 12px; }
+.strip-head button { border: 0; background: transparent; color: var(--muted); font-size: 12px; }
+.srow { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 8px; font-size: 12px; }
+.srow i { border-radius: 50%; }
+.srow { min-width: 0; } .srow > span { min-width: 0; }
+.srow > span:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- 趋势图 ---- */
+.chart { display: grid; grid-template-columns: 40px 1fr; gap: 6px; }
+.yaxis { display: flex; flex-direction: column; justify-content: space-between; height: 150px; font-size: 10px; color: var(--muted); text-align: right; }
+.plot { position: relative; height: 150px; border-bottom: 1px solid var(--line2); display: flex; align-items: flex-end; }
+.grid { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--line); }
+.g0 { top: 0; } .g1 { top: 75px; }
+.xaxis { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); }
+.bar { flex: 1; height: 150px; padding: 0; border: 0; background: transparent; display: flex; flex-direction: column-reverse; border-radius: 3px 3px 0 0; position: relative; z-index: 1; }
+.bar.picked { background: var(--accent); }
+.bar .tip { display: none; position: absolute; padding: 6px 8px; border-radius: 6px; background: var(--orca-popover, #0f1012); color: var(--orca-popover-foreground, var(--fg)); border: 1px solid var(--line2); box-shadow: 0 4px 12px rgba(0,0,0,.35); white-space: nowrap; text-align: left; pointer-events: none; z-index: 5; }
+.bar:hover, .bar:focus-visible { z-index: 3; }
+.bar:hover .tip, .bar:focus-visible .tip { display: block; }
+.tip-l { left: 0; } .tip-c { left: 50%; transform: translateX(-50%); } .tip-r { right: 0; }
+.tip-date { font-size: 11px; color: var(--muted); }
+.tip-total { display: flex; align-items: baseline; gap: 6px; }
+.tip-total b { font-size: 14px; font-weight: 600; }
+.tip-total span { font-size: 10px; color: var(--muted); font-weight: 400; }
+.tip-row span { font-weight: 500; }
+.tip-hint { font-size: 10px; color: var(--muted); margin-top: 2px; }
+.tip-row { display: flex; align-items: center; gap: 6px; font-size: 11px; }
+.tip-row i { border-radius: 50%; width: 6px; height: 6px; }
+.tip-row span { margin-left: auto; padding-left: 10px; }
+.pickline { font-size: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+
+/* ---- 筛选 ---- */
+.group { display: flex; flex-direction: column; gap: 6px; }
+.cap { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border-radius: 16px; border: 1px solid var(--line2); background: var(--accent); font-size: 12px; }
+.chip i { border-radius: 50%; }
+.chip .num { color: var(--muted); }
+.chip.off { background: transparent; border-color: var(--line); color: var(--muted); text-decoration: line-through; }
+.expander { display: flex; align-items: center; justify-content: space-between; min-height: 30px; padding: 0; border: 0; background: transparent; }
+.box { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.src { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 8px; min-height: 38px; padding: 0 12px; border-top: 1px solid var(--accent); cursor: pointer; }
+.src:first-child { border-top: 0; }
+.src.off { color: var(--muted); }
+input[type=checkbox] { accent-color: #5b9cf5; width: 15px; height: 15px; margin: 0; }
+
+/* ---- 热力图 ---- */
+.hrow { display: grid; grid-template-columns: 40px repeat(24, minmax(0, 1fr)); gap: 2px; align-items: center; }
+.hrow > div { border-radius: 2px; }
+.hrow > span { font-size: 10px; color: var(--muted); }
+.hrows { display: flex; flex-direction: column; gap: 2px; }
+.hfoot { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+.legend { display: flex; align-items: center; gap: 3px; }
+.legend i { width: 10px; height: 10px; }
+
+/* ---- 模型、会话 ---- */
+.mrow { display: flex; flex-direction: column; gap: 4px; }
+.mrow .row-b > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meter { height: 6px; border-radius: 3px; background: var(--line); }
+.meter div { height: 6px; border-radius: 3px; background: #9aa3b5; }
+.sess { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--accent); }
+.stitle { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.stitle span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.smeta { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; }
+.smeta i { border-radius: 50%; width: 6px; height: 6px; }
+.sess > .num:last-child { text-align: right; font-size: 11px; }
+.badge { flex: none; font-size: 10px; font-weight: 500; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line2); color: var(--muted); }
+.badge.bot { background: #33304a; color: #c9b8ff; border-color: transparent; font-weight: 600; }
+.more { border: 0; background: transparent; color: var(--link); font-size: 12px; padding: 6px 0; text-align: left; }
+
+/* ---- 设置 ---- */
+.setrow { display: grid; grid-template-columns: 10px 1fr auto 20px; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid var(--accent); cursor: pointer; }
+.setrow i { border-radius: 50%; }
+.grow { display: flex; flex-direction: column; min-width: 0; }
+.grow > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prov { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; border-top: 1px solid var(--accent); }
+.prov label { cursor: pointer; }
+.prices { width: 100%; border-collapse: collapse; font-size: 12px; }
+.prices th { text-align: left; font-weight: 500; font-size: 11px; color: var(--muted); padding: 4px 4px 6px; }
+.prices td { padding: 6px 4px; border-top: 1px solid var(--accent); vertical-align: top; }
+.prices td.num { white-space: nowrap; }
+.pen { border: 0; background: transparent; color: var(--muted); padding: 2px 4px; }
+.diff, .edit { border: 1px solid var(--line); border-radius: 8px; background: var(--card); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.fields label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted); }
+.fields input { background: var(--bg); color: var(--fg); border: 1px solid var(--line2); border-radius: 6px; padding: 5px 8px; font: inherit; }
+.actions { display: flex; gap: 6px; }
+
+/* ---- 筛选区、选日期 ---- */
+.filters { background: var(--card); gap: 10px; }
+.daychip { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line2); background: transparent; font-size: 12px; color: var(--muted); }
+.daychip.on { border-color: #5b9cf5; background: rgba(91,156,245,.15); color: var(--fg); }
+.cal { border: 1px solid var(--line); border-radius: 10px; background: var(--bg); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.icon.small { width: 28px; height: 28px; border: 0; }
+.icon.small:disabled { opacity: .3; cursor: default; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-head span { text-align: center; font-size: 10px; color: var(--muted); }
+.cal-day { height: 36px; padding: 0; border-radius: 6px; border: 1px solid transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 11px; }
+.cal-day em { font-size: 9px; line-height: 1; }
+.cal-day.deep, .cal-day.deep em { color: #fff; }
+.cal-day.today { border-color: var(--line2); }
+.cal-day.sel { border-color: #5b9cf5; box-shadow: 0 0 0 1px #5b9cf5 inset; }
+.cal-day.none { color: var(--off); opacity: .5; }
+.hrow > span.now { color: var(--fg); }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>;(() => {
+'use strict'
+// ---- src/panel/format.js
+// ============================================================================
+//  格式化：Token 走 K/M/B，费用走 $；悬停用精确值（Token 到个位、费用到分）
+// ============================================================================
+function fmtTok(n) {
+  if (n >= 1e9) return (n / 1e9).toFixed(n >= 1e10 ? 1 : 2).replace(/\.?0+$/, '') + 'B'
+  if (n >= 1e6) return (n >= 1e8 ? Math.round(n / 1e6) : (n / 1e6).toFixed(1).replace(/\.0$/, '')) + 'M'
+  if (n >= 1e3) return Math.round(n / 1e3) + 'K'
+  return n > 0 ? String(Math.round(n)) : '0'
+}
+
+function fmtUsd(v) {
+  if (v >= 1000) return '$' + (v / 1000).toFixed(1).replace(/\.0$/, '') + 'k'
+  if (v >= 10) return '$' + Math.round(v)
+  return v > 0 ? '$' + v.toFixed(2) : '$0'
+}
+
+const exactTok = (n) => Math.round(n).toLocaleString('en-US') + ' tokens'
+const exactUsd = (v) => '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+}
+
+function hm(ms) {
+  if (!ms) return '—'
+  const d = new Date(ms)
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')
+}
+
+function md(ms) {
+  const d = new Date(ms)
+  return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + hm(ms)
+}
+
+const dayLabel = (day) => day.slice(5).replace('-', '/')
+
+function priceText(v) {
+  if (v === null || v === undefined) return '—'
+  return '$' + (v >= 1 ? +v.toFixed(2) : +v.toFixed(4))
+}
+
+// 悬停详情用：保留两位小数，一眼看清量级（212.22M、1.65B）
+function shortTok(n) {
+  if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B'
+  if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M'
+  if (n >= 1e3) return (n / 1e3).toFixed(2) + 'K'
+  return n > 0 ? String(Math.round(n)) : '0'
+}
+
+const WEEK = ['日', '一', '二', '三', '四', '五', '六']
+const weekday = (day) => '周' + WEEK[new Date(day + 'T00:00:00').getDay()]
+const dayWeek = (day) => `${dayLabel(day)} ${weekday(day)}`
+
+// ---- src/panel/model.js
+// ============================================================================
+//  面板的数据运算：筛选、时间段、时间桶、求和。纯函数，输入是 worker 给的报表 R 和面板状态 S
+//  combos 的 key 是 "<设备 id>|<provider>"；heat 每项是 [天序号, 小时, Token, 费用]
+//
+//  时间段由 S.range 决定：today（默认）/ day（S.day = 'YYYY-MM-DD'）/ 7 / 30 / all
+//  概览、趋势、热力图、模型、会话全部读同一个 period()，筛选只有一个真相源
+// ============================================================================
+
+function splitKey(k) {
+  const i = k.lastIndexOf('|')
+  return [k.slice(0, i), k.slice(i + 1)]
+}
+
+// 计入的组合：设置里勾掉的设备/provider 永远不算；筛选区点掉的设备、来源只影响当前视图
+function comboKeys(R, S, ignore) {
+  const machineOn = new Set(R.machines.filter((m) => m.included).map((m) => m.id))
+  const providerOn = new Set(R.providers.filter((p) => p.included).map((p) => p.id))
+  return Object.keys(R.combos).filter((k) => {
+    const [mid, p] = splitKey(k)
+    if (!machineOn.has(mid) || !providerOn.has(p)) return false
+    if (ignore !== 'dev' && S.offDev[mid]) return false
+    if (ignore !== 'src' && S.offSrc[p]) return false
+    return true
+  })
+}
+
+function period(R, S) {
+  const last = R.days.length - 1
+  if (S.range === 'day') {
+    const i = R.days.indexOf(S.day)
+    if (i >= 0 && i !== last) return { from: i, to: i, single: true }
+  }
+  if (S.range === 'today' || S.range === 'day') return { from: last, to: last, single: true }
+  if (S.range === 'all') return { from: 0, to: last, single: false }
+  return { from: Math.max(0, last - Number(S.range) + 1), to: last, single: false }
+}
+
+// 趋势的桶：单日 24 小时；7 / 30 天按日；全部按周（从今天往回每 7 天一桶）
+function buckets(R, S, P) {
+  if (P.single) return Array.from({ length: 24 }, (_, h) => ({ hour: h, day: P.from, label: `${String(h).padStart(2, '0')}:00` }))
+  if (S.range !== 'all') {
+    const out = []
+    for (let i = P.from; i <= P.to; i++) out.push({ from: i, to: i, label: R.days[i].slice(5).replace('-', '/') })
+    return out
+  }
+  const out = []
+  for (let e = P.to; e >= 0; e -= 7) out.unshift({ from: Math.max(0, e - 6), to: e, label: R.days[Math.max(0, e - 6)].slice(5).replace('-', '/') })
+  return out
+}
+
+function sum(R, k, a, b, unit) {
+  const arr = R.combos[k][unit === 'usd' ? 'usd' : 'tok']
+  let s = 0
+  for (let i = Math.max(0, a); i <= b; i++) s += arr[i] || 0
+  return s
+}
+
+function byMachine(R, keys, mid, a, b, unit) {
+  return keys.filter((k) => splitKey(k)[0] === mid).reduce((s, k) => s + sum(R, k, a, b, unit), 0)
+}
+
+// 一个桶里某台设备的量：小时桶从 heat 里取，天 / 周桶从按天数组里取
+function bucketValue(R, keys, mid, bk, unit) {
+  if (bk.hour === undefined) return byMachine(R, keys, mid, bk.from, bk.to, unit)
+  let s = 0
+  for (const k of keys) {
+    if (splitKey(k)[0] !== mid) continue
+    for (const [i, h, t, u] of R.combos[k].heat) if (i === bk.day && h === bk.hour) s += unit === 'usd' ? u : t
+  }
+  return s
+}
+
+// 某个 provider 下的模型是否都没有价格（费用模式显示「未定价」而不是 $0）
+function unpricedModels(R) {
+  return new Set(R.prices.filter((p) => !p.price).map((p) => p.model))
+}
+
+function modelLabel(R, id) {
+  return (R.labels && R.labels[id]) || id
+}
+
+// ---- src/panel/charts.js
+// ============================================================================
+//  图表：趋势柱（按设备堆叠；单日按小时、7/30 天按日、全部按周）、活动热力图（新的在上）、选日期的月历
+// ============================================================================
+
+const HEAT = ['var(--heat0)', 'var(--h1)', 'var(--h2)', 'var(--h3)', 'var(--h4)']
+const H = 150
+const level = (v, max) => (v <= 0 ? 0 : Math.min(4, 1 + Math.floor(Math.sqrt(v / max) * 3.999)))
+
+function when(R, S, P, bk) {
+  if (P.single) return `${dayLabel(R.days[P.from])} ${bk.label}–${String((bk.hour + 1) % 24).padStart(2, '0')}:00`
+  return S.range === 'all' ? `${bk.label} 起一周` : dayWeek(R.days[bk.from])
+}
+
+function trend(R, S, keys, P) {
+  const usd = S.unit === 'usd'
+  const fmt = usd ? fmtUsd : fmtTok
+  const short = usd ? exactUsd : shortTok
+  const B = buckets(R, S, P)
+  const ms = R.machines.filter((m) => m.included && !S.offDev[m.id])
+  const stack = B.map((bk) => ms.map((m) => bucketValue(R, keys, m.id, bk, S.unit)))
+  const tot = stack.map((s) => s.reduce((a, x) => a + x, 0))
+  const max = Math.max(...tot, usd ? 0.01 : 1000)
+  const nice = Math.pow(10, Math.floor(Math.log10(max)))
+  const top = Math.ceil(max / nice) * nice
+  const n = B.length
+  const drill = !P.single && S.range !== 'all'
+  const last = R.days.length - 1
+  const bars = B.map((bk, i) => {
+    const third = i < n / 3 ? 'l' : i >= (n * 2) / 3 ? 'r' : 'c'
+    const devs = ms.map((m, j) => (stack[i][j] ? `<div class="tip-row"><i style="background:${m.color}"></i>${esc(m.name)}<span>${short(stack[i][j])}</span></div>` : '')).join('')
+    const segs = ms.map((m, j) => (stack[i][j] ? `<div style="height:${Math.max(1, Math.round((stack[i][j] / top) * H))}px;background:${m.color}"></div>` : '')).join('')
+    const label = when(R, S, P, bk)
+    const act = drill ? `data-act="day" data-v="${bk.from === last ? '' : R.days[bk.from]}"` : `data-act="pick" data-i="${i}"`
+    return `<button class="bar${S.pick === i ? ' picked' : ''}" ${act} aria-label="${esc(label + ' ' + fmt(tot[i]))}">${segs}
+      <div class="tip tip-${third}" style="bottom:${Math.min(H, Math.round((tot[i] / top) * H)) + 6}px"><div class="tip-date">${esc(label)}</div>
+      <div class="tip-total"><b>${short(tot[i])}</b>${usd ? '' : `<span>${exactTok(tot[i])}</span>`}</div>${devs}${drill ? '<div class="tip-hint">点一下只看这一天</div>' : ''}</div></button>`
+  }).join('')
+  const xs = P.single ? ['0', '6', '12', '18', '23']
+    : B.filter((b, i) => i % Math.ceil(n / 5) === 0 || i === n - 1).slice(0, 6).map((b) => b.label)
+  const caption = (P.single ? '按小时' : S.range === 'all' ? '按周' : '按日 · 点柱子看那一天') + (usd ? ' · 估算' : '')
+  return `<div class="row-b"><b>用量趋势</b><span class="muted">${caption}</span></div>
+    <div class="chart"><div class="yaxis num"><span>${fmt(top)}</span><span>${fmt(top / 2)}</span><span>0</span></div>
+      <div class="plot" style="gap:${n > 20 ? 2 : 4}px"><div class="grid g0"></div><div class="grid g1"></div>${bars}</div>
+      <div></div><div class="xaxis num">${xs.map((x) => `<span>${x}</span>`).join('')}</div></div>`
+}
+
+function heatmap(R, S, keys, P) {
+  const last = R.days.length - 1
+  const rows = (P.single ? [{ from: P.from, to: P.from, label: dayLabel(R.days[P.from]) }] : buckets(R, S, P)).slice().reverse()
+  const grid = rows.map(() => new Array(24).fill(0))
+  const hourTot = new Array(24).fill(0)
+  for (const k of keys) {
+    for (const [i, h, t] of R.combos[k].heat) {
+      for (let r = 0; r < rows.length; r++) if (i >= rows[r].from && i <= rows[r].to) { grid[r][h] += t; hourTot[h] += t }
+    }
+  }
+  const hmax = Math.max(1, ...grid.map((r) => Math.max(...r)))
+  const cellH = rows.length > 14 ? 9 : 14
+  const body = rows.map((b, r) => {
+    const isToday = b.from === last && b.to === last
+    return `<div class="hrow"><span class="num${b.to === last ? ' now' : ''}">${isToday ? '今天' : b.label}</span>${grid[r].map((v, h) =>
+      `<div title="${b.label} ${h}:00 · ${fmtTok(v)}" style="height:${cellH}px;background:${HEAT[level(v, hmax)]}"></div>`).join('')}</div>`
+  }).join('')
+  let best = 0, bh = 0
+  for (let h = 0; h < 24; h++) { const w = hourTot[h] + hourTot[(h + 1) % 24] + hourTot[(h + 2) % 24]; if (w > best) { best = w; bh = h } }
+  const all = hourTot.reduce((a, b) => a + b, 0)
+  const hours = Array.from({ length: 24 }, (_, i) => `<span>${i % 6 === 0 ? i : ''}</span>`).join('')
+  const what = P.single ? '一行' : S.range === 'all' ? '每行一周，新的在上' : '每行一天，新的在上'
+  return `<div class="row-b"><b>活动热力图</b><span class="muted">${what} · Token</span></div>
+    <div class="hrow hhead num"><span></span>${hours}</div><div class="hrows">${body}</div>
+    <div class="hfoot"><span>${all ? `最忙时段 ${bh}:00–${(bh + 3) % 24}:00，占 ${Math.round((best / all) * 100)}%` : '没有活动'}</span>
+    <span class="legend">少${HEAT.map((c) => `<i style="background:${c}"></i>`).join('')}多</span></div>`
+}
+
+// ---- 选日期：月历，有用量的日子按当天总量深浅，带数字 ----
+function calendar(R, S, keys) {
+  const usd = S.unit === 'usd'
+  const fmt = usd ? fmtUsd : fmtTok
+  const last = R.days.length - 1
+  const index = new Map(R.days.map((d, i) => [d, i]))
+  const month = S.calMonth || R.days[last].slice(0, 7)
+  const first = new Date(month + '-01T00:00:00')
+  const lead = (first.getDay() + 6) % 7
+  const dim = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
+  const totals = R.days.map((d, i) => keys.reduce((s, k) => s + sum(R, k, i, i, S.unit), 0))
+  const max = Math.max(1e-9, ...totals)
+  const picked = S.range === 'day' ? S.day : S.range === 'today' ? R.days[last] : null
+  const cells = Array.from({ length: lead }, () => '<span></span>')
+  for (let d = 1; d <= dim; d++) {
+    const day = `${month}-${String(d).padStart(2, '0')}`
+    const i = index.get(day)
+    if (i === undefined) { cells.push(`<span class="cal-day none num">${d}</span>`); continue }
+    const v = totals[i]
+    const lv = level(v, max)
+    cells.push(`<button class="cal-day num${day === picked ? ' sel' : ''}${i === last ? ' today' : ''}${lv >= 3 ? ' deep' : ''}" style="background:${HEAT[lv]}" data-act="day" data-v="${i === last ? '' : day}" title="${day} · ${fmt(v)}"><span>${d}</span><em>${v > 0 ? fmt(v) : ''}</em></button>`)
+  }
+  const firstMonth = R.days[0].slice(0, 7)
+  const lastMonth = R.days[last].slice(0, 7)
+  return `<div class="cal"><div class="row-b"><button class="icon small" data-act="calMonth" data-v="-1" ${month <= firstMonth ? 'disabled' : ''} aria-label="上个月">‹</button>
+    <b>${month.replace('-', ' 年 ')} 月</b><button class="icon small" data-act="calMonth" data-v="1" ${month >= lastMonth ? 'disabled' : ''} aria-label="下个月">›</button></div>
+    <div class="cal-grid cal-head"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+    <div class="cal-grid">${cells.join('')}</div><div class="foot">点一天只看这一天；颜色越深用得越多。</div></div>`
+}
+
+// ---- src/panel/views.js
+// ============================================================================
+//  主视图「用量」：顶栏 → 刷新进度 → 筛选区（时间 / 选日期 / 设备 / 来源）
+//               → 概览 → 用量趋势 → 活动热力图 → 模型 → 会话与 Bot
+//  筛选区是唯一的筛选入口，下面每个区块都按同一个 period() 和设备 / 来源过滤
+// ============================================================================
+
+const GEAR = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>'
+const CAL = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>'
+const REFRESH = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>'
+
+const seg = (items, cur, act) => `<div class="seg">${items.map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${cur === v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div>`
+
+// 时间段的叫法：概览标题、模型 / 会话的副标题都用它
+function periodName(R, S, P) {
+  const last = R.days.length - 1
+  if (P.single) return P.from === last ? '今天' : dayLabel(R.days[P.from])
+  return S.range === 'all' ? '全部时间' : `最近 ${S.range} 天`
+}
+
+function header(R, S) {
+  const syncing = S.sync.syncing
+  const sub = syncing ? '正在刷新…' : `Orca 里的 ${R.machines.length} 个环境 · 更新于 ${hm(S.sync.syncedAt || R.generatedAt)}`
+  return `<header class="top"><div><div class="title">用量</div><div class="sub">${sub}</div></div>
+    <div class="tools">${seg([['tok', 'Token'], ['usd', '费用']], S.unit, 'unit')}
+    <button class="icon${syncing ? ' busy' : ''}" data-act="refresh" title="通过 Orca 重新读取所有环境的用量" aria-label="刷新用量"><span class="${syncing ? 'spin' : ''}">${REFRESH}</span></button>
+    <button class="icon" data-act="view" data-v="settings" title="数据来源与价格" aria-label="数据来源与价格">${GEAR}</button></div></header>`
+}
+
+function syncRows(R, S) {
+  const live = new Map((S.sync.machines || []).map((m) => [m.id, m]))
+  return R.machines.map((m) => {
+    const x = live.get(m.id) || m
+    const st = x.status
+    const text = st === 'syncing' ? '读取中…' : st === 'ok' ? `已同步 · ${hm(x.syncedAt)}` : st === 'error' ? `连不上 · ${esc(x.error || '')}` : st === 'no-workspace' ? 'Orca 里没有这台的工作区' : '排队'
+    const cls = st === 'error' || st === 'no-workspace' ? 'warn' : st === 'ok' ? 'good' : ''
+    return `<div class="srow"><i style="background:${m.color}"></i><span>${esc(m.name)} <em>${m.local ? '本机' : '经 Orca 连接'}</em></span><span class="num ${cls}">${text}</span></div>`
+  }).join('')
+}
+
+function syncStrip(R, S) {
+  if (!S.sync.syncing && !S.showStrip) return ''
+  const done = !S.sync.syncing
+  const ms = S.sync.machines || []
+  const bad = ms.filter((m) => m.status === 'error' || m.status === 'no-workspace').length
+  const title = done ? `刷新完成 · ${ms.length - bad} 个环境已同步${bad ? `，${bad} 个读不了` : ''}` : '正在通过 Orca 读取各环境的用量…'
+  return `<div class="strip"><div class="strip-head"><b>${title}</b>${done ? '<button data-act="closeStrip">收起</button>' : ''}</div>${syncRows(R, S)}</div>`
+}
+
+const unreadable = (m) => (m.status === 'no-workspace' || !m.syncedAt ? '读不了' : null)
+
+// ---- 筛选区：时间段 + 选日期 + 设备 + 来源 ----
+function filterBar(R, S, P, fmt) {
+  const dayOn = S.range === 'day' && P.single && P.from !== R.days.length - 1
+  const dayChip = `<button class="daychip${dayOn ? ' on' : ''}" data-act="cal" aria-expanded="${S.calOpen}">${CAL}${dayOn ? dayWeek(R.days[P.from]) : '选日期'}</button>`
+  const dKeys = comboKeys(R, S, 'dev')
+  const chips = R.machines.filter((m) => m.included).map((m) => {
+    const off = !!S.offDev[m.id]
+    return `<button class="chip${off ? ' off' : ''}" data-act="dev" data-v="${esc(m.id)}" aria-pressed="${!off}"><i style="background:${off ? 'var(--off)' : m.color}"></i>${esc(m.name)}<span class="num">${unreadable(m) || fmt(byMachine(R, dKeys, m.id, P.from, P.to, S.unit))}</span></button>`
+  }).join('')
+  const sKeys = comboKeys(R, S, 'src')
+  const unpriced = unpricedModels(R)
+  const srcs = R.providers.filter((p) => p.included)
+  const rows = srcs.map((p) => {
+    const v = sKeys.filter((k) => splitKey(k)[1] === p.id).reduce((a, k) => a + sum(R, k, P.from, P.to, S.unit), 0)
+    const allUnpriced = p.models.length && p.models.every((m) => unpriced.has(m))
+    return `<label class="src${S.offSrc[p.id] ? ' off' : ''}"><input type="checkbox" data-act="src" data-v="${esc(p.id)}" ${S.offSrc[p.id] ? '' : 'checked'}><span>${esc(p.name)}</span><span class="num muted">${S.unit === 'usd' && allUnpriced ? '未定价' : fmt(v)}</span></label>`
+  }).join('')
+  const offSrc = srcs.filter((p) => S.offSrc[p.id]).length
+  const offDev = R.machines.filter((m) => m.included && S.offDev[m.id]).length
+  const rangeCur = dayOn ? null : S.range === 'day' ? 'today' : S.range
+  return `<section class="filters"><div class="row-b">${seg([['today', '今天'], ['7', '7 天'], ['30', '30 天'], ['all', '全部']], rangeCur, 'range')}${dayChip}</div>
+    ${S.calOpen ? calendar(R, S, comboKeys(R, S)) : ''}
+    <div class="group"><div class="cap">设备 · 点一下剔除</div><div class="chips">${chips}</div></div>
+    <div class="group"><button class="expander" data-act="srcOpen" aria-expanded="${S.srcOpen}"><span class="cap">来源</span><span class="muted">${offSrc ? `已排除 ${offSrc} 个` : '全部计入'} <b style="display:inline-block;transform:rotate(${S.srcOpen ? 90 : 0}deg)">›</b></span></button>
+    ${S.srcOpen ? `<div class="box">${rows}</div><div class="foot">这里列的是 Orca 在这几台电脑上用过、并且读到了用量的 provider，不是写死的名单。以后 Orca 里用了新的 provider，会自动出现在这里。</div>` : ''}</div>
+    <div class="foot">概览、趋势、热力图、模型、会话都按这里的时间和设备筛选${offDev ? ` · 已剔除 ${offDev} 台设备` : ''}</div></section>`
+}
+
+// ---- 概览：选中的时间段；单日对比前 7 日日均，一段时间对比上一段 ----
+function overview(R, S, keys, P, fmt) {
+  const last = R.days.length - 1
+  const ms = R.machines.filter((m) => m.included && !S.offDev[m.id])
+  const vals = ms.map((m) => byMachine(R, keys, m.id, P.from, P.to, S.unit))
+  const tot = vals.reduce((a, b) => a + b, 0)
+  let base = 0, compare = ''
+  if (P.single) {
+    for (const m of ms) base += byMachine(R, keys, m.id, P.from - 7, P.from - 1, S.unit)
+    base /= 7
+    compare = `前 7 日日均 ${fmt(base)}`
+  } else if (S.range !== 'all') {
+    const len = P.to - P.from + 1
+    for (const m of ms) base += byMachine(R, keys, m.id, P.from - len, P.from - 1, S.unit)
+    compare = `上一个 ${len} 天 ${fmt(base)}`
+  }
+  const d = base ? Math.round(((tot - base) / base) * 100) : 0
+  const title = P.single ? (P.from === last ? `今天 · ${dayWeek(R.days[last])} 截至 ${hm(R.generatedAt)}` : `${dayWeek(R.days[P.from])} 全天`)
+    : S.range === 'all' ? `全部时间 · ${dayLabel(R.days[0])} 起` : `最近 ${S.range} 天 · ${dayLabel(R.days[P.from])}–${dayLabel(R.days[P.to])}`
+  const delta = base ? `<span class="num ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '↑' : '↓'} ${Math.abs(d)}% ${P.single ? '较前 7 日日均' : '较上一段'}</span>` : ''
+  const rows = ms.map((m, i) => ({ m, v: vals[i], p: tot ? (vals[i] / tot) * 100 : 0 })).sort((a, b) => b.v - a.v)
+  return `<section><div class="row-b"><span class="muted">${title}</span><span class="muted num">${compare}</span></div>
+    <div class="big"><span class="num">${fmt(tot)}</span>${delta}</div>
+    <div class="share">${rows.map((r) => `<div style="width:${r.p.toFixed(2)}%;background:${r.m.color}"></div>`).join('')}</div>
+    <div class="list">${rows.map((r) => `<div class="drow"><i style="background:${r.m.color}"></i><span>${esc(r.m.name)} <em>${r.m.local ? '本机' : '远程环境'}${r.m.status === 'error' ? ' · 连不上，显示上次数据' : ''}</em></span>
+      <span class="num strong">${unreadable(r.m) || fmt(r.v)}</span><span class="num muted">${r.v ? Math.round(r.p) + '%' : '—'}</span></div>`).join('')}</div></section>`
+}
+
+function models(R, S, keys, P, fmt) {
+  const on = new Set(keys)
+  const agg = {}
+  for (const m of R.models) {
+    if (!on.has(`${m.mid}|${m.p}`)) continue
+    for (const [i, t, u] of m.days) if (i >= P.from && i <= P.to) agg[m.model] = (agg[m.model] || 0) + (S.unit === 'usd' ? u : t)
+  }
+  const unpriced = unpricedModels(R)
+  const list = Object.entries(agg).filter(([id, v]) => v > 0 || (S.unit === 'usd' && unpriced.has(id))).sort((a, b) => b[1] - a[1])
+  const top = list.length ? list[0][1] || 1 : 1
+  const total = list.reduce((a, [, v]) => a + v, 0) || 1
+  const rows = list.slice(0, 8).map(([id, v]) => {
+    const label = R.labels[id]
+    const p = R.prices.find((x) => x.model === id)
+    const sub = label ? esc((R.providers.find((x) => x.id === (p && p.provider)) || {}).name || '') : '<em class="warn">Orca 目录里没有</em>'
+    const value = S.unit === 'usd' && unpriced.has(id) ? '未定价' : fmt(v)
+    return `<div class="mrow"><div class="row-b"><span>${esc(label || id)} <em>${sub}</em></span><span class="num strong">${value} <em>${Math.round((v / total) * 100)}%</em></span></div>
+      <div class="meter"><div style="width:${Math.max(1, (v / top) * 100).toFixed(1)}%"></div></div></div>`
+  }).join('')
+  return `<section><div class="row-b"><b>模型</b><span class="muted">${periodName(R, S, P)} · 从多到少</span></div>${rows || '<div class="empty">这个时间段没有用量。</div>'}</section>`
+}
+
+function sessions(R, S, P, fmt) {
+  const included = new Set(R.machines.filter((m) => m.included && !S.offDev[m.id]).map((m) => m.id))
+  const okP = new Set(R.providers.filter((p) => p.included && !S.offSrc[p.id]).map((p) => p.id))
+  const mach = new Map(R.machines.map((m) => [m.id, m]))
+  const val = (s) => s.days.reduce((a, [i, t, u]) => a + (i >= P.from && i <= P.to ? (S.unit === 'usd' ? u : t) : 0), 0)
+  const live = R.sessions.filter((s) => included.has(s.mid) && okP.has(s.p))
+  const rows = []
+  if (S.kind !== 'bot') for (const s of live) if (!s.bot) { const v = val(s); if (v > 0) rows.push({ s, v, bot: null }) }
+  if (S.kind !== 'sess') {
+    for (const b of R.bots) {
+      const mine = live.filter((s) => s.bot === b.id && s.mid === b.mid)
+      const v = mine.reduce((a, s) => a + val(s), 0)
+      if (v > 0) rows.push({ v, bot: b, mine, s: mine[0] })
+    }
+  }
+  rows.sort((a, b) => b.v - a.v)
+  const html = rows.slice(0, S.more ? 60 : 10).map((r) => {
+    const m = mach.get(r.s.mid)
+    const last = Math.max(...(r.mine || [r.s]).map((x) => x.last))
+    if (r.bot) {
+      return `<div class="sess"><span class="stitle"><b class="badge bot">BOT</b><span>${esc(r.bot.name)}</span></span><span class="num strong">${fmt(r.v)}</span>
+        <span class="smeta"><i style="background:${m.color}"></i>${esc(m.name)} · ${r.bot.tasks} 个任务 / ${r.mine.length} 个会话 · ${esc(modelLabel(R, r.s.model))}</span><span class="num muted">${md(last)}</span></div>`
+    }
+    const named = !!r.s.name
+    return `<div class="sess"><span class="stitle">${named ? '' : '<b class="badge" title="Orca 里没有这个会话的名字，用第一句话代替">首句</b>'}<span class="${named ? '' : 'dim'}">${esc(r.s.name || r.s.title || '(无标题)')}</span></span><span class="num strong">${fmt(r.v)}</span>
+      <span class="smeta"><i style="background:${m.color}"></i>${esc(m.name)} · ${esc(r.s.proj || '—')} · ${esc(modelLabel(R, r.s.model))}</span><span class="num muted">${md(last)}</span></div>`
+  }).join('')
+  const kinds = seg([['all', '全部'], ['sess', '会话'], ['bot', 'Bot']], S.kind, 'kind')
+  return `<section><div class="row-b"><div><b>会话与 Bot</b><div class="sub">${periodName(R, S, P)} · 按${S.unit === 'usd' ? '费用' : ' Token'} 从多到少</div></div>${kinds}</div>
+    ${html || '<div class="empty">这个时间段没有会话。</div>'}
+    ${rows.length > 10 ? `<button class="more" data-act="more">${S.more ? '收起' : `显示更多（共 ${rows.length} 条）`}</button>` : ''}</section>`
+}
+
+function mainView(R, S) {
+  const fmt = S.unit === 'usd' ? fmtUsd : fmtTok
+  const keys = comboKeys(R, S)
+  const P = period(R, S)
+  return `${header(R, S)}${syncStrip(R, S)}${filterBar(R, S, P, fmt)}${overview(R, S, keys, P, fmt)}
+    <section>${trend(R, S, keys, P)}</section><section>${heatmap(R, S, keys, P)}</section>
+    ${models(R, S, keys, P, fmt)}${sessions(R, S, P, fmt)}
+    <div class="foot pad">设备名、provider、模型名、会话名都取自 Orca。Bot 名下的会话合并在 Bot 那一行，不重复计算。费用按设置页的价格表估算，是按 API 标价算的参考值，不是账单。</div>`
+}
+
+// ---- src/panel/settings.js
+// ============================================================================
+//  设置视图「数据来源与价格」（齿轮进入）：设备 → Provider → 价格
+// ============================================================================
+
+const KIND = { in: '输入', out: '输出', cr: '缓存读', cw5: '缓存写 5m', cw1h: '缓存写 1h' }
+
+function devices(R, S) {
+  const syncing = S.sync.syncing
+  const live = new Map((S.sync.machines || []).map((m) => [m.id, m]))
+  const rows = R.machines.map((m) => {
+    const x = live.get(m.id) || m
+    const state = !m.included ? '不计入' : x.status === 'syncing' ? '读取中…' : x.status === 'error' ? '连接失败' : x.status === 'no-workspace' ? '没有工作区，读不了' : x.syncedAt ? `${hm(x.syncedAt)} 已同步` : '未读取'
+    const warn = m.included && (x.status === 'error' || x.status === 'no-workspace')
+    return `<label class="setrow"><i style="background:${m.included ? m.color : 'var(--off)'}"></i>
+      <span class="grow"><span>${esc(m.name)}</span><em>${m.local ? '本机' : '远程环境'}${x.error ? ' · ' + esc(x.error) : ''}</em></span>
+      <span class="num ${warn ? 'warn' : 'muted'}">${state}</span><input type="checkbox" data-act="include" data-v="m:${esc(m.id)}" ${m.included ? 'checked' : ''} aria-label="计入 ${esc(m.name)}"></label>`
+  }).join('')
+  return `<section><div class="row-b"><div><b>设备</b><div class="sub">来自 Orca 的环境列表 · ${syncing ? '正在通过 Orca 读取…' : `上次刷新 ${hm(S.sync.syncedAt || R.generatedAt)}`}</div></div>
+    <button class="btn" data-act="refresh"><span class="${syncing ? 'spin' : ''}">${REFRESH}</span>${syncing ? '刷新中' : '刷新用量'}</button></div>${rows}
+    <div class="foot">默认全部计入。远程环境的数据走 Orca 自己的连接读取：在那台机器的一个工作区里开后台终端跑一次采集。打开 Orca 时读一次，之后每 15 分钟一次，也可以点「刷新用量」马上读。连不上的保留上次读到的数据。Orca 里没有任何工作区的环境读不了，在那台机器上打开一个文件夹就行。</div></section>`
+}
+
+function providers(R) {
+  const mach = new Map(R.machines.map((m) => [m.id, m.name]))
+  const last = R.days.length - 1
+  const rows = R.providers.map((p) => {
+    let tok = 0
+    for (const [k, c] of Object.entries(R.combos)) if (k.endsWith('|' + p.id)) for (let i = Math.max(0, last - 29); i <= last; i++) tok += c.tok[i]
+    const state = p.status === 'no-reader' ? '<span class="warn">Orca 用过，插件还不会读</span>' : `${fmtTok(tok)} · 30 天`
+    const models = p.models.map((m) => esc(modelLabel(R, m))).join(' · ') || '—'
+    return `<div class="prov"><label class="row-b"><span><input type="checkbox" data-act="include" data-v="p:${esc(p.id)}" ${p.included ? 'checked' : ''}> ${esc(p.name)} <em class="mono">${esc(p.id)}</em></span><span class="num">${state}</span></label>
+      <div class="sub">${p.machines.map((id) => esc(mach.get(id) || id)).join(' · ')} · Orca 会话 ${p.orcaSessions} 个</div><div class="sub">${models}</div></div>`
+  }).join('')
+  return `<section><div class="row-b"><b>Provider</b><span class="muted">Orca 用过、或在这几台机器上读到了用量的</span></div>${rows}
+    <div class="foot">列表不是写死的：先看每台机器上 Orca 的会话记录用过哪些 provider，再按 Orca 记下的账号目录去读各家自己的记录。「Orca 会话 0 个」表示这台机器上的用量来自 Orca 之外（直接用 CLI 或 IDE），不想算进来就取消勾选。</div></section>`
+}
+
+function priceRow(R, r) {
+  const p = r.price
+  const label = esc(r.label || r.model)
+  const src = !p ? '<span class="warn">官网和公开价格表都没有 · 点笔填价</span>'
+    : p.src === 'manual' ? '<span class="manual">手动</span>'
+      : p.via ? `<span class="warn">${esc(p.label)} · 套用 ${esc(p.via)}</span>` : `<span class="muted">${esc(p.label)}</span>`
+  const cw = p ? (p.cw5 !== null && p.cw5 !== undefined ? `${priceText(p.cw5)} / ${priceText(p.cw1h)}` : '—') : '—'
+  return `<tr><td><div>${label}</div><div class="sub">${src}</div></td><td class="num">${p ? priceText(p.in) : '—'}</td><td class="num">${p ? priceText(p.out) : '—'}</td>
+    <td class="num">${p ? priceText(p.cr) : '—'}</td><td class="num">${cw}</td><td><button class="pen" data-act="edit" data-v="${esc(r.model)}" aria-label="改 ${label} 的价格">✎</button></td></tr>`
+}
+
+function editForm(R, S) {
+  const r = R.prices.find((x) => x.model === S.editing)
+  if (!r) return ''
+  const p = r.price || {}
+  const input = (k) => `<label><span>${KIND[k]}</span><input class="num" data-field="${k}" inputmode="decimal" value="${p[k] ?? ''}"></label>`
+  return `<div class="edit"><b>改价：${esc(r.label || r.model)}</b><div class="sub">USD / 百万 Token。手动价优先于官方价，刷新价格时不会被覆盖。</div>
+    <div class="fields">${['in', 'out', 'cr', 'cw5', 'cw1h'].map(input).join('')}</div>
+    <div class="actions"><button class="btn primary" data-act="saveEdit">保存</button>${p.src === 'manual' ? '<button class="btn" data-act="clearEdit">恢复自动价格</button>' : ''}<button class="btn" data-act="closeEdit">取消</button></div></div>`
+}
+
+function diff(S) {
+  const d = S.priceDiff
+  if (!d) return ''
+  if (d.loading) return '<div class="diff">正在从官网和公开价格表拉取…</div>'
+  if (d.applied) return '<div class="diff good">已应用新价格，费用已按新价格重算。</div>'
+  const errs = Object.entries(d.errors || {}).map(([k, e]) => `${k}：${esc(e)}`).join('；')
+  if (!d.rows.length) return `<div class="diff">价格没有变化。${errs ? `<div class="sub warn">拉取失败的来源：${errs}（沿用上次的）</div>` : ''}<button class="btn" data-act="priceDiscard">好</button></div>`
+  return `<div class="diff"><b>拉到了新价格，有 ${d.rows.length} 处变化</b>${d.rows.map((r) => `<div class="row-b"><span>${esc(r.model)} ${KIND[r.field]}</span><span class="num">${priceText(r.from)} → ${priceText(r.to)} <em>${esc(r.src)}</em></span></div>`).join('')}
+    ${errs ? `<div class="sub warn">拉取失败的来源：${errs}</div>` : ''}<div class="actions"><button class="btn primary" data-act="priceApply">应用</button><button class="btn" data-act="priceDiscard">忽略</button></div></div>`
+}
+
+function prices(R, S) {
+  const last = R.days.length - 1
+  let usd = 0
+  for (const c of Object.values(R.combos)) for (let i = Math.max(0, last - 29); i <= last; i++) usd += c.usd[i]
+  const unpriced = R.prices.filter((r) => !r.price).length
+  return `<section><div class="row-b"><div><b>价格</b><div class="sub">${S.priceStatus ? `上次拉取 ${S.priceStatus.fetchedAt ? hm(S.priceStatus.fetchedAt) : '还没有'} · 每天自动拉一次` : ''}</div></div>
+    <button class="btn" data-act="priceRefresh">${REFRESH}刷新价格</button></div>
+    <div class="big small"><span class="num">≈ ${fmtUsd(usd)}</span><span class="muted">最近 30 天，按 API 标价估算${unpriced ? ` · ${unpriced} 个模型未定价不计` : ''}</span></div>
+    ${diff(S)}${editForm(R, S)}
+    <table class="prices"><thead><tr><th>模型</th><th>输入</th><th>输出</th><th>缓存读</th><th>缓存写 5m/1h</th><th></th></tr></thead><tbody>${R.prices.map((r) => priceRow(R, r)).join('')}</tbody></table>
+    <div class="foot">官网优先，公开价格表兜底：手动改价 &gt; 官方价格页（Anthropic / OpenAI / Google）&gt; LiteLLM / models.dev &gt; 内置快照。官网上找不到的模型套用同系列价格，标黄。单位都是 USD / 百万 Token。</div></section>`
+}
+
+function settingsView(R, S) {
+  return `<header class="top"><div class="back"><button class="icon" data-act="view" data-v="main" aria-label="返回用量">‹</button><div><div class="title">数据来源与价格</div><div class="sub">设备、provider、模型都以 Orca 识别的为准</div></div></div></header>
+    ${S.sync.syncing ? `<div class="strip">${syncRows(R, S)}</div>` : ''}${devices(R, S)}${providers(R)}${prices(R, S)}`
+}
+
+// ---- src/panel/app.js
+// ============================================================================
+//  面板控制器：向 worker 要报表，按状态渲染；所有交互走 data-act 委托
+//  面板只做展示和筛选，读文件、联网、开终端都在 worker 里
+// ============================================================================
+
+const host = globalThis.orca
+const app = document.getElementById('app')
+const PREFS = 'orca-usage-panel.prefs.v1'
+
+const S = {
+  // 时间段每次打开都从「今天」开始，不记忆；day 是 'YYYY-MM-DD'，calMonth 是月历正在看的 'YYYY-MM'
+  view: 'main', unit: 'tok', range: 'today', day: null, calOpen: false, calMonth: null,
+  offDev: {}, offSrc: {}, srcOpen: false, pick: -1, kind: 'all', more: false,
+  sync: { syncing: false, machines: [], syncedAt: null }, showStrip: false,
+  editing: null, priceDiff: null, priceStatus: null
+}
+let R = null
+
+function request(name, input) {
+  if (host && host.plugin && host.plugin.request) return host.plugin.request(name, input || {}, { timeoutMs: 120000 })
+  if (globalThis.__PREVIEW__) return globalThis.__PREVIEW__(name, input)
+  return Promise.reject(new Error('Orca 不可用'))
+}
+
+function loadPrefs() {
+  try { const p = JSON.parse(localStorage.getItem(PREFS) || '{}'); S.kind = p.kind || S.kind; S.srcOpen = !!p.srcOpen } catch { /* 隐私模式等 */ }
+}
+function savePrefs() {
+  try { localStorage.setItem(PREFS, JSON.stringify({ kind: S.kind, srcOpen: S.srcOpen })) } catch { /* 忽略 */ }
+}
+
+function render() {
+  if (!R) { app.innerHTML = '<div class="empty pad">正在读取用量…</div>'; return }
+  if (!R.days.length) { app.innerHTML = '<div class="empty pad">还没有读到用量。</div>'; return }
+  const y = window.scrollY
+  app.innerHTML = S.view === 'settings' ? settingsView(R, S) : mainView(R, S)
+  window.scrollTo(0, y)
+}
+
+async function load() {
+  try {
+    const res = await request('usage.get')
+    R = res.report
+    S.unit = res.unit || S.unit
+    S.sync.syncing = res.syncing
+    S.sync.syncedAt = res.syncedAt
+    if (!S.sync.machines.length) S.sync.machines = R.machines
+  } catch (e) {
+    app.innerHTML = `<div class="empty pad">读取失败：${String(e.message || e)}</div>`
+    return
+  }
+  render()
+}
+
+async function loadPriceStatus() {
+  try { S.priceStatus = await request('prices.status') } catch { S.priceStatus = null }
+  render()
+}
+
+// ---------------------------------------------------------------- 交互 ----
+const ACTIONS = {
+  unit: (v) => { S.unit = v; request('unit.set', { unit: v }) },
+  range: (v) => { S.range = v; S.day = null; S.pick = -1; S.calOpen = false },
+  // 选某一天：月历格子、7/30 天的柱子都走这里；空值表示今天
+  day: (v) => { S.range = v ? 'day' : 'today'; S.day = v || null; S.pick = -1; S.calOpen = false; if (v) S.calMonth = v.slice(0, 7) },
+  cal: () => { S.calOpen = !S.calOpen; if (!S.calMonth && R) S.calMonth = (S.day || R.days[R.days.length - 1]).slice(0, 7) },
+  calMonth: (v) => {
+    const [y, m] = S.calMonth.split('-').map(Number)
+    const d = new Date(y, m - 1 + Number(v), 1)
+    S.calMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+  },
+  kind: (v) => { S.kind = v },
+  pick: (v, el) => { const i = Number(el.dataset.i); S.pick = S.pick === i ? -1 : i },
+  dev: (v) => { S.offDev = { ...S.offDev, [v]: !S.offDev[v] } },
+  src: (v) => { S.offSrc = { ...S.offSrc, [v]: !S.offSrc[v] } },
+  srcOpen: () => { S.srcOpen = !S.srcOpen },
+  more: () => { S.more = !S.more },
+  view: (v) => { S.view = v; S.editing = null; if (v === 'settings') loadPriceStatus(); window.scrollTo(0, 0) },
+  refresh: () => { if (S.sync.syncing) return; S.sync.syncing = true; S.showStrip = true; request('usage.refresh') },
+  closeStrip: () => { S.showStrip = false },
+  include: async (v, el) => { await request('filter.set', { key: v, included: el.checked }); await load() },
+  edit: (v) => { S.editing = v },
+  closeEdit: () => { S.editing = null },
+  saveEdit: async () => {
+    const price = {}
+    for (const input of app.querySelectorAll('.edit input[data-field]')) {
+      const x = input.value.trim()
+      price[input.dataset.field] = x === '' ? null : Number(x)
+    }
+    if (price.in === null || Number.isNaN(price.in)) return
+    await request('prices.set', { model: S.editing, price })
+    S.editing = null
+    await load()
+  },
+  clearEdit: async () => { await request('prices.set', { model: S.editing, price: null }); S.editing = null; await load() },
+  priceRefresh: async () => {
+    S.priceDiff = { loading: true }
+    render()
+    try { S.priceDiff = await request('prices.refresh') } catch (e) { S.priceDiff = { rows: [], errors: { all: e.message } } }
+    render()
+  },
+  priceApply: async () => { await request('prices.apply'); S.priceDiff = { applied: true }; await load(); loadPriceStatus() },
+  priceDiscard: () => { request('prices.discard'); S.priceDiff = null }
+}
+
+app.addEventListener('click', async (ev) => {
+  const el = ev.target.closest('[data-act]')
+  if (!el || el.tagName === 'INPUT') return
+  const fn = ACTIONS[el.dataset.act]
+  if (!fn) return
+  await fn(el.dataset.v, el)
+  savePrefs()
+  render()
+})
+
+app.addEventListener('change', async (ev) => {
+  const el = ev.target
+  if (el.tagName !== 'INPUT' || !el.dataset.act) return
+  await ACTIONS[el.dataset.act](el.dataset.v, el)
+  render()
+})
+
+// ---------------------------------------------------------------- 推送 ----
+if (host && host.plugin && host.plugin.on) {
+  host.plugin.on('sync.progress', (p) => {
+    S.sync.syncing = p.syncing
+    S.sync.machines = p.machines
+    if (!p.syncing) S.sync.syncedAt = Date.now()
+    render()
+  })
+  host.plugin.on('usage.changed', () => load())
+}
+
+loadPrefs()
+render()
+load()
+
+})()</script>
+</body>
+</html>
