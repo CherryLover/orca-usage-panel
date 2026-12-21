@@ -234,7 +234,7 @@ const zh = {
   syncRunning: '正在读取各设备的用量…',
   close: '收起',
   unreadable: '读不了',
-  errors: { 'no-node': '这台机器上找不到 Node', 'collect-failed': '采集失败', timeout: '超时', cancelled: '已取消', 'cli-failed': 'orca 命令行失败', 'no-workspace': 'Orca 里没有这台的工作区' },
+  errors: { 'no-node': '这台机器上找不到 Node', 'collect-failed': '采集失败', timeout: '超时', cancelled: '已取消', 'cli-failed': 'orca 命令行失败', 'no-workspace': 'Orca 里没有这台的工作区', expired: '数据已过期，请重新打开面板' },
 
   // ---- 筛选 ----
   today: '今天',
@@ -397,7 +397,7 @@ const en = {
   syncRunning: 'Reading usage from your machines…',
   close: 'Dismiss',
   unreadable: 'No data',
-  errors: { 'no-node': 'Node was not found on this machine', 'collect-failed': 'the collector failed', timeout: 'timed out', cancelled: 'cancelled', 'cli-failed': 'the orca command failed', 'no-workspace': 'No workspace in Orca' },
+  errors: { 'no-node': 'Node was not found on this machine', 'collect-failed': 'the collector failed', timeout: 'timed out', cancelled: 'cancelled', 'cli-failed': 'the orca command failed', 'no-workspace': 'No workspace in Orca', expired: 'the data expired, reopen the panel' },
 
   today: 'Today',
   ranges: { 7: '7d', 30: '30d', all: 'All' },
@@ -1088,10 +1088,26 @@ const S = {
 }
 let R = null
 
-function request(name, input) {
+async function rawRequest(name, input) {
   if (host && host.plugin && host.plugin.request) return host.plugin.request(name, input || {}, { timeoutMs: 120000 })
   if (globalThis.__PREVIEW__) return globalThis.__PREVIEW__(name, input)
   return Promise.reject(new Error(L.noOrca))
+}
+
+async function request(name, input) {
+  const res = await rawRequest(name, input)
+  if (res && typeof res === 'object') {
+    if (typeof res.__oup_json === 'string') return JSON.parse(res.__oup_json)
+    if (res.__oup_rpc_id && Number.isInteger(res.__oup_rpc_n)) {
+      const parts = []
+      for (let i = 0; i < res.__oup_rpc_n; i++) {
+        const chunk = await rawRequest('usage.chunk', { id: res.__oup_rpc_id, i })
+        parts.push(chunk.part)
+      }
+      return JSON.parse(parts.join(''))
+    }
+  }
+  return res
 }
 
 function loadPrefs() {
@@ -1124,7 +1140,7 @@ async function load() {
     S.sync.syncedAt = res.syncedAt
     if (!S.sync.machines.length) S.sync.machines = R.machines
   } catch (e) {
-    app.innerHTML = `<div class="empty pad">${L.loadFailed(esc(String(e.message || e)))}</div>`
+    app.innerHTML = `<div class="empty pad">${L.loadFailed(errorText(String(e.message || e)))}</div>`
     return
   }
   render()

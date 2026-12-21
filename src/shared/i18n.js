@@ -42,7 +42,7 @@ const zh = {
   syncRunning: '正在读取各设备的用量…',
   close: '收起',
   unreadable: '读不了',
-  errors: { 'no-node': '这台机器上找不到 Node', 'collect-failed': '采集失败', timeout: '超时', cancelled: '已取消', 'cli-failed': 'orca 命令行失败', 'no-workspace': 'Orca 里没有这台的工作区' },
+  errors: { 'no-node': '这台机器上找不到 Node', 'collect-failed': '采集失败', timeout: '超时', cancelled: '已取消', 'cli-failed': 'orca 命令行失败', 'no-workspace': 'Orca 里没有这台的工作区', expired: '数据已过期，请重新打开面板' },
 
   // ---- 筛选 ----
   today: '今天',
@@ -205,7 +205,7 @@ const en = {
   syncRunning: 'Reading usage from your machines…',
   close: 'Dismiss',
   unreadable: 'No data',
-  errors: { 'no-node': 'Node was not found on this machine', 'collect-failed': 'the collector failed', timeout: 'timed out', cancelled: 'cancelled', 'cli-failed': 'the orca command failed', 'no-workspace': 'No workspace in Orca' },
+  errors: { 'no-node': 'Node was not found on this machine', 'collect-failed': 'the collector failed', timeout: 'timed out', cancelled: 'cancelled', 'cli-failed': 'the orca command failed', 'no-workspace': 'No workspace in Orca', expired: 'the data expired, reopen the panel' },
 
   today: 'Today',
   ranges: { 7: '7d', 30: '30d', all: 'All' },

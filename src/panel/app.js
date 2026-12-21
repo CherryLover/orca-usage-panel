@@ -3,8 +3,7 @@
 //  面板只做展示和筛选，读文件、联网、开终端都在 worker 里
 // ============================================================================
 import { L, LANGS, langOf, useLang } from '../shared/i18n.js'
-import { esc } from './format.js'
-import { mainView } from './views.js'
+import { errorText, mainView } from './views.js'
 import { settingsView } from './settings.js'
 
 const host = globalThis.orca
@@ -21,10 +20,26 @@ const S = {
 }
 let R = null
 
-function request(name, input) {
+async function rawRequest(name, input) {
   if (host && host.plugin && host.plugin.request) return host.plugin.request(name, input || {}, { timeoutMs: 120000 })
   if (globalThis.__PREVIEW__) return globalThis.__PREVIEW__(name, input)
   return Promise.reject(new Error(L.noOrca))
+}
+
+async function request(name, input) {
+  const res = await rawRequest(name, input)
+  if (res && typeof res === 'object') {
+    if (typeof res.__oup_json === 'string') return JSON.parse(res.__oup_json)
+    if (res.__oup_rpc_id && Number.isInteger(res.__oup_rpc_n)) {
+      const parts = []
+      for (let i = 0; i < res.__oup_rpc_n; i++) {
+        const chunk = await rawRequest('usage.chunk', { id: res.__oup_rpc_id, i })
+        parts.push(chunk.part)
+      }
+      return JSON.parse(parts.join(''))
+    }
+  }
+  return res
 }
 
 function loadPrefs() {
@@ -57,7 +72,7 @@ async function load() {
     S.sync.syncedAt = res.syncedAt
     if (!S.sync.machines.length) S.sync.machines = R.machines
   } catch (e) {
-    app.innerHTML = `<div class="empty pad">${L.loadFailed(esc(String(e.message || e)))}</div>`
+    app.innerHTML = `<div class="empty pad">${L.loadFailed(errorText(String(e.message || e)))}</div>`
     return
   }
   render()
