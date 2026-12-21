@@ -2,6 +2,7 @@
 //  面板控制器：向 worker 要报表，按状态渲染；所有交互走 data-act 委托
 //  面板只做展示和筛选，读文件、联网、开终端都在 worker 里
 // ============================================================================
+import { esc } from './format.js'
 import { mainView } from './views.js'
 import { settingsView } from './settings.js'
 
@@ -48,7 +49,7 @@ async function load() {
     S.sync.syncedAt = res.syncedAt
     if (!S.sync.machines.length) S.sync.machines = R.machines
   } catch (e) {
-    app.innerHTML = `<div class="empty pad">读取失败：${String(e.message || e)}</div>`
+    app.innerHTML = `<div class="empty pad">读取失败：${esc(String(e.message || e))}</div>`
     return
   }
   render()

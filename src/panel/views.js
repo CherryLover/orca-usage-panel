@@ -22,16 +22,16 @@ function periodName(R, S, P) {
 
 function header(R, S) {
   const syncing = S.sync.syncing
-  const sub = syncing ? '正在刷新…' : `Orca 里的 ${R.machines.length} 个环境 · 更新于 ${hm(S.sync.syncedAt || R.generatedAt)}`
+  const sub = syncing ? '正在刷新…' : `${R.machines.filter((m) => m.included).length} 台设备 · 更新于 ${hm(S.sync.syncedAt || R.generatedAt)}`
   return `<header class="top"><div><div class="title">用量</div><div class="sub">${sub}</div></div>
     <div class="tools">${seg([['tok', 'Token'], ['usd', '费用']], S.unit, 'unit')}
-    <button class="icon${syncing ? ' busy' : ''}" data-act="refresh" title="通过 Orca 重新读取所有环境的用量" aria-label="刷新用量"><span class="${syncing ? 'spin' : ''}">${REFRESH}</span></button>
+    <button class="icon${syncing ? ' busy' : ''}" data-act="refresh" title="重新读取已开启设备的用量" aria-label="刷新用量"><span class="${syncing ? 'spin' : ''}">${REFRESH}</span></button>
     <button class="icon" data-act="view" data-v="settings" title="数据来源与价格" aria-label="数据来源与价格">${GEAR}</button></div></header>`
 }
 
 export function syncRows(R, S) {
   const live = new Map((S.sync.machines || []).map((m) => [m.id, m]))
-  return R.machines.map((m) => {
+  return R.machines.filter((m) => m.included).map((m) => {
     const x = live.get(m.id) || m
     const st = x.status
     const text = st === 'syncing' ? '读取中…' : st === 'ok' ? `已同步 · ${hm(x.syncedAt)}` : st === 'error' ? `连不上 · ${esc(x.error || '')}` : st === 'no-workspace' ? 'Orca 里没有这台的工作区' : '排队'
@@ -43,9 +43,10 @@ export function syncRows(R, S) {
 function syncStrip(R, S) {
   if (!S.sync.syncing && !S.showStrip) return ''
   const done = !S.sync.syncing
-  const ms = S.sync.machines || []
+  const on = new Set(R.machines.filter((m) => m.included).map((m) => m.id))
+  const ms = (S.sync.machines || []).filter((m) => on.has(m.id))
   const bad = ms.filter((m) => m.status === 'error' || m.status === 'no-workspace').length
-  const title = done ? `刷新完成 · ${ms.length - bad} 个环境已同步${bad ? `，${bad} 个读不了` : ''}` : '正在通过 Orca 读取各环境的用量…'
+  const title = done ? `刷新完成 · ${ms.length - bad} 台设备已同步${bad ? `，${bad} 台读不了` : ''}` : '正在读取各设备的用量…'
   return `<div class="strip"><div class="strip-head"><b>${title}</b>${done ? '<button data-act="closeStrip">收起</button>' : ''}</div>${syncRows(R, S)}</div>`
 }
 
@@ -60,6 +61,8 @@ function filterBar(R, S, P, fmt) {
     const off = !!S.offDev[m.id]
     return `<button class="chip${off ? ' off' : ''}" data-act="dev" data-v="${esc(m.id)}" aria-pressed="${!off}"><i style="background:${off ? 'var(--off)' : m.color}"></i>${esc(m.name)}<span class="num">${unreadable(m) || fmt(byMachine(R, dKeys, m.id, P.from, P.to, S.unit))}</span></button>`
   }).join('')
+  const closed = R.machines.filter((m) => !m.local && !m.included).length
+  const invite = closed ? `<button class="more" data-act="view" data-v="settings">还有 ${closed} 台远程设备没开启，去设置里选择 ›</button>` : ''
   const sKeys = comboKeys(R, S, 'src')
   const unpriced = unpricedModels(R)
   const srcs = R.providers.filter((p) => p.included)
@@ -73,7 +76,7 @@ function filterBar(R, S, P, fmt) {
   const rangeCur = dayOn ? null : S.range === 'day' ? 'today' : S.range
   return `<section class="filters"><div class="row-b">${seg([['today', '今天'], ['7', '7 天'], ['30', '30 天'], ['all', '全部']], rangeCur, 'range')}${dayChip}</div>
     ${S.calOpen ? calendar(R, S, comboKeys(R, S)) : ''}
-    <div class="group"><div class="cap">设备 · 点一下剔除</div><div class="chips">${chips}</div></div>
+    <div class="group"><div class="cap">设备 · 点一下剔除</div><div class="chips">${chips}</div>${invite}</div>
     <div class="group"><button class="expander" data-act="srcOpen" aria-expanded="${S.srcOpen}"><span class="cap">来源</span><span class="muted">${offSrc ? `已排除 ${offSrc} 个` : '全部计入'} <b style="display:inline-block;transform:rotate(${S.srcOpen ? 90 : 0}deg)">›</b></span></button>
     ${S.srcOpen ? `<div class="box">${rows}</div><div class="foot">这里列的是 Orca 在这几台电脑上用过、并且读到了用量的 provider，不是写死的名单。以后 Orca 里用了新的 provider，会自动出现在这里。</div>` : ''}</div>
     <div class="foot">概览、趋势、热力图、模型、会话都按这里的时间和设备筛选${offDev ? ` · 已剔除 ${offDev} 台设备` : ''}</div></section>`

@@ -44,9 +44,10 @@ function summary(plan) {
 const machines = [
   { id: 'local', name: 'Studio', kind: 'local', status: 'ok', syncedAt: Date.now(), summary: summary([['claude', 'claude-opus-5-5', 900000], ['codex', 'gpt-6.3-astra', 300000]]) },
   { id: 'env:a', name: 'build-mini', kind: 'remote', status: 'ok', syncedAt: Date.now(), summary: summary([['claude', 'claude-opus-5-5', 2500000], ['claude', 'claude-sonnet-5-5', 200000], ['antigravity', 'gemini-4-neon', 400000]]) },
-  { id: 'env:b', name: 'laptop', kind: 'remote', status: 'no-workspace', error: 'Orca 里这台没有任何工作区，开不了终端' }
+  { id: 'env:b', name: 'laptop', kind: 'remote', status: 'idle' }
 ]
-const report = buildReport({ machines, price: (m) => (SNAPSHOT[m] ? { ...SNAPSHOT[m], src: 'anthropic', label: '官网' } : null), tz: Intl.DateTimeFormat().resolvedOptions().timeZone })
+const report = buildReport({ machines, excluded: { 'm:env:b': true }, // 没开启的远程设备
+  price: (m) => (SNAPSHOT[m] ? { ...SNAPSHOT[m], src: 'anthropic', label: '官网' } : null), tz: Intl.DateTimeFormat().resolvedOptions().timeZone })
 
 const html = readFileSync(root + 'panel/index.html', 'utf8')
 const res = JSON.stringify({ report, unit: 'tok', syncing: false, syncedAt: Date.now() })

@@ -9,28 +9,35 @@
 //         → 采集脚本按哈希缓存在 ~/.cache/orca-usage-panel → 运行，按页打印结果
 // ============================================================================
 import { execFile } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { createHash, randomBytes } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { gunzipSync } from 'node:zlib'
-import { COLLECTOR_B64, COLLECTOR_HASH } from './payload.mjs'
+import { gunzipSync, gzipSync } from 'node:zlib'
 
 const TAG = '@@OUP'
 const POLL_MS = 1000
 const TIMEOUT_MS = 180_000
 
-const NODE = [
+// 采集脚本以明文提交（collector.cjs，由 scripts/build.mjs 打包）；要送去远程时才压缩
+let collector = null
+function loadCollector() {
+  if (collector) return collector
+  const code = readFileSync(new URL('./collector.cjs', import.meta.url))
+  return (collector = { hash: createHash('sha256').update(code).digest('hex').slice(0, 12), b64: gzipSync(code, { level: 9 }).toString('base64') })
+}
+
+const prelude = () => [
   // 优先用 Orca 远程运行时自带的 Node（版本够新，有 node:sqlite 和 zstd），没有再用 PATH 里的
   'N=$(ls -d "$HOME"/.orca-remote/runtimes/*/bin/node 2>/dev/null | tail -n 1)',
   '[ -n "$N" ] || N=$(command -v node 2>/dev/null)',
   '[ -n "$N" ] || { echo "@@""OUP $NONCE ERROR 这台机器上找不到 Node"; exit 0; }',
-  'D="$HOME/.cache/orca-usage-panel"; F="$D/collector-' + COLLECTOR_HASH + '.cjs"; mkdir -p "$D"'
+  'D="$HOME/.cache/orca-usage-panel"; F="$D/collector-' + loadCollector().hash + '.cjs"; mkdir -p "$D"'
 ].join('\n')
 
-const script = (nonce, body) => `NONCE=${nonce}\n${NODE}\n${body}\n`
+const script = (nonce, body) => `NONCE=${nonce}\n${prelude()}\n${body}\n`
 
 function runScript(nonce, tz) {
-  const install = `[ -f "$F" ] || "$N" -e 'require("fs").writeFileSync(process.argv[1], require("zlib").gunzipSync(Buffer.from(process.argv[2], "base64")))' "$F" '${COLLECTOR_B64}'`
+  const install = `[ -f "$F" ] || "$N" -e 'require("fs").writeFileSync(process.argv[1], require("zlib").gunzipSync(Buffer.from(process.argv[2], "base64")))' "$F" '${loadCollector().b64}'`
   return script(nonce, `${install}\n"$N" "$F" run ${nonce} '${tz.replace(/[^\w/+-]/g, '')}'`)
 }
 

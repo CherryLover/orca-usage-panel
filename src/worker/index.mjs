@@ -5,10 +5,12 @@
 //      → 按价格表算费用 → 面板请求时给数据集，状态栏显示今天的量
 //
 //  触发：启动时一次、之后每 15 分钟一次、面板点刷新、本机 agent 跑完一轮（只刷本机）
+//
+//  远程设备默认关闭：用户在设置里逐台勾选之前，不会在那台机器上开终端、写文件或运行任何东西
 // ============================================================================
 import { collect } from '../collect/main.mjs'
 import { cliTransport, collectRemote, firstWorktree } from './channel.mjs'
-import { discoverMachines } from './machines.mjs'
+import { discoverMachines, localMachine } from './machines.mjs'
 import { createPriceBook } from './prices.mjs'
 import { buildReport, providerName } from './report.mjs'
 
@@ -42,14 +44,32 @@ export function start(orca, deps = DEFAULTS) {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
   const store = storage(orca)
   const prices = createPriceBook(store, { log: (m) => orca.log(m) })
-  const state = { machines: [], syncing: false, syncedAt: null, timer: null, agentTimer: null, stopped: false }
+  const state = { machines: [], syncing: false, syncedAt: null, timer: null, agentTimer: null, stopped: false, queued: new Set() }
 
   // ---------------------------------------------------------------- 同步 ----
   async function loadMachines() {
-    const found = await deps.discover()
     const saved = (await store.get('machines')) || {}
+    let found
+    try { found = await deps.discover() } catch (e) {
+      // 问不到 Orca 的环境列表：沿用已知的设备，别把它们存下的数据丢掉
+      orca.log(`读取 Orca 环境列表失败：${e.message}`)
+      found = state.machines.length ? state.machines : remembered(saved)
+    }
     const old = new Map(state.machines.map((m) => [m.id, m]))
     state.machines = found.map((m) => ({ ...(saved[m.id] || {}), ...(old.get(m.id) || {}), ...m, status: (old.get(m.id) || {}).status || 'idle' }))
+  }
+
+  // 不计入的设备 { 'm:<id>' | 'p:<id>': true }。
+  // 远程设备反过来记：只有 remotes 里明确开启过的才计入，旧版本留下的、新配对的一律是关
+  async function excludedNow() {
+    const excluded = { ...((await store.get('excluded')) || {}) }
+    const remotes = (await store.get('remotes')) || {}
+    for (const m of state.machines) {
+      if (m.kind === 'local') continue
+      if (remotes[m.id]) delete excluded[`m:${m.id}`]
+      else excluded[`m:${m.id}`] = true
+    }
+    return excluded
   }
 
   async function persist() {
@@ -75,11 +95,11 @@ export function start(orca, deps = DEFAULTS) {
   }
 
   async function sync({ only } = {}) {
-    if (state.syncing) return false
+    if (state.syncing) { if (only) state.queued.add(only); return false }
     state.syncing = true
     try {
       if (!only) await loadMachines()
-      const excluded = (await store.get('excluded')) || {}
+      const excluded = await excludedNow()
       const targets = state.machines.filter((m) => (!only || m.id === only) && !excluded[`m:${m.id}`])
       await Promise.all(targets.map(syncOne))
       state.syncedAt = Date.now()
@@ -93,6 +113,9 @@ export function start(orca, deps = DEFAULTS) {
       state.syncing = false
       progress()
     }
+    // 同步途中新开启的设备，接着读
+    const [next] = state.queued
+    if (next && !state.stopped) { state.queued.delete(next); await sync({ only: next }) }
     return true
   }
 
@@ -114,8 +137,7 @@ export function start(orca, deps = DEFAULTS) {
 
   // ---------------------------------------------------------------- 报表 ----
   async function report() {
-    const excluded = (await store.get('excluded')) || {}
-    return buildReport({ machines: state.machines, price: await prices.resolver(), tz, excluded })
+    return buildReport({ machines: state.machines, price: await prices.resolver(), tz, excluded: await excludedNow() })
   }
 
   async function statusBar() {
@@ -147,12 +169,17 @@ export function start(orca, deps = DEFAULTS) {
   orca.panels.handle('usage.refresh', async () => { sync(); return { started: true } })
   orca.panels.handle('unit.set', async ({ unit }) => { await store.set('unit', unit === 'usd' ? 'usd' : 'tok'); statusBar(); return { ok: true } })
   orca.panels.handle('filter.set', async ({ key, included }) => {
-    const excluded = (await store.get('excluded')) || {}
-    if (included) delete excluded[key]
-    else excluded[key] = true
-    await store.set('excluded', excluded)
+    const remote = key.startsWith('m:env:')
+    const name = remote ? 'remotes' : 'excluded'
+    const id = remote ? key.slice(2) : key
+    const set = (await store.get(name)) || {}
+    if (included === remote) set[id] = true
+    else delete set[id]
+    await store.set(name, set)
+    // 刚开启的远程设备马上读一次，不等下一轮
+    if (remote && included) sync({ only: id })
     statusBar()
-    return { excluded }
+    return { ok: true }
   })
   orca.panels.handle('prices.status', async () => ({ ...(await prices.status()), rows: (await report()).prices }))
   orca.panels.handle('prices.refresh', async () => prices.refresh(modelsInUse()))
@@ -183,6 +210,8 @@ export function start(orca, deps = DEFAULTS) {
     }
   }
 }
+
+const remembered = (saved) => [localMachine(), ...Object.entries(saved).filter(([id]) => id.startsWith('env:')).map(([id, m]) => ({ id, name: m.name, kind: 'remote', envId: id.slice(4) }))]
 
 function storage(orca) {
   return {

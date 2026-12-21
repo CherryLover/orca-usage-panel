@@ -1,0 +1,92 @@
+// 远程设备默认关闭：没有逐台开启之前，不连接、不开终端、不运行任何东西
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { mainView } from '../src/panel/views.js'
+import { settingsView } from '../src/panel/settings.js'
+import { start } from '../src/worker/index.mjs'
+import { discoverMachines } from '../src/worker/machines.mjs'
+
+const until = async (ok) => { for (let i = 0; i < 200 && !(await ok()); i++) await new Promise((r) => setTimeout(r, 5)); assert.ok(await ok(), '等超时') }
+const summary = () => ({ machine: {}, orca: { catalog: {} }, providers: { claude: { status: 'ok', orcaSessions: 1 } }, cells: [[new Date().toISOString().slice(0, 10), 0, 'claude', 'm', 5e6, 0, 0, 0, 0]], sessions: [], bots: [] })
+
+function setup({ stored = {}, collectEnv = async () => summary(), discover } = {}) {
+  const store = { 'prices.fetched': { at: Date.now(), tables: {} }, ...stored }
+  const handlers = {}
+  const calls = []
+  const orca = {
+    log() {}, events: { on() {} },
+    panels: { handle: (n, fn) => { handlers[n] = fn }, post() {} },
+    host: { call: async (m, { key, value } = {}) => { if (m === 'storage.get') return { value: store[key] ?? null }; if (m === 'storage.set') store[key] = structuredClone(value); return {} } }
+  }
+  const worker = start(orca, {
+    discover: discover || (async () => [{ id: 'local', name: '本机', kind: 'local' }, { id: 'env:a', name: 'A', kind: 'remote', envId: 'a' }, { id: 'env:b', name: 'B', kind: 'remote', envId: 'b' }]),
+    collectLocal: async () => summary(),
+    collectEnv: (id) => { calls.push(id); return collectEnv(id) }
+  })
+  const get = () => handlers['usage.get']()
+  const settled = async () => { const r = await get(); return r.syncedAt && !r.syncing }
+  return { store, handlers, calls, worker, get, settled }
+}
+const S = { unit: 'tok', range: 'today', offDev: {}, offSrc: {}, pick: -1, kind: 'all', sortBy: 'use', sortDir: -1, sync: { machines: [] } }
+
+test('启动和手动刷新都不碰没开启的远程设备，界面说明还有几台没开启', async () => {
+  const t = setup()
+  await until(t.settled)
+  await t.handlers['usage.refresh']()
+  await until(t.settled)
+  assert.deepEqual(t.calls, [])
+  const { report: R } = await t.get()
+  assert.deepEqual(R.machines.map((m) => m.included), [true, false, false])
+  assert.match(mainView(R, S), /还有 2 台远程设备没开启/)
+  assert.match(settingsView(R, S), /远程设备默认关闭/)
+  await t.worker.stop()
+})
+
+test('旧版本升级上来：存过远程数据也不算同意', async () => {
+  const t = setup({ stored: { machines: { 'env:a': { name: 'A', syncedAt: 1, summary: summary() } }, excluded: { 'm:env:b': true } } })
+  await until(t.settled)
+  assert.deepEqual(t.calls, [])
+  assert.equal((await t.get()).report.machines[1].included, false)
+  await t.worker.stop()
+})
+
+test('开启一台马上只读这一台；关掉后刷新不再连接', async () => {
+  const t = setup()
+  await until(t.settled)
+  await t.handlers['filter.set']({ key: 'm:env:a', included: true })
+  await until(async () => t.calls.length === 1 && t.settled())
+  assert.deepEqual(t.calls, ['a'])
+  assert.deepEqual((await t.get()).report.machines.map((m) => m.included), [true, true, false])
+  await t.handlers['filter.set']({ key: 'm:env:a', included: false })
+  await t.handlers['usage.refresh']()
+  await until(t.settled)
+  assert.deepEqual(t.calls, ['a'])
+  await t.worker.stop()
+})
+
+test('同步途中开启的设备，这轮结束后接着读', async () => {
+  let release
+  const t = setup({ stored: { remotes: { 'env:a': true } }, collectEnv: (id) => (id === 'a' ? new Promise((r) => { release = () => r(summary()) }) : Promise.resolve(summary())) })
+  await until(() => t.calls.length === 1)
+  await t.handlers['filter.set']({ key: 'm:env:b', included: true })
+  assert.deepEqual(t.calls, ['a'])
+  release()
+  await until(() => t.calls.length === 2)
+  assert.deepEqual(t.calls, ['a', 'b'])
+  await t.worker.stop()
+})
+
+test('问不到环境列表：沿用存下的设备和数据', async () => {
+  const t = setup({ stored: { remotes: { 'env:a': true }, machines: { 'env:a': { name: 'A', syncedAt: 1, summary: summary() } } }, discover: async () => { throw new Error('CLI 不可用') } })
+  await until(t.settled)
+  assert.deepEqual((await t.get()).report.machines.map((m) => m.id), ['local', 'env:a'])
+  assert.ok(t.store.machines['env:a'].summary)
+  await t.worker.stop()
+})
+
+test('设备名单来自 `orca environment list`', async () => {
+  const seen = []
+  const list = await discoverMachines(async (args) => { seen.push(args.join(' ')); return { environments: [{ id: 'x', name: '工作机', endpoints: [] }] } })
+  assert.deepEqual(seen, ['environment list'])
+  assert.deepEqual(list[1], { id: 'env:x', name: '工作机', kind: 'remote', envId: 'x' })
+})

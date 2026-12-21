@@ -29,7 +29,7 @@ function shTransport() {
 function fakeOrca() {
   const handlers = {}
   const posts = []
-  const store = {}
+  const store = { remotes: { 'env:fake': true, 'env:empty': true } } // 用户已开启这两台远程设备
   const calls = {
     'storage.get': async ({ key }) => ({ value: store[key] ?? null }),
     'storage.set': async ({ key, value }) => { store[key] = JSON.parse(JSON.stringify(value)); return { ok: true } },

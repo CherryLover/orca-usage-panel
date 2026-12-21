@@ -12,15 +12,15 @@ function devices(R, S) {
   const live = new Map((S.sync.machines || []).map((m) => [m.id, m]))
   const rows = R.machines.map((m) => {
     const x = live.get(m.id) || m
-    const state = !m.included ? '不计入' : x.status === 'syncing' ? '读取中…' : x.status === 'error' ? '连接失败' : x.status === 'no-workspace' ? '没有工作区，读不了' : x.syncedAt ? `${hm(x.syncedAt)} 已同步` : '未读取'
+    const state = !m.included ? (m.local ? '不计入' : '未开启') : x.status === 'syncing' ? '读取中…' : x.status === 'error' ? '连接失败' : x.status === 'no-workspace' ? '没有工作区，读不了' : x.syncedAt ? `${hm(x.syncedAt)} 已同步` : '未读取'
     const warn = m.included && (x.status === 'error' || x.status === 'no-workspace')
     return `<label class="setrow"><i style="background:${m.included ? m.color : 'var(--off)'}"></i>
-      <span class="grow"><span>${esc(m.name)}</span><em>${m.local ? '本机' : '远程环境'}${x.error ? ' · ' + esc(x.error) : ''}</em></span>
-      <span class="num ${warn ? 'warn' : 'muted'}">${state}</span><input type="checkbox" data-act="include" data-v="m:${esc(m.id)}" ${m.included ? 'checked' : ''} aria-label="计入 ${esc(m.name)}"></label>`
+      <span class="grow"><span>${esc(m.name)}</span><em>${m.local ? '本机' : '远程环境'}${m.included && x.error ? ' · ' + esc(x.error) : ''}</em></span>
+      <span class="num ${warn ? 'warn' : 'muted'}">${state}</span><input type="checkbox" data-act="include" data-v="m:${esc(m.id)}" ${m.included ? 'checked' : ''} aria-label="${m.local ? '计入' : '开启'} ${esc(m.name)}"></label>`
   }).join('')
-  return `<section><div class="row-b"><div><b>设备</b><div class="sub">来自 Orca 的环境列表 · ${syncing ? '正在通过 Orca 读取…' : `上次刷新 ${hm(S.sync.syncedAt || R.generatedAt)}`}</div></div>
+  return `<section><div class="row-b"><div><b>设备</b><div class="sub">来自 Orca 的环境列表 · ${syncing ? '正在读取…' : `上次刷新 ${hm(S.sync.syncedAt || R.generatedAt)}`}</div></div>
     <button class="btn" data-act="refresh"><span class="${syncing ? 'spin' : ''}">${REFRESH}</span>${syncing ? '刷新中' : '刷新用量'}</button></div>${rows}
-    <div class="foot">默认全部计入。远程环境的数据走 Orca 自己的连接读取：在那台机器的一个工作区里开后台终端跑一次采集。打开 Orca 时读一次，之后每 15 分钟一次，也可以点「刷新用量」马上读。连不上的保留上次读到的数据。Orca 里没有任何工作区的环境读不了，在那台机器上打开一个文件夹就行。</div></section>`
+    <div class="foot"><b>远程设备默认关闭。</b>勾选一台，表示允许插件经 Orca 的连接，在那台机器的一个工作区里开后台终端、运行采集脚本，并在它的 <span class="mono">~/.cache/orca-usage-panel/</span> 里存脚本和缓存。勾选后马上读一次，之后打开 Orca 时和每 15 分钟各读一次；取消勾选就不再连接。连不上的保留上次读到的数据。Orca 里没有任何工作区的环境读不了，在那台机器上打开一个文件夹就行。</div></section>`
 }
 
 function providers(R) {

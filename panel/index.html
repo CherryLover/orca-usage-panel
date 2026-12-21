@@ -451,16 +451,16 @@ function periodName(R, S, P) {
 
 function header(R, S) {
   const syncing = S.sync.syncing
-  const sub = syncing ? '正在刷新…' : `Orca 里的 ${R.machines.length} 个环境 · 更新于 ${hm(S.sync.syncedAt || R.generatedAt)}`
+  const sub = syncing ? '正在刷新…' : `${R.machines.filter((m) => m.included).length} 台设备 · 更新于 ${hm(S.sync.syncedAt || R.generatedAt)}`
   return `<header class="top"><div><div class="title">用量</div><div class="sub">${sub}</div></div>
     <div class="tools">${seg([['tok', 'Token'], ['usd', '费用']], S.unit, 'unit')}
-    <button class="icon${syncing ? ' busy' : ''}" data-act="refresh" title="通过 Orca 重新读取所有环境的用量" aria-label="刷新用量"><span class="${syncing ? 'spin' : ''}">${REFRESH}</span></button>
+    <button class="icon${syncing ? ' busy' : ''}" data-act="refresh" title="重新读取已开启设备的用量" aria-label="刷新用量"><span class="${syncing ? 'spin' : ''}">${REFRESH}</span></button>
     <button class="icon" data-act="view" data-v="settings" title="数据来源与价格" aria-label="数据来源与价格">${GEAR}</button></div></header>`
 }
 
 function syncRows(R, S) {
   const live = new Map((S.sync.machines || []).map((m) => [m.id, m]))
-  return R.machines.map((m) => {
+  return R.machines.filter((m) => m.included).map((m) => {
     const x = live.get(m.id) || m
     const st = x.status
     const text = st === 'syncing' ? '读取中…' : st === 'ok' ? `已同步 · ${hm(x.syncedAt)}` : st === 'error' ? `连不上 · ${esc(x.error || '')}` : st === 'no-workspace' ? 'Orca 里没有这台的工作区' : '排队'
@@ -472,9 +472,10 @@ function syncRows(R, S) {
 function syncStrip(R, S) {
   if (!S.sync.syncing && !S.showStrip) return ''
   const done = !S.sync.syncing
-  const ms = S.sync.machines || []
+  const on = new Set(R.machines.filter((m) => m.included).map((m) => m.id))
+  const ms = (S.sync.machines || []).filter((m) => on.has(m.id))
   const bad = ms.filter((m) => m.status === 'error' || m.status === 'no-workspace').length
-  const title = done ? `刷新完成 · ${ms.length - bad} 个环境已同步${bad ? `，${bad} 个读不了` : ''}` : '正在通过 Orca 读取各环境的用量…'
+  const title = done ? `刷新完成 · ${ms.length - bad} 台设备已同步${bad ? `，${bad} 台读不了` : ''}` : '正在读取各设备的用量…'
   return `<div class="strip"><div class="strip-head"><b>${title}</b>${done ? '<button data-act="closeStrip">收起</button>' : ''}</div>${syncRows(R, S)}</div>`
 }
 
@@ -489,6 +490,8 @@ function filterBar(R, S, P, fmt) {
     const off = !!S.offDev[m.id]
     return `<button class="chip${off ? ' off' : ''}" data-act="dev" data-v="${esc(m.id)}" aria-pressed="${!off}"><i style="background:${off ? 'var(--off)' : m.color}"></i>${esc(m.name)}<span class="num">${unreadable(m) || fmt(byMachine(R, dKeys, m.id, P.from, P.to, S.unit))}</span></button>`
   }).join('')
+  const closed = R.machines.filter((m) => !m.local && !m.included).length
+  const invite = closed ? `<button class="more" data-act="view" data-v="settings">还有 ${closed} 台远程设备没开启，去设置里选择 ›</button>` : ''
   const sKeys = comboKeys(R, S, 'src')
   const unpriced = unpricedModels(R)
   const srcs = R.providers.filter((p) => p.included)
@@ -502,7 +505,7 @@ function filterBar(R, S, P, fmt) {
   const rangeCur = dayOn ? null : S.range === 'day' ? 'today' : S.range
   return `<section class="filters"><div class="row-b">${seg([['today', '今天'], ['7', '7 天'], ['30', '30 天'], ['all', '全部']], rangeCur, 'range')}${dayChip}</div>
     ${S.calOpen ? calendar(R, S, comboKeys(R, S)) : ''}
-    <div class="group"><div class="cap">设备 · 点一下剔除</div><div class="chips">${chips}</div></div>
+    <div class="group"><div class="cap">设备 · 点一下剔除</div><div class="chips">${chips}</div>${invite}</div>
     <div class="group"><button class="expander" data-act="srcOpen" aria-expanded="${S.srcOpen}"><span class="cap">来源</span><span class="muted">${offSrc ? `已排除 ${offSrc} 个` : '全部计入'} <b style="display:inline-block;transform:rotate(${S.srcOpen ? 90 : 0}deg)">›</b></span></button>
     ${S.srcOpen ? `<div class="box">${rows}</div><div class="foot">这里列的是 Orca 在这几台电脑上用过、并且读到了用量的 provider，不是写死的名单。以后 Orca 里用了新的 provider，会自动出现在这里。</div>` : ''}</div>
     <div class="foot">概览、趋势、热力图、模型、会话都按这里的时间和设备筛选${offDev ? ` · 已剔除 ${offDev} 台设备` : ''}</div></section>`
@@ -632,15 +635,15 @@ function devices(R, S) {
   const live = new Map((S.sync.machines || []).map((m) => [m.id, m]))
   const rows = R.machines.map((m) => {
     const x = live.get(m.id) || m
-    const state = !m.included ? '不计入' : x.status === 'syncing' ? '读取中…' : x.status === 'error' ? '连接失败' : x.status === 'no-workspace' ? '没有工作区，读不了' : x.syncedAt ? `${hm(x.syncedAt)} 已同步` : '未读取'
+    const state = !m.included ? (m.local ? '不计入' : '未开启') : x.status === 'syncing' ? '读取中…' : x.status === 'error' ? '连接失败' : x.status === 'no-workspace' ? '没有工作区，读不了' : x.syncedAt ? `${hm(x.syncedAt)} 已同步` : '未读取'
     const warn = m.included && (x.status === 'error' || x.status === 'no-workspace')
     return `<label class="setrow"><i style="background:${m.included ? m.color : 'var(--off)'}"></i>
-      <span class="grow"><span>${esc(m.name)}</span><em>${m.local ? '本机' : '远程环境'}${x.error ? ' · ' + esc(x.error) : ''}</em></span>
-      <span class="num ${warn ? 'warn' : 'muted'}">${state}</span><input type="checkbox" data-act="include" data-v="m:${esc(m.id)}" ${m.included ? 'checked' : ''} aria-label="计入 ${esc(m.name)}"></label>`
+      <span class="grow"><span>${esc(m.name)}</span><em>${m.local ? '本机' : '远程环境'}${m.included && x.error ? ' · ' + esc(x.error) : ''}</em></span>
+      <span class="num ${warn ? 'warn' : 'muted'}">${state}</span><input type="checkbox" data-act="include" data-v="m:${esc(m.id)}" ${m.included ? 'checked' : ''} aria-label="${m.local ? '计入' : '开启'} ${esc(m.name)}"></label>`
   }).join('')
-  return `<section><div class="row-b"><div><b>设备</b><div class="sub">来自 Orca 的环境列表 · ${syncing ? '正在通过 Orca 读取…' : `上次刷新 ${hm(S.sync.syncedAt || R.generatedAt)}`}</div></div>
+  return `<section><div class="row-b"><div><b>设备</b><div class="sub">来自 Orca 的环境列表 · ${syncing ? '正在读取…' : `上次刷新 ${hm(S.sync.syncedAt || R.generatedAt)}`}</div></div>
     <button class="btn" data-act="refresh"><span class="${syncing ? 'spin' : ''}">${REFRESH}</span>${syncing ? '刷新中' : '刷新用量'}</button></div>${rows}
-    <div class="foot">默认全部计入。远程环境的数据走 Orca 自己的连接读取：在那台机器的一个工作区里开后台终端跑一次采集。打开 Orca 时读一次，之后每 15 分钟一次，也可以点「刷新用量」马上读。连不上的保留上次读到的数据。Orca 里没有任何工作区的环境读不了，在那台机器上打开一个文件夹就行。</div></section>`
+    <div class="foot"><b>远程设备默认关闭。</b>勾选一台，表示允许插件经 Orca 的连接，在那台机器的一个工作区里开后台终端、运行采集脚本，并在它的 <span class="mono">~/.cache/orca-usage-panel/</span> 里存脚本和缓存。勾选后马上读一次，之后打开 Orca 时和每 15 分钟各读一次；取消勾选就不再连接。连不上的保留上次读到的数据。Orca 里没有任何工作区的环境读不了，在那台机器上打开一个文件夹就行。</div></section>`
 }
 
 function providers(R) {
@@ -757,7 +760,7 @@ async function load() {
     S.sync.syncedAt = res.syncedAt
     if (!S.sync.machines.length) S.sync.machines = R.machines
   } catch (e) {
-    app.innerHTML = `<div class="empty pad">读取失败：${String(e.message || e)}</div>`
+    app.innerHTML = `<div class="empty pad">读取失败：${esc(String(e.message || e))}</div>`
     return
   }
   render()

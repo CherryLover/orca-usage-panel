@@ -1,19 +1,22 @@
 # orca-usage-panel · 多设备用量
 
-Orca 插件：把 Orca 连着的每台机器的 Token 用量合进右侧边栏一个面板，状态栏显示今天的量。
+Orca 插件：把本机和用户开启的远程设备的 Token 用量合进右侧边栏一个面板，状态栏显示今天的量。
 
 ## 核心原则
 
 **不写死 provider / 模型。** 每台机器先问 Orca（会话记录、模型目录）用过哪些 provider，再找读取器去读各家原生记录。
 Orca 用过但没有读取器的 provider 报成 `no-reader`，面板上标出来，不当成 0。
 
+**远程设备默认关闭。** 只有 storage 的 `remotes` 里明确开启过的设备，才会开终端、写文件、运行采集脚本。
+旧版本留下的数据、新配对的环境都不算同意（`test/consent.test.mjs` 守着这条）。动到读写路径时同步改 README 的「读写哪些文件」。
+
 ## 数据流
 
 ```
 worker (Orca 主机, Node 24)
-  ├─ machines.mjs   设备 = 本机 + orca-environments.json 里配对的远程环境；名字照 Orca
+  ├─ machines.mjs   设备 = 本机 + `orca environment list` 里配对的远程环境；名字照 Orca
   ├─ 本机：collect/main.mjs 直接 import
-  ├─ 远程：channel.mjs 调 Orca 自己的 CLI（`orca terminal create/read/close --environment`）
+  ├─ 已开启的远程：channel.mjs 调 Orca 自己的 CLI（`orca terminal create/read/close --environment`）
   │        在那台的第一个工作区开后台终端，敲一行 `printf <b64> | base64 -d | sh`
   │        → 用 ~/.orca-remote 的 Node 跑采集脚本 → gzip+base64 分页打印 → 按游标读回
   │        （插件宿主 API 的 workspace.list / terminal.* 只看得到本机运行时，够不着配对环境）
@@ -26,7 +29,7 @@ panel (iframe)      只做展示与筛选，plugin.request / plugin.on 和 worke
 
 ```
 orca-plugin.json        清单：trusted-worker；storage:own、agent:read
-scripts/build.mjs       采集端打包成 src/worker/payload.mjs；面板内联成 panel/index.html
+scripts/build.mjs       采集端打包成 src/worker/collector.cjs（明文，送去远程时才压缩）；面板内联成 panel/index.html
 src/collect/            在每台机器上跑；只用 Node 内置模块
   main.mjs              入口：问 Orca → 读取器 → 按文件缓存增量读 → 去重 → 天×小时×provider×模型
   orca-db.mjs           Orca 数据目录：会话记录（provider/模型/会话名/账号目录/原生 id）、模型目录、Bot 链
@@ -41,9 +44,9 @@ src/worker/
   price-sources.mjs     各价格源解析
   price-snapshot.mjs    内置快照
   report.mjs            合并成面板数据集、费用公式
-  payload.mjs           生成文件，勿手改
+  collector.cjs         生成文件，勿手改
 src/panel/              format / model / charts / views / settings / app，构建时拼成一个脚本
-test/                   units（解析、分页、费用）+ panel（运行面板成品、模拟点击）+ e2e（假宿主，真采集，真 sh 通道）
+test/                   units（解析、分页、费用）+ panel（运行面板成品、模拟点击）+ consent（远程默认关闭） + build（提交的产物和源码一致）+ e2e（假宿主，真采集，真 sh 通道）
 scripts/demo.mjs        虚构数据的演示页，README 截图用
 images/                 README 截图（演示数据）
 ```
