@@ -129,6 +129,23 @@ function models(R, S, keys, P, fmt) {
   return `<section><div class="row-b"><b>模型</b><span class="muted">${periodName(R, S, P)} · 从多到少</span></div>${rows || '<div class="empty">这个时间段没有用量。</div>'}</section>`
 }
 
+// 排序依据：label 随单位变，words 是 [正序, 倒序] 的说法
+const SORTS = {
+  use: { label: (S) => (S.unit === 'usd' ? '费用' : '用量'), words: ['从少到多', '从多到少'], of: (r) => r.v },
+  last: { label: () => '最近使用', words: ['最早的在前', '最新的在前'], of: (r) => r.last }
+}
+const sortWord = (S, id) => SORTS[id].words[S.sortDir < 0 ? 1 : 0]
+
+function sortBar(S) {
+  const btns = Object.keys(SORTS).map((id) => {
+    const on = S.sortBy === id
+    const name = SORTS[id].label(S)
+    const tip = on ? `${sortWord(S, id)}，再点一下反过来` : `按${name}排序`
+    return `<button class="${on ? 'on' : ''}" data-act="sort" data-v="${id}" aria-pressed="${on}" title="${tip}">${name}${on ? (S.sortDir < 0 ? ' ↓' : ' ↑') : ''}</button>`
+  }).join('')
+  return `<div class="sorts"><span>排序</span>${btns}</div>`
+}
+
 function sessions(R, S, P, fmt) {
   const included = new Set(R.machines.filter((m) => m.included && !S.offDev[m.id]).map((m) => m.id))
   const okP = new Set(R.providers.filter((p) => p.included && !S.offSrc[p.id]).map((p) => p.id))
@@ -136,28 +153,30 @@ function sessions(R, S, P, fmt) {
   const val = (s) => s.days.reduce((a, [i, t, u]) => a + (i >= P.from && i <= P.to ? (S.unit === 'usd' ? u : t) : 0), 0)
   const live = R.sessions.filter((s) => included.has(s.mid) && okP.has(s.p))
   const rows = []
-  if (S.kind !== 'bot') for (const s of live) if (!s.bot) { const v = val(s); if (v > 0) rows.push({ s, v, bot: null }) }
+  if (S.kind !== 'bot') for (const s of live) if (!s.bot) { const v = val(s); if (v > 0) rows.push({ s, v, last: s.last, bot: null }) }
   if (S.kind !== 'sess') {
     for (const b of R.bots) {
       const mine = live.filter((s) => s.bot === b.id && s.mid === b.mid)
       const v = mine.reduce((a, s) => a + val(s), 0)
-      if (v > 0) rows.push({ v, bot: b, mine, s: mine[0] })
+      if (v > 0) rows.push({ v, last: Math.max(...mine.map((s) => s.last)), bot: b, mine, s: mine[0] })
     }
   }
-  rows.sort((a, b) => b.v - a.v)
+  // 先排全部再截取；相同时按用量从多到少
+  const { of } = SORTS[S.sortBy]
+  rows.sort((a, b) => (of(a) - of(b)) * S.sortDir || b.v - a.v)
   const html = rows.slice(0, S.more ? 60 : 10).map((r) => {
     const m = mach.get(r.s.mid)
-    const last = Math.max(...(r.mine || [r.s]).map((x) => x.last))
     if (r.bot) {
       return `<div class="sess"><span class="stitle"><b class="badge bot">BOT</b><span>${esc(r.bot.name)}</span></span><span class="num strong">${fmt(r.v)}</span>
-        <span class="smeta"><i style="background:${m.color}"></i>${esc(m.name)} · ${r.bot.tasks} 个任务 / ${r.mine.length} 个会话 · ${esc(modelLabel(R, r.s.model))}</span><span class="num muted">${md(last)}</span></div>`
+        <span class="smeta"><i style="background:${m.color}"></i>${esc(m.name)} · ${r.bot.tasks} 个任务 / ${r.mine.length} 个会话 · ${esc(modelLabel(R, r.s.model))}</span><span class="num muted">${md(r.last)}</span></div>`
     }
     const named = !!r.s.name
     return `<div class="sess"><span class="stitle">${named ? '' : '<b class="badge" title="Orca 里没有这个会话的名字，用第一句话代替">首句</b>'}<span class="${named ? '' : 'dim'}">${esc(r.s.name || r.s.title || '(无标题)')}</span></span><span class="num strong">${fmt(r.v)}</span>
-      <span class="smeta"><i style="background:${m.color}"></i>${esc(m.name)} · ${esc(r.s.proj || '—')} · ${esc(modelLabel(R, r.s.model))}</span><span class="num muted">${md(last)}</span></div>`
+      <span class="smeta"><i style="background:${m.color}"></i>${esc(m.name)} · ${esc(r.s.proj || '—')} · ${esc(modelLabel(R, r.s.model))}</span><span class="num muted">${md(r.last)}</span></div>`
   }).join('')
   const kinds = seg([['all', '全部'], ['sess', '会话'], ['bot', 'Bot']], S.kind, 'kind')
-  return `<section><div class="row-b"><div><b>会话与 Bot</b><div class="sub">${periodName(R, S, P)} · 按${S.unit === 'usd' ? '费用' : ' Token'} 从多到少</div></div>${kinds}</div>
+  return `<section><div class="row-b"><div><b>会话与 Bot</b><div class="sub">${periodName(R, S, P)} · 共 ${rows.length} 条，${sortWord(S, S.sortBy)}</div></div>${kinds}</div>
+    ${sortBar(S)}
     ${html || '<div class="empty">这个时间段没有会话。</div>'}
     ${rows.length > 10 ? `<button class="more" data-act="more">${S.more ? '收起' : `显示更多（共 ${rows.length} 条）`}</button>` : ''}</section>`
 }

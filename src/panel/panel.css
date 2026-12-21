@@ -127,12 +127,17 @@ input[type=checkbox] { accent-color: #5b9cf5; width: 15px; height: 15px; margin:
 .mrow .row-b > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meter { height: 6px; border-radius: 3px; background: var(--line); }
 .meter div { height: 6px; border-radius: 3px; background: #9aa3b5; }
+.sorts { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
+.sorts span { padding-right: 4px; }
+.sorts button { border: 0; border-radius: 6px; min-height: 28px; padding: 0 8px; font-size: 12px; background: transparent; color: var(--muted); }
+.sorts button.on { background: var(--accent); color: var(--fg); }
 .sess { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--accent); }
 .stitle { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .stitle span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .smeta { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; }
 .smeta i { border-radius: 50%; width: 6px; height: 6px; }
-.sess > .num:last-child { text-align: right; font-size: 11px; }
+.sess > .num { text-align: right; }
+.sess > .num:last-child { font-size: 11px; }
 .badge { flex: none; font-size: 10px; font-weight: 500; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line2); color: var(--muted); }
 .badge.bot { background: #33304a; color: #c9b8ff; border-color: transparent; font-weight: 600; }
 .more { border: 0; background: transparent; color: var(--link); font-size: 12px; padding: 6px 0; text-align: left; }

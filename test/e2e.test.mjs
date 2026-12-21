@@ -72,7 +72,7 @@ test('本机 + 经终端的「远程」都能采到，面板能画出来', { tim
   assert.equal(sumOf(remote.id), sumOf(local.id), '同一台机器，两条路采到的应该一样')
   assert.match(f.calls.last.text, /^今日 /)
 
-  const S = { view: 'main', unit: 'tok', range: '7', offDev: {}, offSrc: {}, srcOpen: true, pick: -1, kind: 'all', more: false, sync: { syncing: false, machines: R.machines }, showStrip: true, editing: null, priceDiff: null }
+  const S = { view: 'main', unit: 'tok', range: '7', offDev: {}, offSrc: {}, srcOpen: true, pick: -1, kind: 'all', sortBy: 'use', sortDir: -1, more: true, sync: { syncing: false, machines: R.machines }, showStrip: true, editing: null, priceDiff: null }
   const someDay = R.days[R.days.length - 3]
   for (const unit of ['tok', 'usd']) for (const [range, day] of [['today', null], ['day', someDay], ['7', null], ['30', null], ['all', null]]) {
     const html = mainView(R, { ...S, unit, range, day, calOpen: true })
@@ -86,6 +86,14 @@ test('本机 + 经终端的「远程」都能采到，面板能画出来', { tim
   const labels = [...week.matchAll(/<div class="hrow"><span class="num[^"]*">([^<]+)</g)].map((m) => m[1])
   assert.equal(labels[0], '今天')
   assert.equal(labels[1], R.days[R.days.length - 2].slice(5).replace('-', '/'))
+  // 会话排序：换依据、反向，顺序都要对
+  const times = (sortBy, sortDir) => [...mainView(R, { ...S, range: '30', sortBy, sortDir }).matchAll(/<span class="num muted">(\d\d-\d\d \d\d:\d\d)<\/span><\/div>/g)].map((m) => m[1])
+  const newest = times('last', -1)
+  const oldest = times('last', 1)
+  assert.ok(newest.length > 1)
+  assert.deepEqual(newest, [...newest].sort().reverse())
+  assert.deepEqual(oldest, [...oldest].sort())
+  assert.ok(mainView(R, { ...S, sortBy: 'use', sortDir: 1 }).includes('用量 ↑'))
   assert.ok(settingsView(R, { ...S, editing: R.prices[0].model }).includes('改价'))
   await w.stop()
   console.log('machines', R.machines.map((m) => `${m.name}:${m.status}`).join(', '), '| providers', R.providers.map((p) => p.id).join(','), '| prices', R.prices.slice(0, 5).map((p) => `${p.model}=${p.price ? p.price.src : 'none'}`).join(' '))

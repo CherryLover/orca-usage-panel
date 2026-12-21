@@ -12,7 +12,7 @@ const PREFS = 'orca-usage-panel.prefs.v1'
 const S = {
   // 时间段每次打开都从「今天」开始，不记忆；day 是 'YYYY-MM-DD'，calMonth 是月历正在看的 'YYYY-MM'
   view: 'main', unit: 'tok', range: 'today', day: null, calOpen: false, calMonth: null,
-  offDev: {}, offSrc: {}, srcOpen: false, pick: -1, kind: 'all', more: false,
+  offDev: {}, offSrc: {}, srcOpen: false, pick: -1, kind: 'all', sortBy: 'use', sortDir: -1, more: false,
   sync: { syncing: false, machines: [], syncedAt: null }, showStrip: false,
   editing: null, priceDiff: null, priceStatus: null
 }
@@ -25,10 +25,10 @@ function request(name, input) {
 }
 
 function loadPrefs() {
-  try { const p = JSON.parse(localStorage.getItem(PREFS) || '{}'); S.kind = p.kind || S.kind; S.srcOpen = !!p.srcOpen } catch { /* 隐私模式等 */ }
+  try { const p = JSON.parse(localStorage.getItem(PREFS) || '{}'); S.kind = p.kind || S.kind; S.sortBy = p.sortBy === 'last' ? 'last' : 'use'; S.sortDir = p.sortDir === 1 ? 1 : -1; S.srcOpen = !!p.srcOpen } catch { /* 隐私模式等 */ }
 }
 function savePrefs() {
-  try { localStorage.setItem(PREFS, JSON.stringify({ kind: S.kind, srcOpen: S.srcOpen })) } catch { /* 忽略 */ }
+  try { localStorage.setItem(PREFS, JSON.stringify({ kind: S.kind, sortBy: S.sortBy, sortDir: S.sortDir, srcOpen: S.srcOpen })) } catch { /* 忽略 */ }
 }
 
 function render() {
@@ -72,6 +72,8 @@ const ACTIONS = {
     S.calMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
   },
   kind: (v) => { S.kind = v },
+  // 点当前这项反向；换一项从倒序开始（最多 / 最新在前）
+  sort: (v) => { S.sortDir = S.sortBy === v ? -S.sortDir : -1; S.sortBy = v },
   pick: (v, el) => { const i = Number(el.dataset.i); S.pick = S.pick === i ? -1 : i },
   dev: (v) => { S.offDev = { ...S.offDev, [v]: !S.offDev[v] } },
   src: (v) => { S.offSrc = { ...S.offSrc, [v]: !S.offSrc[v] } },

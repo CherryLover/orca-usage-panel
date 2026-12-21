@@ -43,7 +43,7 @@ src/worker/
   report.mjs            合并成面板数据集、费用公式
   payload.mjs           生成文件，勿手改
 src/panel/              format / model / charts / views / settings / app，构建时拼成一个脚本
-test/                   units（解析、分页、费用）+ e2e（假宿主，真采集，真 sh 通道）
+test/                   units（解析、分页、费用）+ panel（运行面板成品、模拟点击）+ e2e（假宿主，真采集，真 sh 通道）
 scripts/demo.mjs        虚构数据的演示页，README 截图用
 images/                 README 截图（演示数据）
 ```
