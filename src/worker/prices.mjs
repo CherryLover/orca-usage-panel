@@ -38,13 +38,13 @@ export function createPriceBook(store, { fetch = globalThis.fetch, now = Date.no
   // 有效价格：逐级找，第一处找到的就用
   function resolveWith(tables, model) {
     const m = normalize(model)
-    if (manual[m]) return { ...manual[m], src: 'manual', label: '手动', exact: true }
+    if (manual[m]) return { ...manual[m], src: 'manual', exact: true }
     for (const key of ORDER) {
       const hit = match(tables[key], m)
       if (hit && hit.p.in !== null) return { ...hit.p, src: key, label: SOURCES[key].label, via: hit.exact ? null : hit.id, exact: hit.exact }
     }
     const snap = match(SNAPSHOT, m)
-    if (snap) return { ...snap.p, src: 'snapshot', label: `内置快照 · ${SNAPSHOT_DATE}`, via: snap.exact ? null : snap.id, exact: snap.exact }
+    if (snap) return { ...snap.p, src: 'snapshot', label: SNAPSHOT_DATE, via: snap.exact ? null : snap.id, exact: snap.exact }
     return null
   }
 
@@ -64,7 +64,7 @@ export function createPriceBook(store, { fetch = globalThis.fetch, now = Date.no
       } catch (e) {
         errors[key] = e.message
         if (fetched.tables[key]) tables[key] = fetched.tables[key] // 拉不到就沿用上次的
-        log(`价格源 ${key} 拉取失败：${e.message}`)
+        log(`Price source ${key} failed: ${e.message}`)
       }
     }))
     return { at: now(), tables, errors }
@@ -96,7 +96,7 @@ export function createPriceBook(store, { fetch = globalThis.fetch, now = Date.no
         const b = resolveWith(pending.tables, model)
         for (const k of ['in', 'out', 'cr', 'cw5', 'cw1h']) {
           const x = a ? a[k] : null, y = b ? b[k] : null
-          if (x !== y && y !== null && y !== undefined) rows.push({ model, field: k, from: x, to: y, src: b.label })
+          if (x !== y && y !== null && y !== undefined) rows.push({ model, field: k, from: x, to: y, src: b.src, label: b.label })
         }
       }
       return { rows, errors: pending.errors, at: pending.at }

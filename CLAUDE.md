@@ -1,4 +1,4 @@
-# orca-usage-panel · 多设备用量
+# orca-usage-panel · Multi-Machine Usage（多设备用量）
 
 Orca 插件：把本机和用户开启的远程设备的 Token 用量合进右侧边栏一个面板，状态栏显示今天的量。
 
@@ -9,6 +9,10 @@ Orca 用过但没有读取器的 provider 报成 `no-reader`，面板上标出�
 
 **远程设备默认关闭。** 只有 storage 的 `remotes` 里明确开启过的设备，才会开终端、写文件、运行采集脚本。
 旧版本留下的数据、新配对的环境都不算同意（`test/consent.test.mjs` 守着这条）。动到读写路径时同步改 README 的「读写哪些文件」。
+
+**界面文案只写在 `src/shared/i18n.js`。** 中英两套键一一对应，视图里不写死文字（`test/i18n.test.mjs` 守着）；worker 抛的错误用代号，由面板翻译。
+语言 = 设置里手选的 zh / en，选 auto 时跟随 Orca。正本在 storage 的 `lang`；`locale` 是面板打开时报上来的 Orca 语言（worker 自己问不到）。
+清单（名字、描述、标签）只支持一种语言，用英文。插件 id 和仓库名不能改：改了目录会当成新插件，已安装的收不到更新。README.md 英文、README.zh-CN.md 中文，要一起改。
 
 ## 数据流
 
@@ -36,6 +40,7 @@ src/collect/            在每台机器上跑；只用 Node 内置模块
   cli.mjs               远程入口：run / page，带 nonce 的分页标记
   util.mjs              SQLite 拷贝只读、递归列文件、增量读行
   readers/              一个 provider 一个文件，index.mjs 登记（key = Orca provider id）
+src/shared/i18n.js      中英文案、语言判断；面板和 worker（状态栏）共用
 src/worker/
   index.mjs             组合根：同步调度（启动 / 15 分钟 / 手动 / 本机 agent 完成）、面板接口、状态栏
   machines.mjs          设备发现与命名
@@ -46,9 +51,9 @@ src/worker/
   report.mjs            合并成面板数据集、费用公式
   collector.cjs         生成文件，勿手改
 src/panel/              format / model / charts / views / settings / app，构建时拼成一个脚本
-test/                   units（解析、分页、费用）+ panel（运行面板成品、模拟点击）+ consent（远程默认关闭） + build（提交的产物和源码一致）+ e2e（假宿主，真采集，真 sh 通道）
+test/                   units（解析、分页、费用）+ panel（运行面板成品、模拟点击）+ i18n（中英文案一致、不漏翻）+ consent（远程默认关闭） + build（提交的产物和源码一致）+ e2e（假宿主，真采集，真 sh 通道）
 scripts/demo.mjs        虚构数据的演示页，README 截图用
-images/                 README 截图（演示数据）
+images/                 README 截图（演示数据，*.zh.png 是中文版）
 ```
 
 ## 开发

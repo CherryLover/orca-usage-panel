@@ -1,0 +1,73 @@
+// 中英文案：两套键一致、函数参数一致；英文界面里不漏中文；状态栏跟着语言走
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { settingsView } from '../src/panel/settings.js'
+import { errorText, mainView } from '../src/panel/views.js'
+import { WORDS, langOf, useLang } from '../src/shared/i18n.js'
+import { start } from '../src/worker/index.mjs'
+import { buildReport } from '../src/worker/report.mjs'
+
+const HAN = /\p{Script=Han}/u
+const shape = (x) => (typeof x === 'function' ? `fn${x.length}` : Array.isArray(x) ? `list${x.length}` : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, shape(x[k])])) : typeof x)
+
+test('两套文案的键和形状一一对应', () => {
+  const [zh, en] = [shape(WORDS.zh), shape(WORDS.en)]
+  delete zh.vsPrev; delete en.vsPrev // 中文不需要天数
+  assert.deepEqual(en, zh)
+})
+
+test('面板和 worker 里没有写死的中文（语言按钮上的「中文」除外）', () => {
+  for (const f of ['panel/views.js', 'panel/charts.js', 'panel/settings.js', 'panel/app.js', 'panel/format.js', 'panel/model.js', 'worker/index.mjs', 'worker/channel.mjs', 'worker/prices.mjs', 'worker/price-sources.mjs']) {
+    const code = readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8').replace(/\/\*.*?\*\//g, '').replace(/(^|\s)\/\/ .*$/gm, '').replace("'中文'", '')
+    assert.doesNotMatch(code, HAN, f)
+  }
+})
+
+test('语言判断', () => {
+  assert.deepEqual([langOf('auto', 'zh-CN'), langOf('auto', 'zh'), langOf('auto', 'fr'), langOf('auto', undefined), langOf('zh', 'en'), langOf('en', 'zh'), langOf(null, 'zh')], ['zh', 'zh', 'en', 'en', 'zh', 'en', 'zh'])
+})
+
+const today = new Date().toISOString().slice(0, 10)
+const summary = () => ({ machine: {}, orca: { catalog: {} }, providers: { claude: { status: 'ok', orcaSessions: 1 }, grok: { status: 'no-reader', orcaSessions: 2 } }, cells: [[today, 0, 'claude', 'm', 5e6, 0, 0, 0, 0]],
+  sessions: [{ p: 'claude', sid: 's', name: null, title: 'hello', proj: 'x', model: 'm', days: { [today]: [5e6, 0, 0, 0, 0] }, last: Date.now() }], bots: [] })
+
+test('英文界面的每种状态都不漏中文，中文界面仍是中文', () => {
+  const machines = [['local', 'local', 'ok'], ['env:a', 'remote', 'error'], ['env:b', 'remote', 'no-workspace'], ['env:c', 'remote', 'idle']].map(([id, kind, status]) => ({ id, name: id, kind, status, error: status === 'error' ? 'timeout' : null, syncedAt: 1, summary: summary() }))
+  const prices = [null, { src: 'manual' }, { src: 'snapshot', label: '2026-12-20', via: 'x' }, { src: 'litellm', label: 'LiteLLM' }, { src: 'openai', label: 'openai.com' }]
+  const S = { unit: 'tok', lang: 'auto', offDev: { local: true }, offSrc: {}, srcOpen: true, calOpen: true, pick: -1, kind: 'all', sortBy: 'use', sortDir: -1, showStrip: true, editing: 'm', priceStatus: { fetchedAt: 0 } }
+  const all = () => prices.flatMap((p) => {
+    const R = buildReport({ machines, price: () => p && { in: 1, out: 2, cr: 3, ...p }, tz: 'UTC', excluded: { 'm:env:c': true } })
+    return [true, false].flatMap((syncing) => ['today', '7', 'all'].flatMap((range) => ['tok', 'usd'].map((unit) => mainView(R, { ...S, range, unit, sync: { syncing, machines: R.machines } }))).concat(
+      [null, { loading: true }, { applied: true }, { rows: [], errors: { all: 'x' } }, { rows: [{ model: 'm', field: 'in', from: 1, to: 2, src: 'google', label: 'ai.google.dev' }], errors: {} }].map((priceDiff) => settingsView(R, { ...S, priceDiff, sync: { syncing, machines: R.machines } }))))
+  })
+  useLang('en')
+  for (const html of all()) assert.doesNotMatch(html.replace('>中文<', '><'), /\p{Script=Han}|undefined|\[object|=>/u)
+  assert.equal(errorText('no-node'), WORDS.en.errors['no-node'])
+  assert.equal(errorText('<b>'), '&lt;b&gt;')
+  useLang('zh')
+  for (const html of all()) assert.doesNotMatch(html, /undefined|\[object|=>/)
+  assert.match(all()[0], /用量趋势/)
+})
+
+test('状态栏：手选的语言优先，其次是面板报上来的 Orca 语言', async () => {
+  const store = { 'prices.fetched': { at: Date.now(), tables: {} }, locale: 'zh-CN' }
+  const handlers = {}
+  let bar = ''
+  const w = start({
+    log() {}, events: { on() {} }, panels: { handle: (n, fn) => { handlers[n] = fn }, post() {} },
+    host: { call: async (m, p = {}) => { if (m === 'storage.get') return { value: store[p.key] ?? null }; if (m === 'storage.set') store[p.key] = p.value; if (m === 'statusBar.update') bar = p.text; return {} } }
+  }, { discover: async () => [{ id: 'local', name: 'x', kind: 'local' }], collectLocal: async () => summary() })
+  const shows = async (re) => { for (let i = 0; i < 200 && !re.test(bar); i++) await new Promise((r) => setTimeout(r, 5)); assert.match(bar, re) }
+  await shows(/^今日 5M/)
+  await handlers['usage.get']({ locale: 'en' })
+  await shows(/^Today 5M/)
+  await handlers['lang.set']({ lang: 'zh' })
+  await shows(/^今日 /)
+  assert.equal((await handlers['usage.get']({ locale: 'en' })).lang, 'zh')
+  assert.equal((await handlers['usage.get'](null)).lang, 'zh')
+  await handlers['lang.set']({ lang: 'nope' })
+  assert.equal(store.lang, 'auto')
+  await shows(/^Today /)
+  await w.stop()
+})

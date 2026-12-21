@@ -3,6 +3,7 @@
 //               → 概览 → 用量趋势 → 活动热力图 → 模型 → 会话与 Bot
 //  筛选区是唯一的筛选入口，下面每个区块都按同一个 period() 和设备 / 来源过滤
 // ============================================================================
+import { L } from '../shared/i18n.js'
 import { calendar, heatmap, trend } from './charts.js'
 import { dayLabel, dayWeek, esc, fmtTok, fmtUsd, hm, md } from './format.js'
 import { byMachine, comboKeys, modelLabel, period, splitKey, sum, unpricedModels } from './model.js'
@@ -11,32 +12,35 @@ const GEAR = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke
 const CAL = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>'
 export const REFRESH = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>'
 
-const seg = (items, cur, act) => `<div class="seg">${items.map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${cur === v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div>`
+export const seg = (items, cur, act) => `<div class="seg">${items.map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${cur === v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div>`
 
 // 时间段的叫法：概览标题、模型 / 会话的副标题都用它
 function periodName(R, S, P) {
   const last = R.days.length - 1
-  if (P.single) return P.from === last ? '今天' : dayLabel(R.days[P.from])
-  return S.range === 'all' ? '全部时间' : `最近 ${S.range} 天`
+  if (P.single) return P.from === last ? L.today : dayLabel(R.days[P.from])
+  return S.range === 'all' ? L.allTime : L.lastDays(S.range)
 }
 
 function header(R, S) {
   const syncing = S.sync.syncing
-  const sub = syncing ? '正在刷新…' : `${R.machines.filter((m) => m.included).length} 台设备 · 更新于 ${hm(S.sync.syncedAt || R.generatedAt)}`
-  return `<header class="top"><div><div class="title">用量</div><div class="sub">${sub}</div></div>
-    <div class="tools">${seg([['tok', 'Token'], ['usd', '费用']], S.unit, 'unit')}
-    <button class="icon${syncing ? ' busy' : ''}" data-act="refresh" title="重新读取已开启设备的用量" aria-label="刷新用量"><span class="${syncing ? 'spin' : ''}">${REFRESH}</span></button>
-    <button class="icon" data-act="view" data-v="settings" title="数据来源与价格" aria-label="数据来源与价格">${GEAR}</button></div></header>`
+  const sub = syncing ? L.refreshing : L.headline(R.machines.filter((m) => m.included).length, hm(S.sync.syncedAt || R.generatedAt))
+  return `<header class="top"><div><div class="title">${L.usage}</div><div class="sub">${sub}</div></div>
+    <div class="tools">${seg([['tok', L.token], ['usd', L.cost]], S.unit, 'unit')}
+    <button class="icon${syncing ? ' busy' : ''}" data-act="refresh" title="${L.refreshTip}" aria-label="${L.refreshUsage}"><span class="${syncing ? 'spin' : ''}">${REFRESH}</span></button>
+    <button class="icon" data-act="view" data-v="settings" title="${L.settings}" aria-label="${L.settings}">${GEAR}</button></div></header>`
 }
+
+// worker 报的错误是代号（no-node、timeout…），认识的翻成当前语言，其余原样显示
+export const errorText = (e) => esc(L.errors[e] || e || '')
 
 export function syncRows(R, S) {
   const live = new Map((S.sync.machines || []).map((m) => [m.id, m]))
   return R.machines.filter((m) => m.included).map((m) => {
     const x = live.get(m.id) || m
     const st = x.status
-    const text = st === 'syncing' ? '读取中…' : st === 'ok' ? `已同步 · ${hm(x.syncedAt)}` : st === 'error' ? `连不上 · ${esc(x.error || '')}` : st === 'no-workspace' ? 'Orca 里没有这台的工作区' : '排队'
+    const text = st === 'syncing' ? L.reading : st === 'ok' ? L.syncedAt(hm(x.syncedAt)) : st === 'error' ? L.offline(errorText(x.error)) : st === 'no-workspace' ? L.noWorkspace : L.queued
     const cls = st === 'error' || st === 'no-workspace' ? 'warn' : st === 'ok' ? 'good' : ''
-    return `<div class="srow"><i style="background:${m.color}"></i><span>${esc(m.name)} <em>${m.local ? '本机' : '经 Orca 连接'}</em></span><span class="num ${cls}">${text}</span></div>`
+    return `<div class="srow"><i style="background:${m.color}"></i><span>${esc(m.name)} <em>${m.local ? L.thisMachine : L.viaOrca}</em></span><span class="num ${cls}">${text}</span></div>`
   }).join('')
 }
 
@@ -46,40 +50,40 @@ function syncStrip(R, S) {
   const on = new Set(R.machines.filter((m) => m.included).map((m) => m.id))
   const ms = (S.sync.machines || []).filter((m) => on.has(m.id))
   const bad = ms.filter((m) => m.status === 'error' || m.status === 'no-workspace').length
-  const title = done ? `刷新完成 · ${ms.length - bad} 台设备已同步${bad ? `，${bad} 台读不了` : ''}` : '正在读取各设备的用量…'
-  return `<div class="strip"><div class="strip-head"><b>${title}</b>${done ? '<button data-act="closeStrip">收起</button>' : ''}</div>${syncRows(R, S)}</div>`
+  const title = done ? L.syncDone(ms.length - bad, bad) : L.syncRunning
+  return `<div class="strip"><div class="strip-head"><b>${title}</b>${done ? '<button data-act="closeStrip">${L.close}</button>' : ''}</div>${syncRows(R, S)}</div>`
 }
 
-const unreadable = (m) => (m.status === 'no-workspace' || !m.syncedAt ? '读不了' : null)
+const unreadable = (m) => (m.status === 'no-workspace' || !m.syncedAt ? L.unreadable : null)
 
 // ---- 筛选区：时间段 + 选日期 + 设备 + 来源 ----
 function filterBar(R, S, P, fmt) {
   const dayOn = S.range === 'day' && P.single && P.from !== R.days.length - 1
-  const dayChip = `<button class="daychip${dayOn ? ' on' : ''}" data-act="cal" aria-expanded="${S.calOpen}">${CAL}${dayOn ? dayWeek(R.days[P.from]) : '选日期'}</button>`
+  const dayChip = `<button class="daychip${dayOn ? ' on' : ''}" data-act="cal" aria-expanded="${S.calOpen}">${CAL}${dayOn ? dayWeek(R.days[P.from]) : L.pickDay}</button>`
   const dKeys = comboKeys(R, S, 'dev')
   const chips = R.machines.filter((m) => m.included).map((m) => {
     const off = !!S.offDev[m.id]
     return `<button class="chip${off ? ' off' : ''}" data-act="dev" data-v="${esc(m.id)}" aria-pressed="${!off}"><i style="background:${off ? 'var(--off)' : m.color}"></i>${esc(m.name)}<span class="num">${unreadable(m) || fmt(byMachine(R, dKeys, m.id, P.from, P.to, S.unit))}</span></button>`
   }).join('')
   const closed = R.machines.filter((m) => !m.local && !m.included).length
-  const invite = closed ? `<button class="more" data-act="view" data-v="settings">还有 ${closed} 台远程设备没开启，去设置里选择 ›</button>` : ''
+  const invite = closed ? `<button class="more" data-act="view" data-v="settings">${L.invite(closed)}</button>` : ''
   const sKeys = comboKeys(R, S, 'src')
   const unpriced = unpricedModels(R)
   const srcs = R.providers.filter((p) => p.included)
   const rows = srcs.map((p) => {
     const v = sKeys.filter((k) => splitKey(k)[1] === p.id).reduce((a, k) => a + sum(R, k, P.from, P.to, S.unit), 0)
     const allUnpriced = p.models.length && p.models.every((m) => unpriced.has(m))
-    return `<label class="src${S.offSrc[p.id] ? ' off' : ''}"><input type="checkbox" data-act="src" data-v="${esc(p.id)}" ${S.offSrc[p.id] ? '' : 'checked'}><span>${esc(p.name)}</span><span class="num muted">${S.unit === 'usd' && allUnpriced ? '未定价' : fmt(v)}</span></label>`
+    return `<label class="src${S.offSrc[p.id] ? ' off' : ''}"><input type="checkbox" data-act="src" data-v="${esc(p.id)}" ${S.offSrc[p.id] ? '' : 'checked'}><span>${esc(p.name)}</span><span class="num muted">${S.unit === 'usd' && allUnpriced ? L.unpriced : fmt(v)}</span></label>`
   }).join('')
   const offSrc = srcs.filter((p) => S.offSrc[p.id]).length
   const offDev = R.machines.filter((m) => m.included && S.offDev[m.id]).length
   const rangeCur = dayOn ? null : S.range === 'day' ? 'today' : S.range
-  return `<section class="filters"><div class="row-b">${seg([['today', '今天'], ['7', '7 天'], ['30', '30 天'], ['all', '全部']], rangeCur, 'range')}${dayChip}</div>
+  return `<section class="filters"><div class="row-b">${seg([['today', L.today], ['7', L.ranges[7]], ['30', L.ranges[30]], ['all', L.ranges.all]], rangeCur, 'range')}${dayChip}</div>
     ${S.calOpen ? calendar(R, S, comboKeys(R, S)) : ''}
-    <div class="group"><div class="cap">设备 · 点一下剔除</div><div class="chips">${chips}</div>${invite}</div>
-    <div class="group"><button class="expander" data-act="srcOpen" aria-expanded="${S.srcOpen}"><span class="cap">来源</span><span class="muted">${offSrc ? `已排除 ${offSrc} 个` : '全部计入'} <b style="display:inline-block;transform:rotate(${S.srcOpen ? 90 : 0}deg)">›</b></span></button>
-    ${S.srcOpen ? `<div class="box">${rows}</div><div class="foot">这里列的是 Orca 在这几台电脑上用过、并且读到了用量的 provider，不是写死的名单。以后 Orca 里用了新的 provider，会自动出现在这里。</div>` : ''}</div>
-    <div class="foot">概览、趋势、热力图、模型、会话都按这里的时间和设备筛选${offDev ? ` · 已剔除 ${offDev} 台设备` : ''}</div></section>`
+    <div class="group"><div class="cap">${L.machinesCap}</div><div class="chips">${chips}</div>${invite}</div>
+    <div class="group"><button class="expander" data-act="srcOpen" aria-expanded="${S.srcOpen}"><span class="cap">${L.providersCap}</span><span class="muted">${offSrc ? L.excluded(offSrc) : L.allIn} <b style="display:inline-block;transform:rotate(${S.srcOpen ? 90 : 0}deg)">›</b></span></button>
+    ${S.srcOpen ? `<div class="box">${rows}</div><div class="foot">${L.providersFoot}</div>` : ''}</div>
+    <div class="foot">${L.filterNote(offDev)}</div></section>`
 }
 
 // ---- 概览：选中的时间段；单日对比前 7 日日均，一段时间对比上一段 ----
@@ -92,21 +96,21 @@ function overview(R, S, keys, P, fmt) {
   if (P.single) {
     for (const m of ms) base += byMachine(R, keys, m.id, P.from - 7, P.from - 1, S.unit)
     base /= 7
-    compare = `前 7 日日均 ${fmt(base)}`
+    compare = L.weekAvg(fmt(base))
   } else if (S.range !== 'all') {
     const len = P.to - P.from + 1
     for (const m of ms) base += byMachine(R, keys, m.id, P.from - len, P.from - 1, S.unit)
-    compare = `上一个 ${len} 天 ${fmt(base)}`
+    compare = L.prevSpan(len, fmt(base))
   }
   const d = base ? Math.round(((tot - base) / base) * 100) : 0
-  const title = P.single ? (P.from === last ? `今天 · ${dayWeek(R.days[last])} 截至 ${hm(R.generatedAt)}` : `${dayWeek(R.days[P.from])} 全天`)
-    : S.range === 'all' ? `全部时间 · ${dayLabel(R.days[0])} 起` : `最近 ${S.range} 天 · ${dayLabel(R.days[P.from])}–${dayLabel(R.days[P.to])}`
-  const delta = base ? `<span class="num ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '↑' : '↓'} ${Math.abs(d)}% ${P.single ? '较前 7 日日均' : '较上一段'}</span>` : ''
+  const title = P.single ? (P.from === last ? L.titleToday(dayWeek(R.days[last]), hm(R.generatedAt)) : L.titleDay(dayWeek(R.days[P.from])))
+    : S.range === 'all' ? L.titleAll(dayLabel(R.days[0])) : `${L.lastDays(S.range)} · ${dayLabel(R.days[P.from])}–${dayLabel(R.days[P.to])}`
+  const delta = base ? `<span class="num ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '↑' : '↓'} ${Math.abs(d)}% ${P.single ? L.vsWeek : L.vsPrev(S.range)}</span>` : ''
   const rows = ms.map((m, i) => ({ m, v: vals[i], p: tot ? (vals[i] / tot) * 100 : 0 })).sort((a, b) => b.v - a.v)
   return `<section><div class="row-b"><span class="muted">${title}</span><span class="muted num">${compare}</span></div>
     <div class="big"><span class="num">${fmt(tot)}</span>${delta}</div>
     <div class="share">${rows.map((r) => `<div style="width:${r.p.toFixed(2)}%;background:${r.m.color}"></div>`).join('')}</div>
-    <div class="list">${rows.map((r) => `<div class="drow"><i style="background:${r.m.color}"></i><span>${esc(r.m.name)} <em>${r.m.local ? '本机' : '远程环境'}${r.m.status === 'error' ? ' · 连不上，显示上次数据' : ''}</em></span>
+    <div class="list">${rows.map((r) => `<div class="drow"><i style="background:${r.m.color}"></i><span>${esc(r.m.name)} <em>${r.m.local ? L.thisMachine : L.remote}${r.m.status === 'error' ? ` · ${L.stale}` : ''}</em></span>
       <span class="num strong">${unreadable(r.m) || fmt(r.v)}</span><span class="num muted">${r.v ? Math.round(r.p) + '%' : '—'}</span></div>`).join('')}</div></section>`
 }
 
@@ -124,29 +128,29 @@ function models(R, S, keys, P, fmt) {
   const rows = list.slice(0, 8).map(([id, v]) => {
     const label = R.labels[id]
     const p = R.prices.find((x) => x.model === id)
-    const sub = label ? esc((R.providers.find((x) => x.id === (p && p.provider)) || {}).name || '') : '<em class="warn">Orca 目录里没有</em>'
-    const value = S.unit === 'usd' && unpriced.has(id) ? '未定价' : fmt(v)
+    const sub = label ? esc((R.providers.find((x) => x.id === (p && p.provider)) || {}).name || '') : `<em class="warn">${L.notInOrca}</em>`
+    const value = S.unit === 'usd' && unpriced.has(id) ? L.unpriced : fmt(v)
     return `<div class="mrow"><div class="row-b"><span>${esc(label || id)} <em>${sub}</em></span><span class="num strong">${value} <em>${Math.round((v / total) * 100)}%</em></span></div>
       <div class="meter"><div style="width:${Math.max(1, (v / top) * 100).toFixed(1)}%"></div></div></div>`
   }).join('')
-  return `<section><div class="row-b"><b>模型</b><span class="muted">${periodName(R, S, P)} · 从多到少</span></div>${rows || '<div class="empty">这个时间段没有用量。</div>'}</section>`
+  return `<section><div class="row-b"><b>${L.models}</b><span class="muted">${periodName(R, S, P)} · ${L.mostFirst}</span></div>${rows || `<div class="empty">${L.noModels}</div>`}</section>`
 }
 
-// 排序依据：label 随单位变，words 是 [正序, 倒序] 的说法
+// 排序依据；L.orders 里是 [正序, 倒序] 的说法
 const SORTS = {
-  use: { label: (S) => (S.unit === 'usd' ? '费用' : '用量'), words: ['从少到多', '从多到少'], of: (r) => r.v },
-  last: { label: () => '最近使用', words: ['最早的在前', '最新的在前'], of: (r) => r.last }
+  use: { label: (S) => (S.unit === 'usd' ? L.sorts.cost : L.sorts.use), of: (r) => r.v },
+  last: { label: () => L.sorts.last, of: (r) => r.last }
 }
-const sortWord = (S, id) => SORTS[id].words[S.sortDir < 0 ? 1 : 0]
+const sortWord = (S, id) => L.orders[id][S.sortDir < 0 ? 1 : 0]
 
 function sortBar(S) {
   const btns = Object.keys(SORTS).map((id) => {
     const on = S.sortBy === id
     const name = SORTS[id].label(S)
-    const tip = on ? `${sortWord(S, id)}，再点一下反过来` : `按${name}排序`
+    const tip = on ? L.sortOn(sortWord(S, id)) : L.sortBy(name)
     return `<button class="${on ? 'on' : ''}" data-act="sort" data-v="${id}" aria-pressed="${on}" title="${tip}">${name}${on ? (S.sortDir < 0 ? ' ↓' : ' ↑') : ''}</button>`
   }).join('')
-  return `<div class="sorts"><span>排序</span>${btns}</div>`
+  return `<div class="sorts"><span>${L.sort}</span>${btns}</div>`
 }
 
 function sessions(R, S, P, fmt) {
@@ -171,17 +175,17 @@ function sessions(R, S, P, fmt) {
     const m = mach.get(r.s.mid)
     if (r.bot) {
       return `<div class="sess"><span class="stitle"><b class="badge bot">BOT</b><span>${esc(r.bot.name)}</span></span><span class="num strong">${fmt(r.v)}</span>
-        <span class="smeta"><i style="background:${m.color}"></i>${esc(m.name)} · ${r.bot.tasks} 个任务 / ${r.mine.length} 个会话 · ${esc(modelLabel(R, r.s.model))}</span><span class="num muted">${md(r.last)}</span></div>`
+        <span class="smeta"><i style="background:${m.color}"></i>${esc(m.name)} · ${L.botMeta(r.bot.tasks, r.mine.length)} · ${esc(modelLabel(R, r.s.model))}</span><span class="num muted">${md(r.last)}</span></div>`
     }
     const named = !!r.s.name
-    return `<div class="sess"><span class="stitle">${named ? '' : '<b class="badge" title="Orca 里没有这个会话的名字，用第一句话代替">首句</b>'}<span class="${named ? '' : 'dim'}">${esc(r.s.name || r.s.title || '(无标题)')}</span></span><span class="num strong">${fmt(r.v)}</span>
+    return `<div class="sess"><span class="stitle">${named ? '' : `<b class="badge" title="${L.firstMsgTip}">${L.firstMsg}</b>`}<span class="${named ? '' : 'dim'}">${esc(r.s.name || r.s.title || L.untitled)}</span></span><span class="num strong">${fmt(r.v)}</span>
       <span class="smeta"><i style="background:${m.color}"></i>${esc(m.name)} · ${esc(r.s.proj || '—')} · ${esc(modelLabel(R, r.s.model))}</span><span class="num muted">${md(r.last)}</span></div>`
   }).join('')
-  const kinds = seg([['all', '全部'], ['sess', '会话'], ['bot', 'Bot']], S.kind, 'kind')
-  return `<section><div class="row-b"><div><b>会话与 Bot</b><div class="sub">${periodName(R, S, P)} · 共 ${rows.length} 条，${sortWord(S, S.sortBy)}</div></div>${kinds}</div>
+  const kinds = seg([['all', L.kinds.all], ['sess', L.kinds.sess], ['bot', L.kinds.bot]], S.kind, 'kind')
+  return `<section><div class="row-b"><div><b>${L.sessions}</b><div class="sub">${periodName(R, S, P)} · ${L.total(rows.length, sortWord(S, S.sortBy))}</div></div>${kinds}</div>
     ${sortBar(S)}
-    ${html || '<div class="empty">这个时间段没有会话。</div>'}
-    ${rows.length > 10 ? `<button class="more" data-act="more">${S.more ? '收起' : `显示更多（共 ${rows.length} 条）`}</button>` : ''}</section>`
+    ${html || `<div class="empty">${L.noSessions}</div>`}
+    ${rows.length > 10 ? `<button class="more" data-act="more">${S.more ? L.close : L.showMore(rows.length)}</button>` : ''}</section>`
 }
 
 export function mainView(R, S) {
@@ -191,5 +195,5 @@ export function mainView(R, S) {
   return `${header(R, S)}${syncStrip(R, S)}${filterBar(R, S, P, fmt)}${overview(R, S, keys, P, fmt)}
     <section>${trend(R, S, keys, P)}</section><section>${heatmap(R, S, keys, P)}</section>
     ${models(R, S, keys, P, fmt)}${sessions(R, S, P, fmt)}
-    <div class="foot pad">设备名、provider、模型名、会话名都取自 Orca。Bot 名下的会话合并在 Bot 那一行，不重复计算。费用按设置页的价格表估算，是按 API 标价算的参考值，不是账单。</div>`
+    <div class="foot pad">${L.mainFoot}</div>`
 }

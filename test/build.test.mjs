@@ -30,5 +30,5 @@ test('orca-plugin.json 指向的入口都在，只要两项权限', () => {
 
 test('scripts/demo.mjs 能生成演示页', () => {
   execFileSync(process.execPath, [join(root, 'scripts/demo.mjs')], { stdio: 'ignore' })
-  assert.ok(read('.orca/demo/main.html').includes('__PREVIEW__'))
+  assert.ok(read('.orca/demo/main.en.html').includes('__PREVIEW__'))
 })

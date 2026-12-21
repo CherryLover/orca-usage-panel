@@ -5,6 +5,7 @@
 //  时间段由 S.range 决定：today（默认）/ day（S.day = 'YYYY-MM-DD'）/ 7 / 30 / all
 //  概览、趋势、热力图、模型、会话全部读同一个 period()，筛选只有一个真相源
 // ============================================================================
+import { dayLabel } from './format.js'
 
 export function splitKey(k) {
   const i = k.lastIndexOf('|')
@@ -40,11 +41,11 @@ export function buckets(R, S, P) {
   if (P.single) return Array.from({ length: 24 }, (_, h) => ({ hour: h, day: P.from, label: `${String(h).padStart(2, '0')}:00` }))
   if (S.range !== 'all') {
     const out = []
-    for (let i = P.from; i <= P.to; i++) out.push({ from: i, to: i, label: R.days[i].slice(5).replace('-', '/') })
+    for (let i = P.from; i <= P.to; i++) out.push({ from: i, to: i, label: dayLabel(R.days[i]) })
     return out
   }
   const out = []
-  for (let e = P.to; e >= 0; e -= 7) out.unshift({ from: Math.max(0, e - 6), to: e, label: R.days[Math.max(0, e - 6)].slice(5).replace('-', '/') })
+  for (let e = P.to; e >= 0; e -= 7) out.unshift({ from: Math.max(0, e - 6), to: e, label: dayLabel(R.days[Math.max(0, e - 6)]) })
   return out
 }
 

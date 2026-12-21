@@ -1,6 +1,8 @@
 // ============================================================================
-//  格式化：Token 走 K/M/B，费用走 $；悬停用精确值（Token 到个位、费用到分）
+//  格式化：Token 走 K/M/B，费用走 $；悬停用精确值（Token 到个位、费用到分）；日期写法跟着语言
 // ============================================================================
+import { L } from '../shared/i18n.js'
+
 export function fmtTok(n) {
   if (n >= 1e9) return (n / 1e9).toFixed(n >= 1e10 ? 1 : 2).replace(/\.?0+$/, '') + 'B'
   if (n >= 1e6) return (n >= 1e8 ? Math.round(n / 1e6) : (n / 1e6).toFixed(1).replace(/\.0$/, '')) + 'M'
@@ -29,10 +31,10 @@ export function hm(ms) {
 
 export function md(ms) {
   const d = new Date(ms)
-  return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + hm(ms)
+  return L.dateTime(d.getMonth() + 1, d.getDate(), hm(ms))
 }
 
-export const dayLabel = (day) => day.slice(5).replace('-', '/')
+export const dayLabel = (day) => L.date(Number(day.slice(5, 7)), Number(day.slice(8)))
 
 export function priceText(v) {
   if (v === null || v === undefined) return '—'
@@ -47,6 +49,4 @@ export function shortTok(n) {
   return n > 0 ? String(Math.round(n)) : '0'
 }
 
-const WEEK = ['日', '一', '二', '三', '四', '五', '六']
-export const weekday = (day) => '周' + WEEK[new Date(day + 'T00:00:00').getDay()]
-export const dayWeek = (day) => `${dayLabel(day)} ${weekday(day)}`
+export const dayWeek = (day) => L.dateWeek(dayLabel(day), L.week[new Date(day + 'T00:00:00').getDay()])

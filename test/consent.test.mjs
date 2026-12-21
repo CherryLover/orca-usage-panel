@@ -3,9 +3,11 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { mainView } from '../src/panel/views.js'
 import { settingsView } from '../src/panel/settings.js'
+import { useLang } from '../src/shared/i18n.js'
 import { start } from '../src/worker/index.mjs'
 import { discoverMachines } from '../src/worker/machines.mjs'
 
+useLang('zh')
 const until = async (ok) => { for (let i = 0; i < 200 && !(await ok()); i++) await new Promise((r) => setTimeout(r, 5)); assert.ok(await ok(), '等超时') }
 const summary = () => ({ machine: {}, orca: { catalog: {} }, providers: { claude: { status: 'ok', orcaSessions: 1 } }, cells: [[new Date().toISOString().slice(0, 10), 0, 'claude', 'm', 5e6, 0, 0, 0, 0]], sessions: [], bots: [] })
 

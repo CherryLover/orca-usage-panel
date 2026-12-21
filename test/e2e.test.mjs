@@ -7,6 +7,9 @@ import { spawn } from 'node:child_process'
 import { test } from 'node:test'
 import { mainView } from '../src/panel/views.js'
 import { settingsView } from '../src/panel/settings.js'
+import { useLang } from '../src/shared/i18n.js'
+
+useLang('zh')
 
 // 假传输：create 真的用 sh 跑敲进终端的那一行，read 返回累计输出
 function shTransport() {
@@ -29,7 +32,7 @@ function shTransport() {
 function fakeOrca() {
   const handlers = {}
   const posts = []
-  const store = { remotes: { 'env:fake': true, 'env:empty': true } } // 用户已开启这两台远程设备
+  const store = { lang: 'zh', remotes: { 'env:fake': true, 'env:empty': true } } // 用户已开启这两台远程设备
   const calls = {
     'storage.get': async ({ key }) => ({ value: store[key] ?? null }),
     'storage.set': async ({ key, value }) => { store[key] = JSON.parse(JSON.stringify(value)); return { ok: true } },

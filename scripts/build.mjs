@@ -17,7 +17,7 @@ execFileSync('npx', ['-y', 'esbuild@0.24.0', 'src/collect/cli.mjs', '--bundle', 
 
 // ---- 2. 面板 ----
 const flatten = (src) => src.replace(/^import [^\n]*\n/gm, '').replace(/^export \{[^\n]*\n/gm, '').replace(/^export (?=(const|function|let|class|async function) )/gm, '')
-const modules = ['src/panel/format.js', 'src/panel/model.js', 'src/panel/charts.js', 'src/panel/views.js', 'src/panel/settings.js', 'src/panel/app.js']
+const modules = ['src/shared/i18n.js', 'src/panel/format.js', 'src/panel/model.js', 'src/panel/charts.js', 'src/panel/views.js', 'src/panel/settings.js', 'src/panel/app.js']
 const script = modules.map((p) => `// ---- ${p}\n${flatten(read(p))}`).join('\n')
 const html = read('src/panel/panel.html')
   .replace('/* PANEL_CSS */', () => read('src/panel/panel.css'))

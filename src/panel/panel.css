@@ -124,6 +124,7 @@ input[type=checkbox] { accent-color: #5b9cf5; width: 15px; height: 15px; margin:
 
 /* ---- 模型、会话 ---- */
 .mrow { display: flex; flex-direction: column; gap: 4px; }
+.mrow .row-b > .num { flex: none; }
 .mrow .row-b > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meter { height: 6px; border-radius: 3px; background: var(--line); }
 .meter div { height: 6px; border-radius: 3px; background: #9aa3b5; }

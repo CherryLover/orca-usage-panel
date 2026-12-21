@@ -24,19 +24,23 @@ function fixture() {
   return buildReport({ machines: [{ id: 'local', name: '本机', kind: 'local', status: 'ok', syncedAt: now, summary }], price: () => null, tz: 'UTC' })
 }
 
-async function openPanel(store) {
+async function openPanel(store, { locale = 'zh-CN', lang = 'auto' } = {}) {
   const on = {}
   const app = { innerHTML: '', addEventListener: (e, fn) => { on[e] = fn }, querySelectorAll: () => [] }
   const report = fixture()
+  const sent = []
+  const document = { getElementById: () => app, documentElement: {} }
   vm.runInNewContext(SCRIPT, {
     console, setTimeout, clearTimeout,
-    document: { getElementById: () => app },
+    document,
+    navigator: { language: locale },
     window: { scrollY: 0, scrollTo() {} },
     localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v } },
-    __PREVIEW__: async () => ({ report, unit: 'tok', syncing: false, syncedAt: Date.now() })
+    __PREVIEW__: async (name, input) => { sent.push([name, { ...input }]); if (name === 'lang.set') lang = input.lang; return { report, unit: 'tok', syncing: false, syncedAt: Date.now(), lang } }
   })
   await new Promise((r) => setTimeout(r, 20))
   return {
+    sent, html: () => app.innerHTML, htmlLang: () => document.documentElement.lang,
     order: () => [...app.innerHTML.matchAll(/class="stitle"><span class="">([^<]+)</g)].map((m) => m[1]).join(''),
     active: () => app.innerHTML.match(/data-act="sort"[^>]*aria-pressed="true"[^>]*>([^<]+)</)[1],
     click: async (act, v) => { const el = { tagName: 'BUTTON', dataset: { act, v } }; await on.click({ target: { closest: () => el } }) }
@@ -57,6 +61,29 @@ test('会话排序：点击切换依据、再点反向，重新打开仍记得',
   assert.deepEqual([again.active(), again.order()], ['最近使用 ↑', '乙甲丙'])
 })
 
+test('语言：auto 跟随 Orca，中文以外都用英文', async () => {
+  for (const [locale, sort, tag] of [['zh-CN', '用量 ↓', 'zh-CN'], ['zh-Hant', '用量 ↓', 'zh-CN'], ['en', 'Usage ↓', 'en'], ['ja', 'Usage ↓', 'en']]) {
+    const p = await openPanel({}, { locale })
+    assert.deepEqual([p.active(), p.htmlLang()], [sort, tag], locale)
+    assert.deepEqual(p.sent[0], ['usage.get', { locale }])
+  }
+})
+
+test('语言：设置里能手动切换，立即生效并告诉 worker，重新打开仍记得', async () => {
+  const store = {}
+  const p = await openPanel(store)
+  await p.click('view', 'settings')
+  assert.match(p.html(), /data-act="lang" data-v="auto" aria-pressed="true"/)
+  await p.click('lang', 'en')
+  assert.match(p.html(), /Remote machines are off by default/)
+  assert.ok(p.sent.some(([n, i]) => n === 'lang.set' && i.lang === 'en'))
+  await p.click('view', 'main')
+  assert.equal(p.active(), 'Usage ↓')
+  assert.equal((await openPanel(store, { lang: 'en' })).active(), 'Usage ↓')
+  await p.click('lang', 'auto')
+  assert.equal(p.active(), '用量 ↓')
+})
+
 test('存坏的排序偏好退回默认', async () => {
   const p = await openPanel({ [PREFS]: '{"sortBy":"nope","sortDir":9}' })
   assert.deepEqual([p.active(), p.order()], ['用量 ↓', '甲乙丙'])
@@ -64,6 +91,8 @@ test('存坏的排序偏好退回默认', async () => {
 
 test('面板成品和源码一致：样式和 app.js 都是最新构建', () => {
   assert.ok(HTML.includes(read('src/panel/panel.css')), 'panel.css 改了没重新构建')
+  const [head] = read('src/panel/panel.html').split('/* PANEL_CSS */')
+  assert.ok(HTML.startsWith(head), 'panel.html 改了没重新构建')
   const body = read('src/panel/app.js').replace(/^import [^\n]*\n/gm, '')
   assert.ok(HTML.includes(body), 'app.js 改了没重新构建')
 })

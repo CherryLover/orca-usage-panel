@@ -2,6 +2,7 @@
 //  面板控制器：向 worker 要报表，按状态渲染；所有交互走 data-act 委托
 //  面板只做展示和筛选，读文件、联网、开终端都在 worker 里
 // ============================================================================
+import { L, LANGS, langOf, useLang } from '../shared/i18n.js'
 import { esc } from './format.js'
 import { mainView } from './views.js'
 import { settingsView } from './settings.js'
@@ -15,26 +16,32 @@ const S = {
   view: 'main', unit: 'tok', range: 'today', day: null, calOpen: false, calMonth: null,
   offDev: {}, offSrc: {}, srcOpen: false, pick: -1, kind: 'all', sortBy: 'use', sortDir: -1, more: false,
   sync: { syncing: false, machines: [], syncedAt: null }, showStrip: false,
-  editing: null, priceDiff: null, priceStatus: null
+  editing: null, priceDiff: null, priceStatus: null,
+  lang: 'auto' // auto 跟随 Orca；worker 存着正本（状态栏也要用），本地记一份免得打开时闪一下
 }
 let R = null
 
 function request(name, input) {
   if (host && host.plugin && host.plugin.request) return host.plugin.request(name, input || {}, { timeoutMs: 120000 })
   if (globalThis.__PREVIEW__) return globalThis.__PREVIEW__(name, input)
-  return Promise.reject(new Error('Orca 不可用'))
+  return Promise.reject(new Error(L.noOrca))
 }
 
 function loadPrefs() {
-  try { const p = JSON.parse(localStorage.getItem(PREFS) || '{}'); S.kind = p.kind || S.kind; S.sortBy = p.sortBy === 'last' ? 'last' : 'use'; S.sortDir = p.sortDir === 1 ? 1 : -1; S.srcOpen = !!p.srcOpen } catch { /* 隐私模式等 */ }
+  try { const p = JSON.parse(localStorage.getItem(PREFS) || '{}'); S.kind = p.kind || S.kind; S.sortBy = p.sortBy === 'last' ? 'last' : 'use'; S.sortDir = p.sortDir === 1 ? 1 : -1; S.srcOpen = !!p.srcOpen; if (LANGS.includes(p.lang)) S.lang = p.lang } catch { /* 隐私模式等 */ }
 }
 function savePrefs() {
-  try { localStorage.setItem(PREFS, JSON.stringify({ kind: S.kind, sortBy: S.sortBy, sortDir: S.sortDir, srcOpen: S.srcOpen })) } catch { /* 忽略 */ }
+  try { localStorage.setItem(PREFS, JSON.stringify({ kind: S.kind, sortBy: S.sortBy, sortDir: S.sortDir, srcOpen: S.srcOpen, lang: S.lang })) } catch { /* 忽略 */ }
 }
 
+const orcaLocale = () => (host && host.locale) || navigator.language
+
 function render() {
-  if (!R) { app.innerHTML = '<div class="empty pad">正在读取用量…</div>'; return }
-  if (!R.days.length) { app.innerHTML = '<div class="empty pad">还没有读到用量。</div>'; return }
+  const lang = langOf(S.lang, orcaLocale())
+  useLang(lang)
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'
+  if (!R) { app.innerHTML = `<div class="empty pad">${L.loading}</div>`; return }
+  if (!R.days.length) { app.innerHTML = `<div class="empty pad">${L.nothing}</div>`; return }
   const y = window.scrollY
   app.innerHTML = S.view === 'settings' ? settingsView(R, S) : mainView(R, S)
   window.scrollTo(0, y)
@@ -42,14 +49,15 @@ function render() {
 
 async function load() {
   try {
-    const res = await request('usage.get')
+    const res = await request('usage.get', { locale: orcaLocale() })
     R = res.report
     S.unit = res.unit || S.unit
+    S.lang = res.lang || S.lang
     S.sync.syncing = res.syncing
     S.sync.syncedAt = res.syncedAt
     if (!S.sync.machines.length) S.sync.machines = R.machines
   } catch (e) {
-    app.innerHTML = `<div class="empty pad">读取失败：${esc(String(e.message || e))}</div>`
+    app.innerHTML = `<div class="empty pad">${L.loadFailed(esc(String(e.message || e)))}</div>`
     return
   }
   render()
@@ -63,6 +71,7 @@ async function loadPriceStatus() {
 // ---------------------------------------------------------------- 交互 ----
 const ACTIONS = {
   unit: (v) => { S.unit = v; request('unit.set', { unit: v }) },
+  lang: (v) => { S.lang = v; request('lang.set', { lang: v }) },
   range: (v) => { S.range = v; S.day = null; S.pick = -1; S.calOpen = false },
   // 选某一天：月历格子、7/30 天的柱子都走这里；空值表示今天
   day: (v) => { S.range = v ? 'day' : 'today'; S.day = v || null; S.pick = -1; S.calOpen = false; if (v) S.calMonth = v.slice(0, 7) },

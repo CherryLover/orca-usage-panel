@@ -14,6 +14,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
 
+// 自己抛的错误都是代号（no-node、timeout…），面板按当前语言翻译，见 shared/i18n.js 的 errors
 const TAG = '@@OUP'
 const POLL_MS = 1000
 const TIMEOUT_MS = 180_000
@@ -30,7 +31,7 @@ const prelude = () => [
   // 优先用 Orca 远程运行时自带的 Node（版本够新，有 node:sqlite 和 zstd），没有再用 PATH 里的
   'N=$(ls -d "$HOME"/.orca-remote/runtimes/*/bin/node 2>/dev/null | tail -n 1)',
   '[ -n "$N" ] || N=$(command -v node 2>/dev/null)',
-  '[ -n "$N" ] || { echo "@@""OUP $NONCE ERROR 这台机器上找不到 Node"; exit 0; }',
+  '[ -n "$N" ] || { echo "@@""OUP $NONCE ERROR no-node"; exit 0; }',
   'D="$HOME/.cache/orca-usage-panel"; F="$D/collector-' + loadCollector().hash + '.cjs"; mkdir -p "$D"'
 ].join('\n')
 
@@ -47,7 +48,7 @@ export const typed = (sh) => `printf %s ${Buffer.from(sh).toString('base64')} | 
 // ---- 在终端输出里找第 k 页；没打印完返回 null ----
 export function parsePage(lines, nonce, k) {
   const err = lines.find((l) => l.startsWith(`${TAG} ${nonce} ERROR`))
-  if (err) throw new Error(err.slice(`${TAG} ${nonce} ERROR `.length).trim() || '采集失败')
+  if (err) throw new Error(err.slice(`${TAG} ${nonce} ERROR `.length).trim() || 'collect-failed')
   const begin = lines.findIndex((l) => l.startsWith(`${TAG} ${nonce} BEGIN ${k} `))
   const end = lines.findIndex((l) => l.startsWith(`${TAG} ${nonce} END ${k}`))
   if (begin < 0 || end < begin) return null
@@ -79,7 +80,7 @@ export function cliRun(args, { cli = orcaCli(), timeout = 60_000 } = {}) {
       let out = null
       try { out = JSON.parse(stdout) } catch { /* 不是 JSON */ }
       if (out && out.ok) return resolve(out.result)
-      reject(new Error((out && out.error && out.error.message) || (error && error.message) || 'orca CLI 失败'))
+      reject(new Error((out && out.error && out.error.message) || (error && error.message) || 'cli-failed'))
     })
   })
 }
@@ -89,7 +90,7 @@ export function cliTransport(envId, worktreeId) {
   const cursors = {}
   return {
     async create(command) {
-      const r = await cliRun(['terminal', 'create', ...env, '--worktree', `id:${worktreeId}`, '--title', '用量采集', '--command', command])
+      const r = await cliRun(['terminal', 'create', ...env, '--worktree', `id:${worktreeId}`, '--title', 'Usage collector', '--command', command])
       return r.terminal.handle
     },
     // 不带游标的读取最多给 ~500 行尾巴；从 0 开始按游标往后读，读到的行不重叠，攒起来就是全部输出
@@ -120,12 +121,12 @@ async function runInTerminal(t, sh, nonce, k, signal) {
   try {
     const until = Date.now() + TIMEOUT_MS
     while (Date.now() < until) {
-      if (signal && signal.aborted) throw new Error('已取消')
+      if (signal && signal.aborted) throw new Error('cancelled')
       await sleep(POLL_MS)
       const page = parsePage(await t.read(handle), nonce, k)
       if (page) return page
     }
-    throw new Error('超时')
+    throw new Error('timeout')
   } finally {
     t.close(handle)
   }

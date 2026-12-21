@@ -5,11 +5,11 @@
 // ============================================================================
 
 export const SOURCES = {
-  anthropic: { label: '官网 · claude.com', url: 'https://platform.claude.com/docs/en/about-claude/pricing.md' },
-  openai: { label: '官网 · openai.com', url: 'https://platform.openai.com/docs/pricing.md' },
-  google: { label: '官网 · ai.google.dev', url: 'https://ai.google.dev/gemini-api/docs/pricing' },
-  litellm: { label: '公开价格表 · LiteLLM', url: 'https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json' },
-  modelsdev: { label: '公开价格表 · models.dev', url: 'https://models.dev/api.json' }
+  anthropic: { label: 'claude.com', url: 'https://platform.claude.com/docs/en/about-claude/pricing.md' },
+  openai: { label: 'openai.com', url: 'https://platform.openai.com/docs/pricing.md' },
+  google: { label: 'ai.google.dev', url: 'https://ai.google.dev/gemini-api/docs/pricing' },
+  litellm: { label: 'LiteLLM', url: 'https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json' },
+  modelsdev: { label: 'models.dev', url: 'https://models.dev/api.json' }
 }
 
 const money = (s) => { const m = /\$\s*([\d,]*\.?\d+)/.exec(s || ''); return m ? Number(m[1].replace(/,/g, '')) : null }

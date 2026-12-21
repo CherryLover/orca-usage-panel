@@ -8,6 +8,7 @@
 //
 //  远程设备默认关闭：用户在设置里逐台勾选之前，不会在那台机器上开终端、写文件或运行任何东西
 // ============================================================================
+import { LANGS, WORDS, langOf } from '../shared/i18n.js'
 import { collect } from '../collect/main.mjs'
 import { cliTransport, collectRemote, firstWorktree } from './channel.mjs'
 import { discoverMachines, localMachine } from './machines.mjs'
@@ -30,7 +31,7 @@ const DEFAULTS = {
   collectLocal: (tz) => collect({ tz }),
   async collectEnv(envId, tz) {
     const wt = await firstWorktree(envId)
-    if (!wt) { const e = new Error('Orca 里这台没有任何工作区，开不了终端'); e.code = 'no-workspace'; throw e }
+    if (!wt) { const e = new Error('no-workspace'); e.code = 'no-workspace'; throw e }
     return collectRemote(cliTransport(envId, wt), { tz })
   }
 }
@@ -52,7 +53,7 @@ export function start(orca, deps = DEFAULTS) {
     let found
     try { found = await deps.discover() } catch (e) {
       // 问不到 Orca 的环境列表：沿用已知的设备，别把它们存下的数据丢掉
-      orca.log(`读取 Orca 环境列表失败：${e.message}`)
+      orca.log(`Couldn't list Orca environments: ${e.message}`)
       found = state.machines.length ? state.machines : remembered(saved)
     }
     const old = new Map(state.machines.map((m) => [m.id, m]))
@@ -89,7 +90,7 @@ export function start(orca, deps = DEFAULTS) {
     } catch (e) {
       m.status = e.code === 'no-workspace' ? 'no-workspace' : 'error'
       m.error = e.message
-      orca.log(`${m.name || m.id} 同步失败：${e.message}`)
+      orca.log(`${m.name || m.id}: sync failed: ${e.message}`)
     }
     progress()
   }
@@ -108,7 +109,7 @@ export function start(orca, deps = DEFAULTS) {
       orca.panels.post('usage.changed', { at: state.syncedAt })
       await statusBar()
     } catch (e) {
-      orca.log(`同步失败：${e.message}`)
+      orca.log(`Sync failed: ${e.message}`)
     } finally {
       state.syncing = false
       progress()
@@ -126,7 +127,7 @@ export function start(orca, deps = DEFAULTS) {
   }
 
   async function autoPrices() {
-    try { if (await prices.autoRefresh(modelsInUse())) orca.log('价格已自动更新') } catch (e) { orca.log(`价格自动更新失败：${e.message}`) }
+    try { if (await prices.autoRefresh(modelsInUse())) orca.log('Prices updated') } catch (e) { orca.log(`Price update failed: ${e.message}`) }
   }
 
   function modelsInUse() {
@@ -140,8 +141,12 @@ export function start(orca, deps = DEFAULTS) {
     return buildReport({ machines: state.machines, price: await prices.resolver(), tz, excluded: await excludedNow() })
   }
 
+  // 界面语言：worker 自己问不到 Orca 的语言，由面板打开时报上来；还没打开过就先用系统的
+  const lang = async () => langOf(await store.get('lang'), (await store.get('locale')) || Intl.DateTimeFormat().resolvedOptions().locale)
+
   async function statusBar() {
     try {
+      const W = WORDS[await lang()]
       const r = await report()
       const unit = (await store.get('unit')) || 'tok'
       const last = r.days.length - 1
@@ -152,20 +157,25 @@ export function start(orca, deps = DEFAULTS) {
       })
       const tok = per.reduce((a, x) => a + x.tok, 0)
       const usd = per.reduce((a, x) => a + x.usd, 0)
-      const lines = per.sort((a, b) => b.tok - a.tok).map((x) => `${x.name}  ${short(x.tok)}${tok ? `  ${Math.round((x.tok / tok) * 100)}%` : ''}${x.status === 'error' ? '  （连不上，显示上次数据）' : ''}`)
+      const lines = per.sort((a, b) => b.tok - a.tok).map((x) => `${x.name}  ${short(x.tok)}${tok ? `  ${Math.round((x.tok / tok) * 100)}%` : ''}${x.status === 'error' ? `  ${W.barStale}` : ''}`)
       await orca.host.call('statusBar.update', {
         id: STATUS_ID,
-        text: unit === 'usd' ? `今日 ≈$${Math.round(usd)}` : `今日 ${short(tok)}`,
+        text: W.barToday(unit === 'usd' ? `≈$${Math.round(usd)}` : short(tok)),
         tone: per.some((x) => x.status === 'error') ? 'warning' : 'neutral',
-        tooltip: [`今天 ${short(tok)} · ≈$${usd.toFixed(2)}`, ...lines].join('\n')
+        tooltip: [W.barTip(short(tok), `$${usd.toFixed(2)}`), ...lines].join('\n')
       })
     } catch (e) {
-      orca.log(`状态栏更新失败：${e.message}`)
+      orca.log(`Status bar update failed: ${e.message}`)
     }
   }
 
   // ---------------------------------------------------------------- 面板 ----
-  orca.panels.handle('usage.get', async () => ({ report: await report(), syncing: state.syncing, syncedAt: state.syncedAt, unit: (await store.get('unit')) || 'tok' }))
+  orca.panels.handle('usage.get', async (input) => {
+    const { locale } = input || {} // 命令行调用时是 null
+    if (typeof locale === 'string' && locale !== (await store.get('locale'))) { await store.set('locale', locale); statusBar() }
+    return { report: await report(), syncing: state.syncing, syncedAt: state.syncedAt, unit: (await store.get('unit')) || 'tok', lang: (await store.get('lang')) || 'auto' }
+  })
+  orca.panels.handle('lang.set', async ({ lang }) => { await store.set('lang', LANGS.includes(lang) ? lang : 'auto'); statusBar(); orca.panels.post('usage.changed', { at: Date.now() }); return { ok: true } })
   orca.panels.handle('usage.refresh', async () => { sync(); return { started: true } })
   orca.panels.handle('unit.set', async ({ unit }) => { await store.set('unit', unit === 'usd' ? 'usd' : 'tok'); statusBar(); return { ok: true } })
   orca.panels.handle('filter.set', async ({ key, included }) => {
@@ -194,7 +204,7 @@ export function start(orca, deps = DEFAULTS) {
       clearTimeout(state.agentTimer)
       state.agentTimer = setTimeout(() => sync({ only: 'local' }), AGENT_SETTLE_MS)
     })
-  } catch (e) { orca.log(`agent 事件不可用：${e.message}`) }
+  } catch (e) { orca.log(`Agent events unavailable: ${e.message}`) }
 
   const tick = async () => {
     await sync()

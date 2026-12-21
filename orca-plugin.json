@@ -1,10 +1,10 @@
 {
   "manifestVersion": 2,
   "id": "multi-machine-usage",
-  "name": "多设备用量",
-  "version": "0.1.2",
+  "name": "Multi-Machine Usage",
+  "version": "0.2.0",
   "execution": "trusted-worker",
-  "description": "把本机和你开启的 Orca 远程设备上的 Token 用量合在一个面板里：今日概览、趋势、活动热力图、模型和会话明细，可切换按 API 标价估算的费用。provider 和模型由 Orca 自己发现，不写死。",
+  "description": "Token usage from this computer and the Orca remote machines you turn on, merged into one panel: today at a glance, trends, an activity heatmap, models, sessions, and estimated cost at API list prices. English and Chinese. 多设备 Token 用量合并面板，支持中英文。",
   "author": {
     "name": "CherryLover",
     "url": "https://github.com/CherryLover"
@@ -20,7 +20,7 @@
     "panels": [
       {
         "id": "usage",
-        "title": "用量",
+        "title": "Usage",
         "icon": "bar-chart-3",
         "entry": "panel/index.html",
         "whenHidden": "keep"
@@ -29,16 +29,16 @@
     "commands": [
       {
         "id": "toggleSidebar",
-        "title": "多设备用量：显示或隐藏右侧边栏",
+        "title": "Multi-Machine Usage: show or hide the right sidebar",
         "action": "sidebar.right.toggle"
       }
     ],
     "statusBarItems": [
       {
         "id": "today",
-        "text": "今日 —",
+        "text": "Today —",
         "icon": "bar-chart-3",
-        "tooltip": "多设备用量",
+        "tooltip": "Multi-Machine Usage",
         "command": "toggleSidebar"
       }
     ],
