@@ -730,10 +730,26 @@ const S = {
 }
 let R = null
 
-function request(name, input) {
+async function rawRequest(name, input) {
   if (host && host.plugin && host.plugin.request) return host.plugin.request(name, input || {}, { timeoutMs: 120000 })
   if (globalThis.__PREVIEW__) return globalThis.__PREVIEW__(name, input)
   return Promise.reject(new Error('Orca 不可用'))
+}
+
+async function request(name, input) {
+  const res = await rawRequest(name, input)
+  if (res && typeof res === 'object') {
+    if (typeof res.__oup_json === 'string') return JSON.parse(res.__oup_json)
+    if (res.__oup_rpc_id && Number.isInteger(res.__oup_rpc_n)) {
+      const parts = []
+      for (let i = 0; i < res.__oup_rpc_n; i++) {
+        const chunk = await rawRequest('usage.chunk', { id: res.__oup_rpc_id, i })
+        parts.push(chunk.part)
+      }
+      return JSON.parse(parts.join(''))
+    }
+  }
+  return res
 }
 
 function loadPrefs() {

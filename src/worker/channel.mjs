@@ -51,7 +51,7 @@ export function parsePage(lines, nonce, k) {
   const begin = lines.findIndex((l) => l.startsWith(`${TAG} ${nonce} BEGIN ${k} `))
   const end = lines.findIndex((l) => l.startsWith(`${TAG} ${nonce} END ${k}`))
   if (begin < 0 || end < begin) return null
-  const pages = Number(lines[begin].trim().split(/\s+/)[5]) || 1
+  const pages = Number(lines[begin].trim().split(/\s+/)[4]) || 1
   // 终端可能把长行折成几行：只留 base64 字符再拼起来
   return { pages, text: lines.slice(begin + 1, end).join('').replace(/[^A-Za-z0-9+/=]/g, '') }
 }

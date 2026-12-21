@@ -59,9 +59,17 @@ test('本机 + 经终端的「远程」都能采到，面板能画出来', { tim
       return collectRemote(shTransport(), { tz })
     }
   })
+  try {
   // 等第一次同步结束
   for (let i = 0; i < 240 && !f.posts.some(([e]) => e === 'usage.changed'); i++) await new Promise((r) => setTimeout(r, 500))
-  const { report: R } = await f.handlers['usage.get']()
+  let rawGet = await f.handlers['usage.get']()
+  if (rawGet && typeof rawGet.__oup_json === 'string') rawGet = JSON.parse(rawGet.__oup_json)
+  else if (rawGet && rawGet.__oup_rpc_id) {
+    const parts = []
+    for (let i = 0; i < rawGet.__oup_rpc_n; i++) parts.push((await f.handlers['usage.chunk']({ id: rawGet.__oup_rpc_id, i })).part)
+    rawGet = JSON.parse(parts.join(''))
+  }
+  const { report: R } = rawGet
   const remote = R.machines.find((m) => m.id === 'env:fake')
   assert.equal(R.machines.find((m) => m.id === 'env:empty').status, 'no-workspace')
   assert.equal(remote.status, 'ok', `remote status ${remote.status} ${remote.error}`)
@@ -95,6 +103,8 @@ test('本机 + 经终端的「远程」都能采到，面板能画出来', { tim
   assert.deepEqual(oldest, [...oldest].sort())
   assert.ok(mainView(R, { ...S, sortBy: 'use', sortDir: 1 }).includes('用量 ↑'))
   assert.ok(settingsView(R, { ...S, editing: R.prices[0].model }).includes('改价'))
-  await w.stop()
   console.log('machines', R.machines.map((m) => `${m.name}:${m.status}`).join(', '), '| providers', R.providers.map((p) => p.id).join(','), '| prices', R.prices.slice(0, 5).map((p) => `${p.model}=${p.price ? p.price.src : 'none'}`).join(' '))
+  } finally {
+    await w.stop()
+  }
 })
