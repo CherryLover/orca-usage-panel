@@ -49,9 +49,11 @@ src/worker/
   price-sources.mjs     各价格源解析
   price-snapshot.mjs    内置快照
   report.mjs            合并成面板数据集、费用公式
+  storage.mjs           插件存储：单 key 限 256 KB，大值 gzip 分片，两组轮换保证写断了也不丢
+  rpc.mjs               面板应答：限 1 万个对象，超了转 JSON 或分片（面板 request() 拼回）
   collector.cjs         生成文件，勿手改
 src/panel/              format / model / charts / views / settings / app，构建时拼成一个脚本
-test/                   units（解析、分页、费用）+ panel（运行面板成品、模拟点击）+ i18n（中英文案一致、不漏翻）+ consent（远程默认关闭） + build（提交的产物和源码一致）+ e2e（假宿主，真采集，真 sh 通道）
+test/                   units（解析、分页、费用）+ panel（运行面板成品、模拟点击）+ limits（存储 / 应答 / 分页上限）+ i18n（中英文案一致、不漏翻）+ consent（远程默认关闭） + build（提交的产物和源码一致）+ e2e（假宿主，真采集，真 sh 通道）
 scripts/demo.mjs        虚构数据的演示页，README 截图用
 images/                 README 截图（演示数据，*.zh.png 是中文版）
 ```

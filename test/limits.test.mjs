@@ -1,7 +1,12 @@
+// Orca 的三个上限：存储单 key 256 KB、面板应答 1 万个对象、终端一页放不下
+import { randomBytes } from 'node:crypto'
 import test from 'node:test'
+import { gzipSync } from 'node:zlib'
 import assert from 'node:assert/strict'
 import { start } from '../src/worker/index.mjs'
 import { parsePage } from '../src/worker/channel.mjs'
+import { createPacker } from '../src/worker/rpc.mjs'
+import { storage } from '../src/worker/storage.mjs'
 
 test('parsePage 正确解析多页总页数 n（索引 4 而非 5）', () => {
   const res = parsePage(['', '@@OUP abc123 BEGIN 0 5', 'AAAA', 'BBBB', '@@OUP abc123 END 0'], 'abc123', 0)
@@ -118,4 +123,67 @@ test('单 key 超 256KB 存储分片落盘 & usage.get 超 10000 对象分片 RP
   } finally {
     await w.stop()
   }
+})
+
+// 假的 Orca 存储：和真的一样拒绝超过 256 KB 的值；failAt 模拟写到一半断掉
+function fakeStore() {
+  const kv = new Map()
+  const s = { kv, failAt: Infinity }
+  s.orca = { host: { call: async (m, { key, value }) => {
+    if (m === 'storage.get') return { value: kv.get(key) ?? null }
+    if (m === 'storage.delete') { kv.delete(key); return { ok: true } }
+    if (--s.failAt <= 0) throw new Error('断了')
+    if (Buffer.byteLength(JSON.stringify(value)) > 262144) throw new Error('value exceeds 262144 bytes')
+    kv.set(key, value)
+    return { ok: true }
+  } } }
+  return s
+}
+const big = (tag) => ({ tag, noise: randomBytes(400_000).toString('base64') }) // 压不动，保证是多片
+
+test('存储：反复写大值不留旧分片，变小后只剩一个 key', async () => {
+  const s = fakeStore()
+  const store = storage(s.orca)
+  for (const tag of ['一', '二', '三']) {
+    const v = big(tag)
+    await store.set('k', v)
+    assert.deepEqual(await store.get('k'), v)
+    assert.equal(s.kv.size, 1 + s.kv.get('k').n)
+  }
+  await store.set('k', { small: 1 })
+  assert.deepEqual([...s.kv], [['k', { small: 1 }]])
+})
+
+test('存储：写到一半断掉，读到的还是上一份完整数据', async () => {
+  const s = fakeStore()
+  const store = storage(s.orca)
+  const v = big('旧')
+  await store.set('k', v)
+  for (const failAt of [1, 2, 3]) {
+    s.failAt = failAt
+    await assert.rejects(store.set('k', big('新')))
+    s.failAt = Infinity
+    assert.deepEqual(await store.get('k'), v)
+  }
+})
+
+test('存储：读得了 PR #2 原版写下的分片（没有 slot）', async () => {
+  const s = fakeStore()
+  s.kv.set('k', { __oup_chunked: 1, n: 1 }).set('k#c0', gzipSync('{"a":1}').toString('base64'))
+  assert.deepEqual(await storage(s.orca).get('k'), { a: 1 })
+})
+
+test('应答：小的原样，对象多的变一段 JSON，体积大的分片；取完或乱取都报 expired', () => {
+  const { pack, chunk } = createPacker()
+  const small = { a: [1] }
+  assert.equal(pack(small), small)
+  const many = Array.from({ length: 9000 }, () => [])
+  assert.deepEqual(JSON.parse(pack(many).__oup_json), many)
+  const text = { t: '中😀'.repeat(150_000) }
+  const { __oup_rpc_id: id, __oup_rpc_n: n } = pack(text)
+  assert.ok(n > 1)
+  for (const i of [-1, n, 0.5, '0', undefined]) assert.throws(() => chunk({ id, i }), /expired/)
+  assert.deepEqual(JSON.parse(Array.from({ length: n }, (_, i) => chunk({ id, i }).part).join('')), text)
+  assert.throws(() => chunk({ id, i: 0 }), /expired/)
+  assert.throws(() => chunk(null), /expired/)
 })

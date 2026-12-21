@@ -8,13 +8,14 @@
 //
 //  远程设备默认关闭：用户在设置里逐台勾选之前，不会在那台机器上开终端、写文件或运行任何东西
 // ============================================================================
-import { gunzipSync, gzipSync } from 'node:zlib'
 import { LANGS, WORDS, langOf } from '../shared/i18n.js'
 import { collect } from '../collect/main.mjs'
 import { cliTransport, collectRemote, firstWorktree } from './channel.mjs'
 import { discoverMachines, localMachine } from './machines.mjs'
 import { createPriceBook } from './prices.mjs'
 import { buildReport, providerName } from './report.mjs'
+import { createPacker } from './rpc.mjs'
+import { storage } from './storage.mjs'
 
 const SYNC_MS = 15 * 60 * 1000
 const AGENT_SETTLE_MS = 5000
@@ -171,48 +172,12 @@ export function start(orca, deps = DEFAULTS) {
   }
 
   // ---------------------------------------------------------------- 面板 ----
-  const rpcBuffers = new Map()
-  let rpcSeq = 0
-  const RPC_CHUNK = 180_000
-  const RPC_OBJ_LIMIT = 8_000
-  function countObjects(val, limit) {
-    let n = 0
-    const stack = [val]
-    while (stack.length) {
-      const cur = stack.pop()
-      if (!cur || typeof cur !== 'object') continue
-      if (++n > limit) return n
-      if (Array.isArray(cur)) {
-        for (let i = 0; i < cur.length; i++) if (cur[i] && typeof cur[i] === 'object') stack.push(cur[i])
-      } else {
-        for (const v of Object.values(cur)) if (v && typeof v === 'object') stack.push(v)
-      }
-    }
-    return n
-  }
-  function packRpc(data) {
-    const json = JSON.stringify(data)
-    if (json.length <= RPC_CHUNK && countObjects(data, RPC_OBJ_LIMIT) <= RPC_OBJ_LIMIT) return data
-    if (json.length <= RPC_CHUNK) return { __oup_json: json }
-    const id = String(++rpcSeq)
-    const chunks = []
-    for (let i = 0; i < json.length; i += RPC_CHUNK) chunks.push(json.slice(i, i + RPC_CHUNK))
-    rpcBuffers.set(id, chunks)
-    const t = setTimeout(() => rpcBuffers.delete(id), 120_000)
-    if (t.unref) t.unref()
-    return { __oup_rpc_id: id, __oup_rpc_n: chunks.length }
-  }
-  orca.panels.handle('usage.chunk', async ({ id, i }) => {
-    const chunks = rpcBuffers.get(String(id))
-    if (!chunks || i < 0 || i >= chunks.length) throw new Error('expired')
-    const part = chunks[i]
-    if (i === chunks.length - 1) rpcBuffers.delete(String(id))
-    return { part }
-  })
+  const { pack, chunk } = createPacker()
+  orca.panels.handle('usage.chunk', async (input) => chunk(input))
   orca.panels.handle('usage.get', async (input) => {
     const { locale } = input || {} // 命令行调用时是 null
     if (typeof locale === 'string' && locale !== (await store.get('locale'))) { await store.set('locale', locale); statusBar() }
-    return packRpc({ report: await report(), syncing: state.syncing, syncedAt: state.syncedAt, unit: (await store.get('unit')) || 'tok', lang: (await store.get('lang')) || 'auto' })
+    return pack({ report: await report(), syncing: state.syncing, syncedAt: state.syncedAt, unit: (await store.get('unit')) || 'tok', lang: (await store.get('lang')) || 'auto' })
   })
   orca.panels.handle('lang.set', async ({ lang }) => { await store.set('lang', LANGS.includes(lang) ? lang : 'auto'); statusBar(); orca.panels.post('usage.changed', { at: Date.now() }); return { ok: true } })
   orca.panels.handle('usage.refresh', async () => { sync(); return { started: true } })
@@ -230,7 +195,7 @@ export function start(orca, deps = DEFAULTS) {
     statusBar()
     return { ok: true }
   })
-  orca.panels.handle('prices.status', async () => packRpc({ ...(await prices.status()), rows: (await report()).prices }))
+  orca.panels.handle('prices.status', async () => pack({ ...(await prices.status()), rows: (await report()).prices }))
   orca.panels.handle('prices.refresh', async () => prices.refresh(modelsInUse()))
   orca.panels.handle('prices.apply', async () => { await prices.apply(); statusBar(); orca.panels.post('usage.changed', { at: Date.now() }); return { ok: true } })
   orca.panels.handle('prices.discard', async () => { prices.discard(); return { ok: true } })
@@ -261,41 +226,6 @@ export function start(orca, deps = DEFAULTS) {
 }
 
 const remembered = (saved) => [localMachine(), ...Object.entries(saved).filter(([id]) => id.startsWith('env:')).map(([id, m]) => ({ id, name: m.name, kind: 'remote', envId: id.slice(4) }))]
-
-const STORE_CHUNK = 150_000
-
-function storage(orca) {
-  const rawGet = async (key) => { try { return (await orca.host.call('storage.get', { key })).value } catch { return null } }
-  const rawSet = async (key, value) => { await orca.host.call('storage.set', { key, value }) }
-  return {
-    async get(key) {
-      const v = await rawGet(key)
-      if (v && typeof v === 'object' && v.__oup_chunked === 1 && Number.isInteger(v.n) && v.n > 0) {
-        const parts = []
-        for (let i = 0; i < v.n; i++) {
-          const c = await rawGet(`${key}#c${i}`)
-          if (typeof c !== 'string') return null
-          parts.push(c)
-        }
-        try { return JSON.parse(gunzipSync(Buffer.from(parts.join(''), 'base64')).toString('utf8')) } catch { return null }
-      }
-      return v
-    },
-    async set(key, value) {
-      const raw = JSON.stringify(value)
-      if (raw === undefined || Buffer.byteLength(raw, 'utf8') <= STORE_CHUNK) {
-        await rawSet(key, value)
-        return
-      }
-      const b64 = gzipSync(Buffer.from(raw, 'utf8')).toString('base64')
-      const n = Math.ceil(b64.length / STORE_CHUNK)
-      for (let i = 0; i < n; i++) {
-        await rawSet(`${key}#c${i}`, b64.slice(i * STORE_CHUNK, (i + 1) * STORE_CHUNK))
-      }
-      await rawSet(key, { __oup_chunked: 1, n })
-    }
-  }
-}
 
 function short(n) {
   if (n >= 1e9) return `${(n / 1e9).toFixed(n >= 1e10 ? 1 : 2).replace(/\.?0+$/, '')}B`

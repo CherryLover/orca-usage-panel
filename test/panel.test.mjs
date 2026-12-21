@@ -24,7 +24,7 @@ function fixture() {
   return buildReport({ machines: [{ id: 'local', name: '本机', kind: 'local', status: 'ok', syncedAt: now, summary }], price: () => null, tz: 'UTC' })
 }
 
-async function openPanel(store, { locale = 'zh-CN', lang = 'auto' } = {}) {
+async function openPanel(store, { locale = 'zh-CN', lang = 'auto', wrap = (x) => x, chunk } = {}) {
   const on = {}
   const app = { innerHTML: '', addEventListener: (e, fn) => { on[e] = fn }, querySelectorAll: () => [] }
   const report = fixture()
@@ -36,7 +36,7 @@ async function openPanel(store, { locale = 'zh-CN', lang = 'auto' } = {}) {
     navigator: { language: locale },
     window: { scrollY: 0, scrollTo() {} },
     localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v } },
-    __PREVIEW__: async (name, input) => { sent.push([name, { ...input }]); if (name === 'lang.set') lang = input.lang; return { report, unit: 'tok', syncing: false, syncedAt: Date.now(), lang } }
+    __PREVIEW__: async (name, input) => { sent.push([name, { ...input }]); if (name === 'lang.set') lang = input.lang; if (name === 'usage.chunk') return chunk(input); return wrap({ report, unit: 'tok', syncing: false, syncedAt: Date.now(), lang }) }
   })
   await new Promise((r) => setTimeout(r, 20))
   return {
@@ -82,6 +82,14 @@ test('语言：设置里能手动切换，立即生效并告诉 worker，重新�
   assert.equal((await openPanel(store, { lang: 'en' })).active(), 'Usage ↓')
   await p.click('lang', 'auto')
   assert.equal(p.active(), '用量 ↓')
+})
+
+test('应答被 worker 拆开时，面板能拼回去', async () => {
+  const wraps = [(x) => ({ __oup_json: JSON.stringify(x) })]
+  let json
+  wraps.push((x) => { json = JSON.stringify(x); return { __oup_rpc_id: '1', __oup_rpc_n: 3 } })
+  const chunk = ({ i }) => { const n = Math.ceil(json.length / 3); return { part: json.slice(i * n, (i + 1) * n) } }
+  for (const wrap of wraps) assert.equal((await openPanel({}, { wrap, chunk })).order(), '甲乙丙')
 })
 
 test('存坏的排序偏好退回默认', async () => {

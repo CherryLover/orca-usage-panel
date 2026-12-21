@@ -18,7 +18,7 @@ test('两套文案的键和形状一一对应', () => {
 })
 
 test('面板和 worker 里没有写死的中文（语言按钮上的「中文」除外）', () => {
-  for (const f of ['panel/views.js', 'panel/charts.js', 'panel/settings.js', 'panel/app.js', 'panel/format.js', 'panel/model.js', 'worker/index.mjs', 'worker/channel.mjs', 'worker/prices.mjs', 'worker/price-sources.mjs']) {
+  for (const f of ['panel/views.js', 'panel/charts.js', 'panel/settings.js', 'panel/app.js', 'panel/format.js', 'panel/model.js', 'worker/index.mjs', 'worker/channel.mjs', 'worker/storage.mjs', 'worker/rpc.mjs', 'worker/prices.mjs', 'worker/price-sources.mjs']) {
     const code = readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8').replace(/\/\*.*?\*\//g, '').replace(/(^|\s)\/\/ .*$/gm, '').replace("'中文'", '')
     assert.doesNotMatch(code, HAN, f)
   }
