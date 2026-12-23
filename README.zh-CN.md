@@ -44,7 +44,7 @@ Orca 主机上的插件 worker
 每台机器上的采集都是同一套流程：
 
 1. **先问 Orca**：这台机器上 Orca 用过哪些 provider、哪些模型、会话叫什么、账号目录在哪（Orca 的会话记录和模型目录）。
-2. **再读各家自己的记录**：每个 provider 一个读取器，按 Orca 记下的账号目录去读。目前有 Claude Code、Codex、Pi、Antigravity、DeepSeek Harness。
+2. **再读各家自己的记录**：每个 provider 一个读取器，按 Orca 记下的账号目录去读。目前有 Claude Code、Codex、Pi、Antigravity、DeepSeek Harness、OpenCode（包括通过它用的 MiniMax 等模型）。
 3. **读不了的不装作 0**：机器上留有会话记录、但插件还没有读取器的工具，会在面板底部和设置页写明。
 
 provider 和模型都不写死：换一台电脑、换一个人用，面板里的列表跟着他自己的 Orca 走。
@@ -118,6 +118,7 @@ Orca 数据目录 `<orcaUserData>` 是 macOS 的 `~/Library/Application Support/
 | `~/.pi/` | Pi |
 | `~/.gemini/antigravity/conversations/`、`~/.gemini/antigravity-cli/conversations/` | Antigravity |
 | `~/.dsh/sessions/`、`$DSH_HOME/sessions/` | DeepSeek Harness |
+| `~/.local/share/opencode/`、`$XDG_DATA_HOME/opencode/`、Orca 自己的 OpenCode 账号目录（Orca 数据目录下的 `managed-data-accounts/opencode/*/data/opencode/`）里的 `opencode.db` 和 `opencode-*.db`；`$OPENCODE_DB` 指向的文件 | OpenCode |
 
 Orca 会话记录里登记的其他账号目录，也按同样的结构读取。从记录里取的是用量、模型、时间、项目目录名，以及第一句用户输入（最多 80 个字，会话在 Orca 里没有名字时当标题用）。
 
@@ -127,7 +128,6 @@ Orca 会话记录里登记的其他账号目录，也按同样的结构读取。
 
 | 路径 | 工具 |
 | --- | --- |
-| `~/.local/share/opencode/opencode*.db` | OpenCode |
 | `~/.hermes/state.db`、`~/.hermes/profiles/*/state.db` | Hermes |
 | `~/.grok/sessions/`、`~/.grok/agent-host/projects/`、`~/.grok/agent-host-daemon/projects/` | Grok |
 | `~/.kiro/sessions/` | Kiro |

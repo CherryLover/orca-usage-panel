@@ -112,7 +112,6 @@ test('漏统计提示：只认会话文件；只装了的、有读取器的不�
   const home = newHome()
   const touch = (p, when) => { put(join(home, p), 'x'); utimesSync(join(home, p), when / 1000, when / 1000) }
   const t = at('2026-02-03T00:00:00Z')
-  touch('.local/share/opencode/opencode.db', t)
   touch('.hermes/profiles/work/state.db', t)
   touch('.grok/sessions/p/s/summary.json', t)
   touch('.grok/sessions/p/t/summary.json', Date.now() + 1e10)
@@ -124,8 +123,8 @@ test('漏统计提示：只认会话文件；只装了的、有读取器的不�
   touch('.gemini/tmp/p/logs.json', t)
   touch('.omp/agent/extensions/x.ts', t)
   const got = unreadTools(home, READERS)
-  assert.deepEqual(got, { opencode: t, hermes: t, grok: t, kiro: t, openclaw: t, cline: t })
-  assert.equal(unreadTools(home, { opencode: 1 }).opencode, undefined)
+  assert.deepEqual(got, { hermes: t, grok: t, kiro: t, openclaw: t, cline: t })
+  assert.equal(unreadTools(home, { grok: 1 }).grok, undefined)
   const r = await run(home)
   assert.deepEqual(r.providers.grok, { status: 'no-reader', orcaSessions: 0, last: t })
   assert.equal(r.cells.length, 0)

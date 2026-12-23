@@ -45,7 +45,7 @@ Plugin worker on the Orca host
 Every machine is read the same way:
 
 1. **Ask Orca first**: which providers and models it has used there, what the sessions are called, and where the account folders are.
-2. **Then read each provider's own records** in those folders. Supported today: Claude Code, Codex, Pi, Antigravity and DeepSeek Harness. Other tools that left sessions on the machine are named in the panel as not counted yet.
+2. **Then read each provider's own records** in those folders. Supported today: Claude Code, Codex, Pi, Antigravity, DeepSeek Harness and OpenCode (including models such as MiniMax used through it). Other tools that left sessions on the machine are named in the panel as not counted yet.
 3. **Never show unreadable as zero**: a provider Orca has used but the plugin can't read yet is marked in settings.
 
 Providers and models are not hard-coded; the lists follow whatever your Orca uses.
@@ -119,6 +119,7 @@ The list of remote machines comes from `orca environment list --json`; `orca-env
 | `~/.pi/` | Pi |
 | `~/.gemini/antigravity/conversations/`, `~/.gemini/antigravity-cli/conversations/` | Antigravity |
 | `~/.dsh/sessions/`, `$DSH_HOME/sessions/` | DeepSeek Harness |
+| `opencode.db` and `opencode-*.db` in `~/.local/share/opencode/`, `$XDG_DATA_HOME/opencode/` and Orca's own OpenCode account folders (`managed-data-accounts/opencode/*/data/opencode/` in Orca's data folder); the file `$OPENCODE_DB` points to | OpenCode |
 
 Other account folders recorded in Orca's sessions are read with the same layout. The plugin takes usage, model, time, project folder name, and the first user message (up to 80 characters, used as the title when Orca has no name for the session).
 
@@ -128,7 +129,6 @@ To tell you when a tool is left out of the numbers, the plugin lists these folde
 
 | Path | Tool |
 | --- | --- |
-| `~/.local/share/opencode/opencode*.db` | OpenCode |
 | `~/.hermes/state.db`, `~/.hermes/profiles/*/state.db` | Hermes |
 | `~/.grok/sessions/`, `~/.grok/agent-host/projects/`, `~/.grok/agent-host-daemon/projects/` | Grok |
 | `~/.kiro/sessions/` | Kiro |

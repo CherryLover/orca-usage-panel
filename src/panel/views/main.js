@@ -26,11 +26,12 @@ function unreadNote(R, S) {
   return R.machines.filter((m) => m.included && !S.offDev[m.id]).map(line).join('')
 }
 
-// 压缩过、又没读出来的会话：说明是哪台、哪个工具、少了几个
+// 没读出来的会话或数据库：说明是哪台、哪个工具、少了几个
+const LOST = { 'no-zstd': 'lostNoTool', 'bad-zstd': 'lostBroken', 'no-sqlite': 'lostNoSqlite', 'bad-db': 'lostDb' }
 function lostNote(R, S) {
   const known = new Map(R.providers.filter((p) => p.included).map((p) => [p.id, p.name]))
   return R.machines.filter((m) => m.included && !S.offDev[m.id]).flatMap((m) => Object.entries(m.providers).filter(([id, x]) => x.lost && known.has(id))
-    .map(([id, x]) => `<div class="warn">${esc(m.name)} · ${(x.lost.why === 'no-zstd' ? L.lostNoTool : L.lostBroken)(esc(known.get(id)), x.lost.n)}</div>`)).join('')
+    .map(([id, x]) => `<div class="warn">${esc(m.name)} · ${L[LOST[x.lost.why] || 'lostBroken'](esc(known.get(id)), x.lost.n)}</div>`)).join('')
 }
 
 export function mainView(R, S) {

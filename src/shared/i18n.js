@@ -125,6 +125,8 @@ const zh = {
   unreadTip: '这台设备上有它们的会话记录，插件还不会读，所以上面的数字不含它们',
   lostNoTool: (name, n) => `${name} 有 ${n} 个压缩过的会话没算进来：这台设备缺少解压工具，装上 zstd 后刷新就能读`,
   lostBroken: (name, n) => `${name} 有 ${n} 个压缩过的会话读不出来，没算进来`,
+  lostNoSqlite: (name) => `${name} 没算进来：这台设备的 Node 太旧，读不了它的数据库（需要 22.13 以上）`,
+  lostDb: (name, n) => `${name} 有 ${n} 个数据库这次没读出来，先显示以前读到的，下次刷新再试`,
   feedback: {
     button: '反馈',
     tip: '在浏览器里打开 GitHub，提建议或报问题',
@@ -451,6 +453,8 @@ const en = {
   unreadTip: 'These tools have sessions on this machine that the plugin can’t read yet, so the numbers above leave them out',
   lostNoTool: (name, n) => `${n} compressed ${name} ${n === 1 ? 'session isn’t' : 'sessions aren’t'} counted: this machine can’t unpack them. Install zstd, then refresh`,
   lostBroken: (name, n) => `${n} compressed ${name} ${n === 1 ? 'session' : 'sessions'} couldn’t be read and ${n === 1 ? 'isn’t' : 'aren’t'} counted`,
+  lostNoSqlite: (name) => `${name} isn’t counted: Node on this machine is too old to read its database (22.13 or later is needed)`,
+  lostDb: (name, n) => `${n} ${name} ${n === 1 ? 'database' : 'databases'} couldn’t be read this time. Showing the last numbers; the next refresh tries again`,
   feedback: {
     button: 'Feedback',
     tip: 'Open GitHub in your browser to report a problem or suggest something',

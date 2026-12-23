@@ -6,6 +6,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { withDb } from './util.mjs'
 
+// Node 太旧、没有 SQLite 时当作问不到 Orca，别的来源照读
+const ask = (path, fn) => withDb(path, fn).catch((e) => { if (e.code === 'no-sqlite') return null; throw e })
+
 export function orcaDirs(home) {
   const dirs = [
     join(home, 'Library', 'Application Support', 'orca'),
@@ -18,7 +21,7 @@ export function orcaDirs(home) {
 
 // ---- 会话记录：provider、模型、Orca 会话名、账号目录、原生会话 id ----
 async function sessionRecords(dir) {
-  const rows = await withDb(join(dir, 'agent-session-domain.db'), (db) =>
+  const rows = await ask(join(dir, 'agent-session-domain.db'), (db) =>
     db.prepare('select session_id, adopted_native_id as native, record_json from agent_session_records').all())
   return (rows || []).map((r) => {
     let o
@@ -40,7 +43,7 @@ async function sessionRecords(dir) {
 
 // ---- 模型目录：值是 "z1:" + base64(zstd(JSON)) ----
 async function modelCatalog(dir) {
-  const rows = await withDb(join(dir, 'agent-model-catalog.db'), (db) => db.prepare('select key, value from rows').all())
+  const rows = await ask(join(dir, 'agent-model-catalog.db'), (db) => db.prepare('select key, value from rows').all())
   const out = {}
   const zlib = await import('node:zlib')
   for (const r of rows || []) {
@@ -71,8 +74,8 @@ async function bots(dir, home) {
     try { list.push(JSON.parse(readFileSync(join(botDir, name, 'bot.json'), 'utf8'))) } catch { /* 不是 bot 目录 */ }
   }
   if (!list.length) return []
-  const work = (await withDb(join(dir, 'bot-work.sqlite'), (db) => db.prepare('select bot_id, task_id, dispatch_id from bot_work').all())) || []
-  const assign = (await withDb(join(dir, 'orchestration.db'), (db) =>
+  const work = (await ask(join(dir, 'bot-work.sqlite'), (db) => db.prepare('select bot_id, task_id, dispatch_id from bot_work').all())) || []
+  const assign = (await ask(join(dir, 'orchestration.db'), (db) =>
     db.prepare('select id, assignee_orca_session_id as s from dispatch_contexts where assignee_orca_session_id is not null').all())) || []
   const byDispatch = new Map(assign.map((a) => [a.id, a.s]))
   return list.map((b) => {

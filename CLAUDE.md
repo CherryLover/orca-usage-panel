@@ -7,7 +7,7 @@ Orca 插件：把本机和用户开启的远程设备的 Token 用量合进右�
 **不写死 provider / 模型。** 每台机器先问 Orca（会话记录、模型目录）用过哪些 provider，再找读取器去读各家原生记录。
 没有读取器的（Orca 用过的，或 `collect/unread.mjs` 发现留有会话文件的）报成 `no-reader`，面板上写明工具和设备，不当成 0。
 `unread.mjs` 只看文件在不在和修改时间，不打开；路径必须有 Orca 源码或实测依据，加一条就同步改两份 README。
-同一个工具在 Orca 里有两个 id 的（`opencode2` 和 `opencode`），由 `report.mjs` 的 `SAME_TOOL` 并成一项。
+同一个工具在 Orca 里有两个 id 的（`opencode2` 和 `opencode`）：采集时按读取器的 `aliases` 归到一个；以前存下的摘要由 `report.mjs` 的 `SAME_TOOL` 并。
 
 **远程设备默认关闭。** 只有 storage 的 `remotes` 里明确开启过的设备，才会开终端、写文件、运行采集脚本。
 旧版本留下的数据、新配对的环境都不算同意（`test/consent.test.mjs` 守着这条）。动到读写路径时同步改 README 的「读写哪些文件」。
@@ -60,7 +60,7 @@ src/collect/            在每台机器上跑；只用 Node 内置模块
   orca-db.mjs           Orca 数据目录：会话记录（provider/模型/会话名/账号目录/原生 id）、模型目录、Bot 链
   cli.mjs               远程入口：run / page，带 nonce 的分页标记
   zstd.mjs              解压 .zst / .zstd：Node 自带的 → 系统 zstd 命令 → 都没有就报 no-zstd
-  util.mjs              SQLite 拷贝只读、递归列文件、增量读行
+  util.mjs              SQLite 拷贝只读（withDb 读不了当没有；withSnapshot 读不了会报 bad-db）、递归列文件、增量读行
   readers/              一个 provider 一个文件，index.mjs 登记（key = Orca provider id）
 src/shared/i18n.js      中英文案、语言判断；面板和 worker（状态栏）共用
 src/shared/cost.js      价格 → 费用公式；五类 Token 的顺序 [输入, 输出, 缓存读, 缓存写5m, 缓存写1h] 全仓库一致
@@ -83,7 +83,7 @@ src/panel/              构建时按 build.mjs 里的顺序拼成一个脚本，
   core/                 不认识具体页面：format 格式、model 数据运算、insight 结论/等价物/关怀该说哪句、dom 修补 + 数字滚动 + 悬停详情
   views/                页签和设置：frame 外壳与小件、filters 筛选区、overview、activity、sessions、quota、settings、main 组装
   share/                shapes 画图小件、goods 21 张等价物、care 5 张关怀、card 分享图 SVG、dialog 弹层、挑哪句文案、文案长度、deliver 送出去
-test/                   units（解析、分页、费用）+ readers（dsh、Claude 去重、漏统计提示、DeepSeek 价格）+ history（历史）+ quota（额度白名单）+ clipboard（剪贴板）+ limits（存储 / 应答 / 分页上限）
+test/                   units（解析、分页、费用）+ readers（dsh、Claude 去重、漏统计提示、DeepSeek 价格）+ opencode（新旧表、-wal、分叉、读取失败）+ history（历史）+ quota（额度白名单）+ clipboard（剪贴板）+ limits（存储 / 应答 / 分页上限）
                         + views（结论、关怀、年历、额度页、分享）+ panel（运行面板成品、模拟点击）+ i18n（中英文案一致、不漏翻）
                         + startup（启动时的读取状态、反馈链接）+ consent（远程默认关闭）+ build（提交的产物和源码一致）+ e2e（假宿主，真采集，真 sh 通道）
 .gstack/pregate.json     提交前检查：src/panel 挪走的旧文件由哪些测试接着守
@@ -102,6 +102,10 @@ images/                 README 截图（演示数据，*.zh.png 是中文版）
 - Claude 同一条消息写多行：数字取输出最大的那行，时间取第一次出现的那行（换天会让历史两天各算一次）
 - Codex 会把闲置的会话压成 `.jsonl.zst`：同名的只读一份，原文件优先，除非压缩的那份更新；解不开的不算进来，在面板底部说明
 - dsh 的分叉、子会话会整段抄父会话的记录：按消息 id 去重，算在先建的会话上；压缩上下文的请求也算用量
+- OpenCode 新旧两套表会并存（升级后旧表原样留着）：同一消息 id 以新表为准。分叉把消息连用量抄进新会话、换新 id：
+  创建时间（毫秒）+ 模型 + 各类 Token 都相同就是抄来的，只算原来那份；有父会话的子会话不可能是分叉，一律照算
+- OpenCode 起标题的请求只记在会话总数里、没有自己的时间，不算进来，所以会比 Orca 的会话总数略少
+- OpenCode 先写 `-wal`，缓存要连它的大小和时间一起比；读库失败沿用上次的数字并提示，不当成 0
 - DeepSeek 分高峰 / 空闲两档，价格表只有一格，取高峰价，空闲时段会偏高
 
 ## 启动
@@ -115,5 +119,6 @@ images/                 README 截图（演示数据，*.zh.png 是中文版）
 - 远程环境在 Orca 里没有任何工作区时读不了（Orca 要求远程终端开在工作区里）
 - 不带游标的 terminal read 最多返回 ~500 行，必须按游标读
 - 历史体积：一台真实机器 90 天约 36 KB（一年约 150 KB / 台）；全随机的极端数据一年 1.2 MB / 台。Orca 给每个插件 5 MB
-- 剪贴板命令、dsh 读取只在 macOS 上实测过，Windows 和 Linux 没试过
+- OpenCode 新表（session_v2）没有真实数据核对过，照 OpenCode 源码和虚构数据做的；旧表用真实的库逐天核对过
+- 剪贴板命令、dsh 和 OpenCode 读取只在 macOS 上实测过，Windows 和 Linux 没试过
 - 关怀里的「忙到很晚」按运行 Orca 的这台电脑的时区算

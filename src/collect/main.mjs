@@ -14,7 +14,7 @@ import { basename, dirname, join } from 'node:path'
 import { totalOf } from '../shared/cost.js'
 import { readOrca } from './orca-db.mjs'
 import { readQuota } from './quota.mjs'
-import { READERS } from './readers/index.mjs'
+import { ALIAS, READERS } from './readers/index.mjs'
 import { unreadTools } from './unread.mjs'
 import { readNewLines, stat } from './util.mjs'
 import { zstdLines } from './zstd.mjs'
@@ -24,6 +24,7 @@ const MIN_SESSION_TOKENS = 1000
 
 export async function collect({ home = homedir(), tz = 'UTC', cacheFile = defaultCache(home), quota = readQuota } = {}) {
   const orca = await readOrca(home)
+  for (const r of orca.records) r.provider = ALIAS[r.provider] || r.provider
   const cache = loadCache(cacheFile)
   const providers = {}
   const units = []
@@ -44,7 +45,14 @@ export async function collect({ home = homedir(), tz = 'UTC', cacheFile = defaul
     providers[id].lost = lostOf(read)
   }
   saveCache(cacheFile, cache, units)
-  return { ...summarize({ orca, providers, units, tz }), quota: await quota() }
+  return { ...summarize({ orca, providers, units: bySession(units), tz }), quota: await quota() }
+}
+
+// 一个文件一个会话；OpenCode 这类一个库装着很多会话的，拆成一个会话一份，再让读取器认出互相抄来的记录
+function bySession(units) {
+  const flat = units.flatMap(({ st, ...u }) => (Array.isArray(st) ? st : [st]).map((one) => ({ ...u, st: one === st ? st : { ...one } })))
+  for (const r of Object.values(READERS)) if (r.settle) r.settle(flat.filter((u) => u.provider === r.id).map((u) => u.st))
+  return flat
 }
 
 function defaultCache(home) { return join(home, '.cache', 'orca-usage-panel', `collect-v${CACHE_VERSION}.json`) }
@@ -60,12 +68,10 @@ function rootsFor(reader, home, orca) {
 async function readFile(reader, path, cache) {
   const s = stat(path)
   const old = cache.files[path]
-  if (old && s && old.size === s.size && old.mtime === s.mtime) return { provider: reader.id, path, ...old }
-  if (reader.mode === 'file') {
-    const st = await reader.read(path, s ? s.mtime : Date.now())
-    return { provider: reader.id, path, size: s.size, mtime: s.mtime, st }
-  }
+  const wal = reader.stamp ? reader.stamp(path) : undefined
+  if (old && s && old.size === s.size && old.mtime === s.mtime && old.wal === wal) return { provider: reader.id, path, ...old }
   try {
+    if (reader.mode === 'file') return { provider: reader.id, path, size: s.size, mtime: s.mtime, wal, st: await reader.read(path, s ? s.mtime : Date.now()) }
     if (path.endsWith('.zst')) return { provider: reader.id, path, size: s.size, mtime: s.mtime, st: await readPacked(reader, path) }
     const resume = old && s && s.size > old.size
     const st = resume ? old.st : blank()
@@ -73,13 +79,15 @@ async function readFile(reader, path, cache) {
     reader.parse(lines, st)
     return { provider: reader.id, path, size: s.size, mtime: s.mtime, offset, st }
   } catch (e) {
-    // 压缩过的读不了：这一份不算，也不进缓存（下次再试），数量报给面板；别的错照旧往外抛
+    // 读不了的：这一份不算，也不进缓存（下次再试），数量报给面板；别的错照旧往外抛。
+    // 数据库以前读到过的，先用上次的；缓存里仍是上次的大小和时间，所以下次还会再试
     if (!LOST.includes(e.code)) throw e
-    return { provider: reader.id, path, lost: e.code, st: blank() }
+    const last = reader.mode === 'file' && old ? old : { st: blank() }
+    return { provider: reader.id, path, ...last, lost: e.code, keep: last === old }
   }
 }
 
-const LOST = ['no-zstd', 'bad-zstd']
+const LOST = ['no-zstd', 'bad-zstd', 'no-sqlite', 'bad-db']
 const blank = () => ({ sid: null, proj: null, title: null, entries: [] })
 
 // 压缩过的不会再追加，每次变了就整个重读
@@ -104,7 +112,7 @@ function loadCache(file) {
 
 function saveCache(file, cache, units) {
   const files = {}
-  for (const u of units) if (!u.lost) files[u.path] = { size: u.size, mtime: u.mtime, offset: u.offset, st: u.st }
+  for (const u of units) if (!u.lost || u.keep) files[u.path] = { size: u.size, mtime: u.mtime, wal: u.wal, offset: u.offset, st: u.st }
   try {
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file + '.tmp', JSON.stringify({ v: CACHE_VERSION, files }))
@@ -123,7 +131,7 @@ function summarize({ orca, providers, units, tz }) {
   const bySid = new Map()
   const best = fullest(units)
   const rootOf = parents(units)
-  // 会话互相抄过记录的（dsh 的分叉、子会话）先算早建的，归到原来那个会话；别家没有 at，顺序不变
+  // 会话互相抄过记录的（dsh、OpenCode 的分叉和子会话）先算早建的，归到原来那个会话；别家没有 at，顺序不变
   for (const u of [...units].sort((a, b) => (a.st.at || 0) - (b.st.at || 0))) {
     // 子代理并进父会话，会话明细按 Orca 的对话算
     const sid = rootOf(u.st.sid || basename(u.path).replace(/\.\w+$/, ''))
