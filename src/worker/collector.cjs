@@ -23,15 +23,15 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 ));
 
 // src/collect/cli.mjs
-var import_node_fs4 = require("node:fs");
+var import_node_fs5 = require("node:fs");
 var import_node_os3 = require("node:os");
-var import_node_path8 = require("node:path");
+var import_node_path9 = require("node:path");
 var import_node_zlib = require("node:zlib");
 
 // src/collect/main.mjs
-var import_node_fs3 = require("node:fs");
+var import_node_fs4 = require("node:fs");
 var import_node_os2 = require("node:os");
-var import_node_path7 = require("node:path");
+var import_node_path8 = require("node:path");
 
 // src/collect/orca-db.mjs
 var import_node_fs2 = require("node:fs");
@@ -365,12 +365,74 @@ function delta(o, p, st) {
   if (d[0] + d[1] + d[2] > 0) st.entries.push([null, Date.parse(o.timestamp), st.model || "?", d[0], d[1], d[2], 0, 0]);
 }
 
-// src/collect/readers/pi.mjs
+// src/collect/readers/opencode2.mjs
+var import_node_fs3 = require("node:fs");
 var import_node_path6 = require("node:path");
+var DB = "opencode.db";
+var opencode2_default = {
+  id: "opencode2",
+  mode: "file",
+  defaultHomes: (home) => [
+    ...process.env.XDG_DATA_HOME ? [(0, import_node_path6.join)(process.env.XDG_DATA_HOME, "opencode", DB)] : [],
+    (0, import_node_path6.join)(home, ".local", "share", "opencode", DB)
+  ],
+  files: (root) => {
+    const path = (0, import_node_path6.basename)(root) === DB ? root : (0, import_node_path6.join)(root, DB);
+    return (0, import_node_fs3.existsSync)(path) ? [path] : [];
+  },
+  async read(path) {
+    const rows = await withDb(path, (db) => ({
+      sessions: db.prepare("select id, title, directory from session_v2").all(),
+      messages: db.prepare("select id, session_id, data from session_message where type = 'assistant' order by time_created, seq").all()
+    }));
+    if (!rows) return [];
+    const sessions = new Map(rows.sessions.map((s) => [s.id, {
+      sid: s.id,
+      proj: s.directory || null,
+      title: s.title || null,
+      main: true,
+      entries: []
+    }]));
+    for (const row of rows.messages) {
+      const st = sessions.get(row.session_id);
+      if (!st) continue;
+      const data = parse(row.data);
+      const tokens = data && data.tokens;
+      if (!tokens) continue;
+      const cache = tokens.cache || {};
+      st.entries.push([
+        row.id,
+        num(data.time && data.time.created),
+        modelOf(data.model),
+        num(tokens.input),
+        num(tokens.output) + num(tokens.reasoning),
+        num(cache.read),
+        num(cache.write),
+        0
+      ]);
+    }
+    return [...sessions.values()];
+  }
+};
+function parse(value) {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
+}
+function modelOf(model) {
+  const id = model && model.id;
+  if (!id) return "?";
+  return model.providerID ? `${model.providerID}/${id}` : id;
+}
+
+// src/collect/readers/pi.mjs
+var import_node_path7 = require("node:path");
 var pi_default = {
   id: "pi",
   mode: "lines",
-  defaultHomes: (home) => [(0, import_node_path6.join)(home, ".pi")],
+  defaultHomes: (home) => [(0, import_node_path7.join)(home, ".pi")],
   files: (root) => walk(root, (n) => n.endsWith(".jsonl")),
   parse(lines, st) {
     for (const line of lines) {
@@ -389,7 +451,7 @@ var pi_default = {
 };
 
 // src/collect/readers/index.mjs
-var READERS = Object.fromEntries([claude_default, codex_default, pi_default, antigravity_default].map((r) => [r.id, r]));
+var READERS = Object.fromEntries([claude_default, codex_default, opencode2_default, pi_default, antigravity_default].map((r) => [r.id, r]));
 
 // src/collect/main.mjs
 var CACHE_VERSION = 1;
@@ -416,7 +478,7 @@ async function collect({ home = (0, import_node_os2.homedir)(), tz = "UTC", cach
   return summarize({ orca, providers, units, tz });
 }
 function defaultCache(home) {
-  return (0, import_node_path7.join)(home, ".cache", "orca-usage-panel", `collect-v${CACHE_VERSION}.json`);
+  return (0, import_node_path8.join)(home, ".cache", "orca-usage-panel", `collect-v${CACHE_VERSION}.json`);
 }
 function count(records, id) {
   return records.filter((r) => r.provider === id).length;
@@ -430,8 +492,9 @@ async function readFile(reader, path, cache) {
   const old = cache.files[path];
   if (old && s && old.size === s.size && old.mtime === s.mtime) return { provider: reader.id, path, ...old };
   if (reader.mode === "file") {
-    const st2 = await reader.read(path, s ? s.mtime : Date.now());
-    return { provider: reader.id, path, size: s.size, mtime: s.mtime, st: st2 };
+    const result = await reader.read(path, s ? s.mtime : Date.now());
+    const many = Array.isArray(result);
+    return { provider: reader.id, path, size: s.size, mtime: s.mtime, ...many ? { sessions: result } : { st: result } };
   }
   const resume = old && s && s.size > old.size;
   const st = resume ? old.st : { sid: null, proj: null, title: null, entries: [] };
@@ -441,7 +504,7 @@ async function readFile(reader, path, cache) {
 }
 function loadCache(file) {
   try {
-    const c = JSON.parse((0, import_node_fs3.readFileSync)(file, "utf8"));
+    const c = JSON.parse((0, import_node_fs4.readFileSync)(file, "utf8"));
     if (c.v === CACHE_VERSION) return c;
   } catch {
   }
@@ -449,11 +512,11 @@ function loadCache(file) {
 }
 function saveCache(file, cache, units) {
   const files = {};
-  for (const u of units) files[u.path] = { size: u.size, mtime: u.mtime, offset: u.offset, st: u.st };
+  for (const u of units) files[u.path] = { size: u.size, mtime: u.mtime, offset: u.offset, st: u.st, sessions: u.sessions };
   try {
-    (0, import_node_fs3.mkdirSync)((0, import_node_path7.dirname)(file), { recursive: true });
-    (0, import_node_fs3.writeFileSync)(file + ".tmp", JSON.stringify({ v: CACHE_VERSION, files }));
-    (0, import_node_fs3.renameSync)(file + ".tmp", file);
+    (0, import_node_fs4.mkdirSync)((0, import_node_path8.dirname)(file), { recursive: true });
+    (0, import_node_fs4.writeFileSync)(file + ".tmp", JSON.stringify({ v: CACHE_VERSION, files }));
+    (0, import_node_fs4.renameSync)(file + ".tmp", file);
   } catch {
   }
   cache.files = files;
@@ -464,30 +527,33 @@ function summarize({ orca, providers, units, tz }) {
   const cells = /* @__PURE__ */ new Map();
   const bySid = /* @__PURE__ */ new Map();
   for (const u of units) {
-    const sid = u.st.sid || (0, import_node_path7.basename)(u.path).replace(/\.\w+$/, "");
-    const s = session(bySid, u, sid);
-    for (const e of u.st.entries) {
-      if (e[0]) {
-        if (seen.has(e[0])) continue;
-        seen.add(e[0]);
+    for (const st of u.sessions || [u.st]) {
+      const one = { ...u, st };
+      const sid = st.sid || (0, import_node_path8.basename)(u.path).replace(/\.\w+$/, "");
+      const s = session(bySid, one, sid);
+      for (const e of st.entries) {
+        if (e[0]) {
+          if (seen.has(e[0])) continue;
+          seen.add(e[0]);
+        }
+        if (!(e[1] > 0)) continue;
+        const v = e.slice(3, 8);
+        const total = v[0] + v[1] + v[2] + v[3] + v[4];
+        if (!total) continue;
+        const model = e[2] || "?";
+        const [day, hour] = bucket(e[1]).split("|");
+        const key = `${day}|${hour}|${u.provider}|${model}`;
+        const c = cells.get(key) || [0, 0, 0, 0, 0];
+        const d = s.days[day] || (s.days[day] = [0, 0, 0, 0, 0]);
+        for (let k = 0; k < 5; k++) {
+          c[k] += v[k];
+          d[k] += v[k];
+        }
+        cells.set(key, c);
+        s.models[model] = (s.models[model] || 0) + total;
+        s.total += total;
+        s.last = Math.max(s.last, e[1]);
       }
-      if (!(e[1] > 0)) continue;
-      const v = e.slice(3, 8);
-      const total = v[0] + v[1] + v[2] + v[3] + v[4];
-      if (!total) continue;
-      const model = e[2] || "?";
-      const [day, hour] = bucket(e[1]).split("|");
-      const key = `${day}|${hour}|${u.provider}|${model}`;
-      const c = cells.get(key) || [0, 0, 0, 0, 0];
-      const d = s.days[day] || (s.days[day] = [0, 0, 0, 0, 0]);
-      for (let k = 0; k < 5; k++) {
-        c[k] += v[k];
-        d[k] += v[k];
-      }
-      cells.set(key, c);
-      s.models[model] = (s.models[model] || 0) + total;
-      s.total += total;
-      s.last = Math.max(s.last, e[1]);
     }
   }
   const sessions = [...bySid.values()].filter((s) => s.total >= MIN_SESSION_TOKENS).map((s) => ({
@@ -519,9 +585,9 @@ function session(map, u, sid) {
   const key = `${u.provider}|${sid}`;
   let s = map.get(key);
   if (!s) map.set(key, s = { p: u.provider, sid, title: null, proj: null, days: {}, models: {}, total: 0, last: 0 });
-  const main2 = (0, import_node_path7.basename)(u.path).startsWith(sid);
+  const main2 = u.st.main ?? (0, import_node_path8.basename)(u.path).startsWith(sid);
   if (u.st.title && (main2 || !s.title)) s.title = u.st.title;
-  if (u.st.proj && (main2 || !s.proj)) s.proj = (0, import_node_path7.basename)(u.st.proj);
+  if (u.st.proj && (main2 || !s.proj)) s.proj = (0, import_node_path8.basename)(u.st.proj);
   return s;
 }
 function linkOrca(sessions, orca) {
@@ -556,10 +622,10 @@ function bucketer(tz) {
 var LINE = 76;
 var PAGE_LINES = 900;
 var TAG = ["@@", "OUP"].join("");
-var dir = (0, import_node_path8.join)((0, import_node_os3.homedir)(), ".cache", "orca-usage-panel");
-var outFile = (nonce) => (0, import_node_path8.join)(dir, `out-${nonce.replace(/[^\w-]/g, "")}.txt`);
+var dir = (0, import_node_path9.join)((0, import_node_os3.homedir)(), ".cache", "orca-usage-panel");
+var outFile = (nonce) => (0, import_node_path9.join)(dir, `out-${nonce.replace(/[^\w-]/g, "")}.txt`);
 function page(nonce, k) {
-  const lines = (0, import_node_fs4.readFileSync)(outFile(nonce), "utf8").split("\n");
+  const lines = (0, import_node_fs5.readFileSync)(outFile(nonce), "utf8").split("\n");
   const n = Math.max(1, Math.ceil(lines.length / PAGE_LINES));
   process.stdout.write(`
 ${TAG} ${nonce} BEGIN ${k} ${n}
@@ -568,15 +634,15 @@ ${TAG} ${nonce} BEGIN ${k} ${n}
   process.stdout.write(`
 ${TAG} ${nonce} END ${k}
 `);
-  if (k >= n - 1) (0, import_node_fs4.rmSync)(outFile(nonce), { force: true });
+  if (k >= n - 1) (0, import_node_fs5.rmSync)(outFile(nonce), { force: true });
 }
 async function main([cmd, nonce, arg]) {
   try {
     if (cmd === "page") return page(nonce, Number(arg) || 0);
     const summary = await collect({ tz: arg || "UTC" });
     const b64 = (0, import_node_zlib.gzipSync)(JSON.stringify(summary)).toString("base64");
-    (0, import_node_fs4.mkdirSync)(dir, { recursive: true });
-    (0, import_node_fs4.writeFileSync)(outFile(nonce), b64.match(new RegExp(`.{1,${LINE}}`, "g")).join("\n"));
+    (0, import_node_fs5.mkdirSync)(dir, { recursive: true });
+    (0, import_node_fs5.writeFileSync)(outFile(nonce), b64.match(new RegExp(`.{1,${LINE}}`, "g")).join("\n"));
     page(nonce, 0);
   } catch (error) {
     process.stdout.write(`

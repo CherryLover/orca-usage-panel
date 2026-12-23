@@ -52,8 +52,9 @@ async function readFile(reader, path, cache) {
   const old = cache.files[path]
   if (old && s && old.size === s.size && old.mtime === s.mtime) return { provider: reader.id, path, ...old }
   if (reader.mode === 'file') {
-    const st = await reader.read(path, s ? s.mtime : Date.now())
-    return { provider: reader.id, path, size: s.size, mtime: s.mtime, st }
+    const result = await reader.read(path, s ? s.mtime : Date.now())
+    const many = Array.isArray(result)
+    return { provider: reader.id, path, size: s.size, mtime: s.mtime, ...(many ? { sessions: result } : { st: result }) }
   }
   const resume = old && s && s.size > old.size
   const st = resume ? old.st : { sid: null, proj: null, title: null, entries: [] }
@@ -72,7 +73,7 @@ function loadCache(file) {
 
 function saveCache(file, cache, units) {
   const files = {}
-  for (const u of units) files[u.path] = { size: u.size, mtime: u.mtime, offset: u.offset, st: u.st }
+  for (const u of units) files[u.path] = { size: u.size, mtime: u.mtime, offset: u.offset, st: u.st, sessions: u.sessions }
   try {
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file + '.tmp', JSON.stringify({ v: CACHE_VERSION, files }))
@@ -90,25 +91,29 @@ function summarize({ orca, providers, units, tz }) {
   const cells = new Map()
   const bySid = new Map()
   for (const u of units) {
-    // 子代理的记录带着父会话的 sessionId：并进父会话，会话明细按 Orca 的对话算
-    const sid = u.st.sid || basename(u.path).replace(/\.\w+$/, '')
-    const s = session(bySid, u, sid)
-    for (const e of u.st.entries) {
-      if (e[0]) { if (seen.has(e[0])) continue; seen.add(e[0]) }
-      if (!(e[1] > 0)) continue
-      const v = e.slice(3, 8)
-      const total = v[0] + v[1] + v[2] + v[3] + v[4]
-      if (!total) continue
-      const model = e[2] || '?'
-      const [day, hour] = bucket(e[1]).split('|')
-      const key = `${day}|${hour}|${u.provider}|${model}`
-      const c = cells.get(key) || [0, 0, 0, 0, 0]
-      const d = s.days[day] || (s.days[day] = [0, 0, 0, 0, 0])
-      for (let k = 0; k < 5; k++) { c[k] += v[k]; d[k] += v[k] }
-      cells.set(key, c)
-      s.models[model] = (s.models[model] || 0) + total
-      s.total += total
-      s.last = Math.max(s.last, e[1])
+    // 一个文件一个会话；OpenCode 这类单库多会话的读取器返回 sessions 数组
+    for (const st of u.sessions || [u.st]) {
+      const one = { ...u, st }
+      // 子代理的记录带着父会话的 sessionId：并进父会话，会话明细按 Orca 的对话算
+      const sid = st.sid || basename(u.path).replace(/\.\w+$/, '')
+      const s = session(bySid, one, sid)
+      for (const e of st.entries) {
+        if (e[0]) { if (seen.has(e[0])) continue; seen.add(e[0]) }
+        if (!(e[1] > 0)) continue
+        const v = e.slice(3, 8)
+        const total = v[0] + v[1] + v[2] + v[3] + v[4]
+        if (!total) continue
+        const model = e[2] || '?'
+        const [day, hour] = bucket(e[1]).split('|')
+        const key = `${day}|${hour}|${u.provider}|${model}`
+        const c = cells.get(key) || [0, 0, 0, 0, 0]
+        const d = s.days[day] || (s.days[day] = [0, 0, 0, 0, 0])
+        for (let k = 0; k < 5; k++) { c[k] += v[k]; d[k] += v[k] }
+        cells.set(key, c)
+        s.models[model] = (s.models[model] || 0) + total
+        s.total += total
+        s.last = Math.max(s.last, e[1])
+      }
     }
   }
   const sessions = [...bySid.values()].filter((s) => s.total >= MIN_SESSION_TOKENS).map((s) => ({
@@ -134,7 +139,7 @@ function session(map, u, sid) {
   let s = map.get(key)
   if (!s) map.set(key, (s = { p: u.provider, sid, title: null, proj: null, days: {}, models: {}, total: 0, last: 0 }))
   // 标题、项目优先取主记录（文件名就是会话 id 的那个），子代理的第一句话不算
-  const main = basename(u.path).startsWith(sid)
+  const main = u.st.main ?? basename(u.path).startsWith(sid)
   if (u.st.title && (main || !s.title)) s.title = u.st.title
   if (u.st.proj && (main || !s.proj)) s.proj = basename(u.st.proj)
   return s

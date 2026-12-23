@@ -35,7 +35,7 @@ Plugin worker on the Orca host
 Every machine is read the same way:
 
 1. **Ask Orca first**: which providers and models it has used there, what the sessions are called, and where the account folders are.
-2. **Then read each provider's own records** in those folders. Supported today: Claude Code, Codex, Pi and Antigravity.
+2. **Then read each provider's own records** in those folders. Supported today: Claude Code, Codex, Pi, Antigravity and OpenCode.
 3. **Never show unreadable as zero**: a provider Orca has used but the plugin can't read yet is marked in settings.
 
 Providers and models are not hard-coded; the lists follow whatever your Orca uses.
@@ -102,6 +102,7 @@ The list of remote machines comes from `orca environment list --json`; `orca-env
 | `~/.codex/sessions/`, `~/.codex/archived_sessions/`, and the same folders under `$CODEX_HOME` | Codex |
 | `~/.pi/` | Pi |
 | `~/.gemini/antigravity/conversations/`, `~/.gemini/antigravity-cli/conversations/` | Antigravity |
+| `~/.local/share/opencode/opencode.db`, `$XDG_DATA_HOME/opencode/opencode.db` | OpenCode |
 
 Other account folders recorded in Orca's sessions are read with the same layout. The plugin takes usage, model, time, project folder name, and the first user message (up to 80 characters, used as the title when Orca has no name for the session).
 

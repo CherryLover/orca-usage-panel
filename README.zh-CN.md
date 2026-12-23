@@ -34,7 +34,7 @@ Orca 主机上的插件 worker
 每台机器上的采集都是同一套流程：
 
 1. **先问 Orca**：这台机器上 Orca 用过哪些 provider、哪些模型、会话叫什么、账号目录在哪（Orca 的会话记录和模型目录）。
-2. **再读各家自己的记录**：每个 provider 一个读取器，按 Orca 记下的账号目录去读。目前有 Claude Code、Codex、Pi、Antigravity。
+2. **再读各家自己的记录**：每个 provider 一个读取器，按 Orca 记下的账号目录去读。目前有 Claude Code、Codex、Pi、Antigravity、OpenCode。
 3. **读不了的不装作 0**：Orca 用过、但插件还没有读取器的 provider，会在设置页标出来。
 
 provider 和模型都不写死：换一台电脑、换一个人用，面板里的列表跟着他自己的 Orca 走。
@@ -101,6 +101,7 @@ Orca 数据目录 `<orcaUserData>` 是 macOS 的 `~/Library/Application Support/
 | `~/.codex/sessions/`、`~/.codex/archived_sessions/`，以及 `$CODEX_HOME` 下的同名目录 | Codex |
 | `~/.pi/` | Pi |
 | `~/.gemini/antigravity/conversations/`、`~/.gemini/antigravity-cli/conversations/` | Antigravity |
+| `~/.local/share/opencode/opencode.db`、`$XDG_DATA_HOME/opencode/opencode.db` | OpenCode |
 
 Orca 会话记录里登记的其他账号目录，也按同样的结构读取。从记录里取的是用量、模型、时间、项目目录名，以及第一句用户输入（最多 80 个字，会话在 Orca 里没有名字时当标题用）。
 

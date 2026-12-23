@@ -5,6 +5,7 @@
 import antigravity from './antigravity.mjs'
 import claude from './claude.mjs'
 import codex from './codex.mjs'
+import opencode2 from './opencode2.mjs'
 import pi from './pi.mjs'
 
-export const READERS = Object.fromEntries([claude, codex, pi, antigravity].map((r) => [r.id, r]))
+export const READERS = Object.fromEntries([claude, codex, opencode2, pi, antigravity].map((r) => [r.id, r]))

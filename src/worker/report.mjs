@@ -7,7 +7,7 @@ import { normalize } from './prices.mjs'
 
 const COLORS = ['#5b9cf5', '#f0a04b', '#b892f5', '#5ec4b6', '#e8b339', '#ef7d95', '#8fd16a', '#c4c7cd']
 // provider 显示名：Orca 界面里的叫法；不认识的照 id 显示
-const PROVIDER_NAMES = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', pi: 'Pi', gemini: 'Gemini', opencode: 'OpenCode', grok: 'Grok', dsh: 'DeepSeek', copilot: 'Copilot', cursor: 'Cursor', kimi: 'Kimi', droid: 'Droid', 'qwen-code': 'Qwen Code' }
+const PROVIDER_NAMES = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', pi: 'Pi', gemini: 'Gemini', opencode: 'OpenCode', opencode2: 'OpenCode', grok: 'Grok', dsh: 'DeepSeek', copilot: 'Copilot', cursor: 'Cursor', kimi: 'Kimi', droid: 'Droid', 'qwen-code': 'Qwen Code' }
 const MAX_DAYS = 400
 
 export const providerName = (id) => PROVIDER_NAMES[id] || id
