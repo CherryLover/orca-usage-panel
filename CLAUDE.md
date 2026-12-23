@@ -5,10 +5,22 @@ Orca 插件：把本机和用户开启的远程设备的 Token 用量合进右�
 ## 核心原则
 
 **不写死 provider / 模型。** 每台机器先问 Orca（会话记录、模型目录）用过哪些 provider，再找读取器去读各家原生记录。
-Orca 用过但没有读取器的 provider 报成 `no-reader`，面板上标出来，不当成 0。
+没有读取器的（Orca 用过的，或 `collect/unread.mjs` 发现留有会话文件的）报成 `no-reader`，面板上写明工具和设备，不当成 0。
+`unread.mjs` 只看文件在不在和修改时间，不打开；路径必须有 Orca 源码或实测依据，加一条就同步改两份 README。
+同一个工具在 Orca 里有两个 id 的（`opencode2` 和 `opencode`），由 `report.mjs` 的 `SAME_TOOL` 并成一项。
 
 **远程设备默认关闭。** 只有 storage 的 `remotes` 里明确开启过的设备，才会开终端、写文件、运行采集脚本。
 旧版本留下的数据、新配对的环境都不算同意（`test/consent.test.mjs` 守着这条）。动到读写路径时同步改 README 的「读写哪些文件」。
+
+**历史只增不减。** 原始记录会被各家工具清掉，所以每次采完把「天 × provider」并进 storage 的 `history.<设备>.<月>`。
+合并时整组比总量、留大的那组，不逐格取最大（换时区时同一批 Token 会落到别的小时，逐格取会算两遍）。
+读不出来的月份不写，免得拿半份盖掉完整的（`test/history.test.mjs` 守着）。
+
+**额度只带走白名单里的数字。** `orca account list --json` 的返回里有账号邮箱和 ID，`collect/quota.mjs` 在那台机器上就只挑
+provider、状态、失败代号、窗口、百分比、重置时间；出错只给代号。不带 refresh 参数，不读凭据（`test/quota.test.mjs` 守着）。
+额度跟着账号走，按「设备 + provider」各显示各的，绝不相加；没有额度的说原因，不当成 0；前几期只画自己记到的。
+
+**分享图上没有设备、项目、会话名。** 只有用量、费用（可关）、自己写的名字（`test/views.test.mjs` 守着）。复制没成功就说没成功。
 
 **界面文案只写在 `src/shared/i18n.js`。** 中英两套键一一对应，视图里不写死文字（`test/i18n.test.mjs` 守着）；worker 抛的错误用代号，由面板翻译。
 语言 = 设置里手选的 zh / en，选 auto 时跟随 Orca。正本在 storage 的 `lang`；`locale` 是面板打开时报上来的 Orca 语言（worker 自己问不到）。
@@ -24,9 +36,15 @@ worker (Orca 主机, Node 24)
   │        在那台的第一个工作区开后台终端，敲一行 `printf <b64> | base64 -d | sh`
   │        → 用 ~/.orca-remote 的 Node 跑采集脚本 → gzip+base64 分页打印 → 按游标读回
   │        （插件宿主 API 的 workspace.list / terminal.* 只看得到本机运行时，够不着配对环境）
-  ├─ prices.mjs     手动 > 官网(Anthropic/OpenAI/Google) > LiteLLM/models.dev > 内置快照
+  ├─ history.mjs    各机「天 × 小时 × provider × 模型」「天 × 项目」并进历史；报表读的是历史 ∪ 这次读到的
+  ├─ quota-history.mjs  每个额度窗口按期记最高百分比，留 12 期
+  ├─ clipboard.mjs  分享图：面板分片送来 PNG → 临时文件 → 系统自带命令放进剪贴板
+  ├─ prices.mjs     手动 > 官网(Anthropic/OpenAI/Google/DeepSeek) > LiteLLM/models.dev > 内置快照
   └─ report.mjs     各机摘要 + 价格 → 面板数据集
 panel (iframe)      只做展示与筛选，plugin.request / plugin.on 和 worker 说话
+  S（状态）→ period() + comboKeys() → 三个页签 → HTML 字符串 → dom.js 原地修补
+  概览、活动、分享读同一段时间、同一组 keys；额度不受筛选影响
+  打开 X 用 shell.openExternal，存图用 files.saveAs：都不用额外权限，但要在用户点击之后很快调用
 ```
 
 ## 目录
@@ -35,12 +53,17 @@ panel (iframe)      只做展示与筛选，plugin.request / plugin.on 和 worke
 orca-plugin.json        清单：trusted-worker；storage:own、agent:read
 scripts/build.mjs       采集端打包成 src/worker/collector.cjs（明文，送去远程时才压缩）；面板内联成 panel/index.html
 src/collect/            在每台机器上跑；只用 Node 内置模块
-  main.mjs              入口：问 Orca → 读取器 → 按文件缓存增量读 → 去重 → 天×小时×provider×模型
+  main.mjs              入口：问 Orca → 读取器 → 按文件缓存增量读 → 去重 → 天×小时×provider×模型，另有天×项目
+  unread.mjs            哪些工具有会话文件但还不会读（只 stat，不打开）
+  orca-cli.mjs          找到并调用 Orca 自己的 CLI（worker 也用它）
+  quota.mjs             跑 `orca account list`，按白名单挑额度数字
   orca-db.mjs           Orca 数据目录：会话记录（provider/模型/会话名/账号目录/原生 id）、模型目录、Bot 链
   cli.mjs               远程入口：run / page，带 nonce 的分页标记
+  zstd.mjs              解压 .zst / .zstd：Node 自带的 → 系统 zstd 命令 → 都没有就报 no-zstd
   util.mjs              SQLite 拷贝只读、递归列文件、增量读行
   readers/              一个 provider 一个文件，index.mjs 登记（key = Orca provider id）
 src/shared/i18n.js      中英文案、语言判断；面板和 worker（状态栏）共用
+src/shared/cost.js      价格 → 费用公式；五类 Token 的顺序 [输入, 输出, 缓存读, 缓存写5m, 缓存写1h] 全仓库一致
 src/worker/
   index.mjs             组合根：同步调度（启动 / 15 分钟 / 手动 / 本机 agent 完成）、面板接口、状态栏
   machines.mjs          设备发现与命名
@@ -48,12 +71,22 @@ src/worker/
   prices.mjs            价格表（storage: prices.fetched / prices.manual）
   price-sources.mjs     各价格源解析
   price-snapshot.mjs    内置快照
-  report.mjs            合并成面板数据集、费用公式
-  storage.mjs           插件存储：单 key 限 256 KB，大值 gzip 分片，两组轮换保证写断了也不丢
+  report.mjs            合并成面板数据集
+  history.mjs           历史：分组、合并、按月读写
+  quota-history.mjs     额度的历史（storage: quota）
+  clipboard.mjs         图片进系统剪贴板（osascript / powershell / wl-copy、xclip）
+  storage.mjs           插件存储：单 key 限 256 KB，超过 16 KB 就 gzip、还大就分片，两组轮换保证写断了也不丢
   rpc.mjs               面板应答：限 1 万个对象，超了转 JSON 或分片（面板 request() 拼回）
   collector.cjs         生成文件，勿手改
-src/panel/              format / model / charts / views / settings / app，构建时拼成一个脚本
-test/                   units（解析、分页、费用）+ panel（运行面板成品、模拟点击）+ limits（存储 / 应答 / 分页上限）+ i18n（中英文案一致、不漏翻）+ consent（远程默认关闭） + build（提交的产物和源码一致）+ e2e（假宿主，真采集，真 sh 通道）
+src/panel/              构建时按 build.mjs 里的顺序拼成一个脚本，所以顶层名字不能重复、常量要先于使用者
+  app.js                控制器：状态 S、向 worker 要数据、data-act 委托
+  core/                 不认识具体页面：format 格式、model 数据运算、insight 结论/等价物/关怀该说哪句、dom 修补 + 数字滚动 + 悬停详情
+  views/                页签和设置：frame 外壳与小件、filters 筛选区、overview、activity、sessions、quota、settings、main 组装
+  share/                shapes 画图小件、goods 21 张等价物、care 5 张关怀、card 分享图 SVG、dialog 弹层、挑哪句文案、文案长度、deliver 送出去
+test/                   units（解析、分页、费用）+ readers（dsh、Claude 去重、漏统计提示、DeepSeek 价格）+ history（历史）+ quota（额度白名单）+ clipboard（剪贴板）+ limits（存储 / 应答 / 分页上限）
+                        + views（结论、关怀、年历、额度页、分享）+ panel（运行面板成品、模拟点击）+ i18n（中英文案一致、不漏翻）
+                        + startup（启动时的读取状态、反馈链接）+ consent（远程默认关闭）+ build（提交的产物和源码一致）+ e2e（假宿主，真采集，真 sh 通道）
+.gstack/pregate.json     提交前检查：src/panel 挪走的旧文件由哪些测试接着守
 scripts/demo.mjs        虚构数据的演示页，README 截图用
 images/                 README 截图（演示数据，*.zh.png 是中文版）
 ```
@@ -61,8 +94,19 @@ images/                 README 截图（演示数据，*.zh.png 是中文版）
 ## 开发
 
 - 构建：`node scripts/build.mjs`（需要 Node ≥ 22.15；本机用 `~/.orca-remote/runtimes/*/bin/node`）
-- 测试：`node --test test/*.test.mjs`
+- 测试：`node --test test/*.test.mjs`（同样需要 Node ≥ 22.15：测试数据要用自带的 zstd 压缩）
 - 在 Orca 里加载：`orca plugin dev watch <插件目录> --check --json`（首次需在 Orca 里批准）
+
+## 口径
+
+- Claude 同一条消息写多行：数字取输出最大的那行，时间取第一次出现的那行（换天会让历史两天各算一次）
+- Codex 会把闲置的会话压成 `.jsonl.zst`：同名的只读一份，原文件优先，除非压缩的那份更新；解不开的不算进来，在面板底部说明
+- dsh 的分叉、子会话会整段抄父会话的记录：按消息 id 去重，算在先建的会话上；压缩上下文的请求也算用量
+- DeepSeek 分高峰 / 空闲两档，价格表只有一格，取高峰价，空闲时段会偏高
+
+## 启动
+
+先摆出存着的历史（`ready`），再问 Orca 有哪些设备、逐台读；第一轮读完（`fresh`，失败也算）之前，数字是 0 就显示「正在读取」，不说没用、不评价、不分享 0。
 
 ## 已知的不确定
 
@@ -70,3 +114,6 @@ images/                 README 截图（演示数据，*.zh.png 是中文版）
 - 生成本身没有时间戳，按顺序映射到步骤时间
 - 远程环境在 Orca 里没有任何工作区时读不了（Orca 要求远程终端开在工作区里）
 - 不带游标的 terminal read 最多返回 ~500 行，必须按游标读
+- 历史体积：一台真实机器 90 天约 36 KB（一年约 150 KB / 台）；全随机的极端数据一年 1.2 MB / 台。Orca 给每个插件 5 MB
+- 剪贴板命令、dsh 读取只在 macOS 上实测过，Windows 和 Linux 没试过
+- 关怀里的「忙到很晚」按运行 Orca 的这台电脑的时区算

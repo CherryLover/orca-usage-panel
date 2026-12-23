@@ -5,8 +5,9 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { test } from 'node:test'
-import { mainView } from '../src/panel/views.js'
-import { settingsView } from '../src/panel/settings.js'
+import { comboKeys, modelRows, projectRows, total } from '../src/panel/core/model.js'
+import { mainView } from '../src/panel/views/main.js'
+import { settingsView } from '../src/panel/views/settings.js'
 import { useLang } from '../src/shared/i18n.js'
 
 useLang('zh')
@@ -64,7 +65,7 @@ test('本机 + 经终端的「远程」都能采到，面板能画出来', { tim
   })
   try {
   // 等第一次同步结束
-  for (let i = 0; i < 240 && !f.posts.some(([e]) => e === 'usage.changed'); i++) await new Promise((r) => setTimeout(r, 500))
+  for (let i = 0; i < 240 && f.posts.filter(([e]) => e === 'usage.changed').length < 2; i++) await new Promise((r) => setTimeout(r, 500))
   let rawGet = await f.handlers['usage.get']()
   if (rawGet && typeof rawGet.__oup_json === 'string') rawGet = JSON.parse(rawGet.__oup_json)
   else if (rawGet && rawGet.__oup_rpc_id) {
@@ -83,28 +84,35 @@ test('本机 + 经终端的「远程」都能采到，面板能画出来', { tim
   assert.equal(sumOf(remote.id), sumOf(local.id), '同一台机器，两条路采到的应该一样')
   assert.match(f.calls.last.text, /^今日 /)
 
-  const S = { view: 'main', unit: 'tok', range: '7', offDev: {}, offSrc: {}, srcOpen: true, pick: -1, kind: 'all', sortBy: 'use', sortDir: -1, more: true, sync: { syncing: false, machines: R.machines }, showStrip: true, editing: null, priceDiff: null }
+  const S = { view: 'main', tab: 'overview', care: true, shareName: '', unit: 'tok', range: '7', offDev: {}, offSrc: {}, srcOpen: true, kind: 'all', sortBy: 'use', sortDir: -1, more: true, sync: { syncing: false, machines: R.machines }, showStrip: true, editing: null, priceDiff: null }
   const someDay = R.days[R.days.length - 3]
   for (const unit of ['tok', 'usd']) for (const [range, day] of [['today', null], ['day', someDay], ['7', null], ['30', null], ['all', null]]) {
-    const html = mainView(R, { ...S, unit, range, day, calOpen: true })
-    assert.ok(html.includes('用量趋势') && html.includes('活动热力图') && html.includes('cal-grid'), `${unit} ${range}`)
+    const [over, act, quota] = ['overview', 'activity', 'quota'].map((tab) => mainView(R, { ...S, tab, unit, range, day, calOpen: true }))
+    assert.ok(over.includes('cal-grid') && act.includes('class="year"') && !quota.includes('cal-grid'), `${unit} ${range}`)
+    for (const html of [over, act, quota]) assert.doesNotMatch(html, /undefined|NaN|\[object/)
   }
-  // 单日：趋势 24 根小时柱，热力图一行；7 天：热力图新的一天在最上面
-  const one = mainView(R, { ...S, range: 'day', day: someDay })
-  assert.equal((one.match(/class="bar/g) || []).length, 24)
-  assert.equal((one.match(/class="hrow"/g) || []).length, 1)
-  const week = mainView(R, { ...S, range: '7' })
-  const labels = [...week.matchAll(/<div class="hrow"><span class="num[^"]*">([^<]+)</g)].map((m) => m[1])
-  assert.equal(labels[0], '今天')
-  assert.equal(labels[1], R.days[R.days.length - 2].slice(5).replace('-', '/'))
+  // 数字两边对得上：按天、按模型、按项目加起来都是同一个总量
+  const all = { from: 0, to: R.days.length - 1 }
+  const keys = comboKeys(R, S)
+  const whole = total(R, keys, all.from, all.to, 'tok')
+  const add = (rows) => rows.reduce((a, x) => a + x.tok, 0)
+  assert.equal(add(modelRows(R, keys, all)), whole)
+  assert.equal(add(projectRows(R, keys, all)), whole)
+  // 单日：趋势 24 根小时柱，时段一行；多天：时段按星期合成七行
+  const best = R.days[R.days.map((_, i) => total(R, keys, i, i, 'tok')).reduce((a, x, i, t) => (i < t.length - 1 && x > t[a] ? i : a), 0)]
+  const one = (tab) => mainView(R, { ...S, tab, range: 'day', day: best })
+  assert.equal((one('overview').match(/class="bar/g) || []).length, 24)
+  assert.equal((one('activity').match(/class="hrow"/g) || []).length, 1)
+  const act = { ...S, tab: 'activity' }
+  assert.equal((mainView(R, { ...act, range: '30' }).match(/class="hrow"/g) || []).length, 7)
   // 会话排序：换依据、反向，顺序都要对
-  const times = (sortBy, sortDir) => [...mainView(R, { ...S, range: '30', sortBy, sortDir }).matchAll(/<span class="num muted">(\d\d-\d\d \d\d:\d\d)<\/span><\/div>/g)].map((m) => m[1])
+  const times = (sortBy, sortDir) => [...mainView(R, { ...act, range: '30', sortBy, sortDir }).matchAll(/<span class="num mut last">([^<]+)</g)].map((m) => m[1])
   const newest = times('last', -1)
   const oldest = times('last', 1)
   assert.ok(newest.length > 1)
   assert.deepEqual(newest, [...newest].sort().reverse())
   assert.deepEqual(oldest, [...oldest].sort())
-  assert.ok(mainView(R, { ...S, sortBy: 'use', sortDir: 1 }).includes('用量 ↑'))
+  assert.ok(mainView(R, { ...act, range: '30', sortBy: 'use', sortDir: 1 }).includes('用量 ↑'))
   assert.ok(settingsView(R, { ...S, editing: R.prices[0].model }).includes('改价'))
   console.log('machines', R.machines.map((m) => `${m.name}:${m.status}`).join(', '), '| providers', R.providers.map((p) => p.id).join(','), '| prices', R.prices.slice(0, 5).map((p) => `${p.model}=${p.price ? p.price.src : 'none'}`).join(' '))
   } finally {

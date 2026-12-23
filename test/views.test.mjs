@@ -1,0 +1,237 @@
+// 面板的说法和画法：结论、等价物、关怀、年历、额度、分享。纯函数，直接给报表看画出来什么
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { baseline, care, GOODS_PRICE, headline, worth } from '../src/panel/core/insight.js'
+import { comboKeys, period, yearWeeks } from '../src/panel/core/model.js'
+import { cardSvg, shareData } from '../src/panel/share/card.js'
+import { LINK, NAME_MAX, newShare, nextLine, shareText, xLeft, xLen } from '../src/panel/share/dialog.js'
+import { goodArt } from '../src/panel/share/goods.js'
+import { mainView } from '../src/panel/views/main.js'
+import { useLang, WORDS } from '../src/shared/i18n.js'
+import { buildReport } from '../src/worker/report.mjs'
+
+process.env.TZ = 'UTC'
+const HOUR = 3600_000
+const now = Date.now()
+const day = (n) => new Date(now - n * 24 * HOUR).toISOString().slice(0, 10)
+const PRICE = { in: 5, out: 25, cr: 0.5, cw5: 6.25, cw1h: 10, src: 'manual' }
+const base = { tab: 'overview', care: true, shareName: 'alex', share: null, unit: 'tok', range: 'today', day: null, offDev: {}, offSrc: {}, kind: 'all', sortBy: 'use', sortDir: -1, sync: { syncing: false, machines: [] } }
+
+// use：{ 几天前: Token } 或 { 几天前: [小时, Token] }；机器名、项目名、会话名都起得一眼认得出
+function report(use, { quota, quotaPast, price = PRICE } = {}) {
+  const rows = Object.entries(use).map(([n, v]) => [day(Number(n)), ...(Array.isArray(v) ? v : [12, v])])
+  const summary = {
+    machine: {}, orca: { catalog: {} }, providers: { claude: { status: 'ok', orcaSessions: 1 }, pi: { status: 'ok', orcaSessions: 1 } }, bots: [], quota,
+    cells: rows.map(([d, h, t]) => [d, h, 'claude', 'm', t, 0, 0, 0, 0]).concat([[day(0), 12, 'pi', 'm2', 1, 0, 0, 0, 0]]),
+    projects: rows.map(([d, , t]) => [d, 'claude', 'PRIVATE-PROJECT', 'm', t, 0, 0, 0, 0]),
+    sessions: [{ p: 'claude', sid: 's', name: 'PRIVATE-SESSION', title: null, proj: 'PRIVATE-PROJECT', model: 'm', days: { [day(0)]: [1, 0, 0, 0, 0] }, last: now }]
+  }
+  return buildReport({ machines: [{ id: 'local', name: 'PRIVATE-MACHINE', kind: 'local', status: 'ok', syncedAt: now, summary }], price: () => price, tz: 'UTC', quotaPast })
+}
+const view = (R, S = {}) => mainView(R, { ...base, ...S })
+const ask = (R, fn, S = {}) => { const s = { ...base, ...S }; return fn(R, comboKeys(R, s), period(R, s), s) }
+const careOf = (R, S) => ask(R, (r, k, p, s) => care(r, s, k, p), S)
+const every = (n, v) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i, v]))
+
+test('结论：和平时比；记录还没有那么长时不比，不说假话', () => {
+  useLang('zh')
+  const say = (use, S) => ask(report(use), headline, S)
+  assert.equal(say({ ...every(9, 1e6), 0: 1.5e6 }), '今天比平时多 50%')
+  assert.equal(say({ ...every(9, 1e6), 0: 3e6 }), '今天是平时的 3 倍')
+  assert.equal(say(every(9, 1e6)), '今天和平时差不多')
+  assert.equal(say(every(3, 1e6)), '今天一共用了 1M')
+  assert.equal(ask(report(every(40, 1e6)), baseline, { range: '30' }), 0, '上一个 30 天只有 10 天记录')
+})
+
+test('等价物：21 档从便宜到贵，价格、中英文名、图一一对应', () => {
+  assert.equal(GOODS_PRICE.length, 21)
+  assert.deepEqual(GOODS_PRICE, [...GOODS_PRICE].sort((a, b) => a - b))
+  for (const lang of ['zh', 'en']) {
+    useLang(lang)
+    const names = GOODS_PRICE.map((p) => worth(p).text)
+    assert.equal(new Set(names).size, 21)
+    for (const n of names) assert.doesNotMatch(n, /undefined/)
+  }
+  assert.equal(new Set(GOODS_PRICE.map((_, i) => goodArt(i))).size, 21)
+  assert.deepEqual([worth(1).under, worth(5).i, worth(11.99).i, worth(12).i, worth(1e9).i], [true, 0, 0, 1, 20])
+})
+
+test('关怀：每条规则各说各的；没到就不说；关掉以后不出现', () => {
+  useLang('zh')
+  const usual = every(9, 1e6)
+  assert.equal(careOf(report(usual)), null)
+  assert.equal(careOf(report({ ...usual, 0: [2, 1e6] })).title, '昨晚忙到很晚')
+  assert.equal(careOf(report({ ...usual, 0: 5e6 })).title, '今天干了不少活')
+  assert.equal(careOf(report({ 0: 1e6, 5: 1e6 })).title, '歇了 4 天，欢迎回来')
+  assert.equal(careOf(report(every(20, 1e6))).title, '已经连着用了 20 天')
+  const R = report({ ...every(20, 1e6), 3: 1 })
+  assert.equal(careOf(R, { range: 'day', day: day(3) }).title, '那天用得不多')
+  const heavy = report({ ...usual, 0: 5e6 })
+  assert.match(view(heavy), /class="care"/)
+  assert.doesNotMatch(view(heavy, { care: false }), /class="care"/)
+})
+
+test('空着的那天：是真没用就说歇着，是筛选造成的就说筛选', () => {
+  useLang('zh')
+  const R = report({ 0: 1e6, 2: 1e6 })
+  const S = { range: 'day', day: day(1) }
+  for (const tab of ['overview', 'activity']) {
+    const html = view(R, { ...S, tab })
+    assert.match(html, /这天没有用量/)
+    assert.doesNotMatch(html, /class="chart"|class="hours"/, '不画空图表')
+  }
+  assert.doesNotMatch(view(R, { ...S, care: false }), /viewBox="0 0 360 150"/)
+  assert.match(view(R, { offDev: { local: true } }), /按现在的筛选没有用量/)
+})
+
+test('年历：平年、闰年、跨周都排对；选中一天有两处能清除', () => {
+  for (const [year, days] of [[2024, 366], [2026, 365], [2028, 366]]) {
+    const weeks = yearWeeks({ days: [`${year}-03-01`] }, year)
+    const flat = weeks.flat()
+    assert.ok(weeks.length >= 53 && weeks.length <= 54)
+    assert.equal(flat.filter(Boolean).length, days)
+    weeks.forEach((w) => w.forEach((c, r) => c && assert.equal((new Date(c.day + 'T00:00:00Z').getUTCDay() + 6) % 7, r)))
+    assert.deepEqual(flat.filter((c) => c && c.i === 0).map((c) => c.day), [`${year}-03-01`])
+  }
+  const html = view(report({ 0: 1e6, 1: 1e6, 2: 1e6 }), { tab: 'activity', range: 'day', day: day(1) })
+  assert.equal((html.match(/data-act="clearDay"/g) || []).length, 2)
+  assert.equal((html.match(/ picked"/g) || []).length, 1)
+})
+
+// ---------------------------------------------------------------- 分享 ----
+const KINDS = ['1', '7', '30', 'year']
+const dataOf = (R, kind, S) => ask(R, (r, k, p) => shareData(r, k, p, kind), S)
+const lineOf = (R, kind, line, { cost = true, S } = {}) => shareText(R, dataOf(R, kind, S), { ...newShare(base, kind), cost, line }).replace(`\n\n${LINK}`, '')
+const allOf = (R, kind, opt) => [...new Set([0, 1, 2, 3, 4, 5].map((i) => lineOf(R, kind, i, opt)))]
+
+test('分享文案：每个周期 6 句；中英文、最长的数字都不超过 X 的长度；关掉费用就一点钱都不提', () => {
+  assert.equal(xLen('中文ab'), 6)
+  assert.equal(xLen('x https://example.com/' + 'y'.repeat(200)), 2 + 23)
+  const none = { offDev: { local: true } }
+  const cases = [[every(400, 9.99e12)], [{ 0: 9.99e12 }], [{ 0: 1 }], [{ ...every(40, 1e6), 1: 0, 3: 2e6 }], [every(3, 1e6), none], [{ 3: 2e6 }, { range: 'day', day: day(3) }], [{ 3: 2e6 }, { range: 'day', day: day(5) }]]
+  for (const lang of ['zh', 'en']) {
+    useLang(lang)
+    const goods = GOODS_PRICE.map((p) => worth(p).text.replace(/^\D+/, '').replace(/^[\d.,]+ /, '').slice(0, 8))
+    for (const kind of KINDS) {
+      assert.equal(WORDS[lang].share.lines[kind].length, 6)
+      for (const [use, S] of cases) for (const cost of [true, false]) {
+        const R = report(use)
+        for (const text of allOf(R, kind, { cost, S })) {
+          assert.ok(xLeft(`${text}\n\n${LINK}`) >= 0, `${lang} ${kind}: ${text}`)
+          assert.doesNotMatch(text, /undefined|NaN|null|false|true|PRIVATE|\bAI\b/)
+          assert.doesNotMatch(text, /[，。：,:]\s*[，。,.]| {2}|[，,：:]\n|^\s|\s$/, `标点残缺：${text}`)
+          assert.match(text, /[。？.?]$/)
+          if (!cost) { assert.doesNotMatch(text, /\$|标价|list price|相当于|咖啡|coffee/); for (const g of goods) assert.doesNotMatch(text, new RegExp(`\\d ${g}`)) }
+        }
+      }
+    }
+  }
+})
+
+test('分享文案：照数据换说法，不合适的跳过', () => {
+  const full = report({ ...every(400, 1e6), 1: 3e6, 2: 1e5 })
+  const rested = report({ ...every(400, 1e6), 1: 3e6, 2: 0, 4: 0 })
+  const cheap = report(every(400, 10))
+  const flat = report(every(400, 1e6))
+  const cheapOne = report({ 0: 10 })
+  useLang('zh')
+  const week = (n) => '日一二三四五六'[new Date(day(n) + 'T00:00:00Z').getUTCDay()]
+  assert.match(lineOf(full, '7', 0), /一天没歇，周末得补上/)
+  assert.match(lineOf(rested, '7', 0), /歇了 2 天，不亏/)
+  assert.ok(lineOf(full, '7', 3).startsWith(`周${week(1)}最忙，周${week(2)}最闲。`))
+  assert.equal(allOf(flat, '7', { S: { offSrc: { pi: true } } }).length, 5, '每天一样多，分不出最闲')
+  assert.ok(lineOf(report({ ...every(9, 1e6), 0: 1, 3: 5e5 }), '7', 3).includes(`周${week(3)}最闲`), '今天还没过完，不算最闲')
+  assert.match(lineOf(full, '30', 0), /30 天在干活，一天没歇/)
+  assert.match(lineOf(rested, '30', 0), /28 天在干活，2 天在生活/)
+  assert.ok(lineOf(full, '30', 3).startsWith(`最大的那个圆是 ${day(1).slice(5).replace('-', '/')}，`))
+  assert.match(lineOf(full, '30', 3), /一个空心的都没有/)
+  assert.match(lineOf(rested, '30', 3), /是空心的那几个/)
+  // 等价物那两句：不提费用、不到第一档，都跳过
+  for (const kind of ['1', 'year']) {
+    assert.equal(allOf(full, kind).length, 6)
+    assert.equal(allOf(full, kind, { cost: false }).length, 5)
+  }
+  assert.equal(allOf(cheapOne, '1').length, 5)
+  assert.equal(allOf(cheapOne, 'year').length, 5)
+  assert.match(lineOf(cheap, '1', 0), /还不到一杯咖啡/)
+  // 选了过去的一天就写日期；一个 Token 都没用，只剩一句说得通的
+  const past = { S: { range: 'day', day: day(1) } }
+  for (const text of allOf(full, '1', past)) assert.doesNotMatch(text, /今天|今日/)
+  for (const kind of KINDS) assert.equal(allOf(full, kind, { S: { offDev: { local: true } } }).length, 1)
+  useLang('en')
+  for (const text of allOf(full, '1', past)) assert.doesNotMatch(text, /today/i)
+  assert.match(lineOf(rested, '30', 0), /28 at work, 2 off\./)
+})
+
+test('分享文案：随机开头；「换一句」走完一轮不重复；开关费用不会换掉别的句子', (t) => {
+  useLang('zh')
+  const starts = [0, 0.2, 0.4, 0.6, 0.8, 0.999].map((x) => { t.mock.method(Math, 'random', () => x); return newShare(base, '7').line })
+  t.mock.restoreAll()
+  assert.deepEqual(starts, [0, 1, 2, 3, 4, 5])
+  const R = report({ ...every(400, 1e6), 1: 3e6, 2: 1e5 })
+  for (const kind of KINDS) for (const cost of [true, false]) for (const from of starts) {
+    const d = dataOf(R, kind)
+    const n = allOf(R, kind, { cost }).length
+    const seen = []
+    let share = { ...newShare(base, kind), cost, line: from, text: '自己改过的' }
+    for (let i = 0; i <= n; i++) { seen.push(shareText(R, d, share)); share = nextLine(R, d, share) }
+    assert.equal(share.text, null)
+    assert.equal(new Set(seen).size, n, `${kind} 从第 ${from} 句开始`)
+    assert.equal(seen[n], seen[0], '走完一轮回到开头')
+  }
+  assert.equal(lineOf(R, '1', 2), lineOf(R, '1', 2, { cost: false }))
+  assert.equal(lineOf(R, '1', 5), lineOf(R, '1', 5, { cost: false }))
+})
+
+test('分享图：没有机器、项目、会话名；费用能去掉；名字只在导出时写进去，并且转义', () => {
+  for (const lang of ['zh', 'en']) for (const kind of ['1', '7', '30', 'year']) {
+    useLang(lang)
+    const R = report(every(40, 2e7))
+    const d = ask(R, (r, k, p) => shareData(r, k, p, kind))
+    const svg = cardSvg(R, d, { cost: true, name: '<b>&' })
+    assert.doesNotMatch(svg, /PRIVATE|undefined|NaN|dash/)
+    assert.match(svg, /&lt;b&gt;&amp;/)
+    assert.match(svg, /\$/)
+    assert.doesNotMatch(cardSvg(R, d, { cost: false }), /\$/)
+    const dialog = view(R, { share: newShare(base, kind) })
+    assert.ok(dialog.includes(`maxlength="${NAME_MAX}"`) && dialog.includes('value="alex"'))
+    assert.doesNotMatch(dialog.slice(dialog.indexOf('class="veil"')), /PRIVATE/)
+  }
+})
+
+// ---------------------------------------------------------------- 额度 ----
+const win = (kind, used, minutes, left) => ({ kind, name: null, used, minutes, resetsAt: now + left * HOUR })
+const claude = (x = {}) => ({ provider: 'claude', status: 'ok', failure: null, updatedAt: now, windows: [win('weekly', 40, 10080, 84)], ...x })
+const quotaView = (items, more = {}) => view(report(every(9, 1e6), { quota: { at: now, error: null, items, ...more.quota }, quotaPast: more.past }), { tab: 'quota' })
+
+test('额度：剩多少、预测、过期、太旧，各说各的', () => {
+  useLang('zh')
+  const half = quotaView([claude()])
+  assert.match(half, /60%/)
+  assert.match(half, /大约用到 80%/)
+  assert.doesNotMatch(quotaView([claude({ windows: [win('weekly', 3, 10080, 165)] })]), /大约用到/, '刚重置，不预测')
+  assert.match(quotaView([claude({ updatedAt: now - 5 * HOUR })]), /5 小时前读到/)
+  const expired = quotaView([claude({ windows: [win('weekly', 40, 10080, -1)] })])
+  assert.ok(expired.includes(WORDS.zh.quota.expired(40)))
+  assert.doesNotMatch(expired, /60%/, '已经重置的不能当成现在的余额')
+})
+
+test('额度：没有的归到一处并说原因，不当成 0；Pi 从来没有', () => {
+  useLang('zh')
+  const why = WORDS.zh.quota.why
+  assert.ok(quotaView([claude()]).includes(why.absent), 'Pi')
+  assert.ok(quotaView([claude({ status: 'error', failure: 'stale-token', windows: [] })]).includes(why['stale-token'] || why.error))
+  assert.ok(quotaView([claude({ windows: [] })]).includes(why['no-window']))
+  const failed = quotaView([], { quota: { error: 'cli-failed' } })
+  assert.ok(failed.includes(why['cli-failed']))
+  assert.doesNotMatch(failed, /class="gauge"|100%/)
+})
+
+test('额度：前几期只画自己记到的，没记到不编', () => {
+  useLang('zh')
+  assert.match(quotaView([claude()]), /从装上这一版起自己记录/)
+  const at = now - 84 * HOUR
+  const html = quotaView([claude()], { past: { local: { claude: { weekly: [[at, 100, at - HOUR], [now + 84 * HOUR, 40, now]] } } } })
+  assert.equal((html.match(/class="prow/g) || []).length, 1, '还没结束的这一期不算')
+  assert.match(html, /用满/)
+})

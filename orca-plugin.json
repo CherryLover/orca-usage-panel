@@ -2,9 +2,9 @@
   "manifestVersion": 2,
   "id": "multi-machine-usage",
   "name": "Multi-Machine Usage",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "execution": "trusted-worker",
-  "description": "Token usage from this computer and the Orca remote machines you turn on, merged into one panel: today at a glance, trends, an activity heatmap, models, sessions, and estimated cost at API list prices. English and Chinese. 多设备 Token 用量合并面板，支持中英文。",
+  "description": "Token usage from this computer and the Orca remote machines you turn on, merged into one panel: Claude Code, Codex, DeepSeek Harness, Pi and Antigravity; an activity calendar, projects, models and sessions; provider limits and when they reset; estimated cost at API list prices; and a picture to share. English and Chinese. 多设备 Token 用量合并面板：用量、活动、额度、分享，支持 DeepSeek Harness 等来源，中英文界面。",
   "author": {
     "name": "CherryLover",
     "url": "https://github.com/CherryLover"

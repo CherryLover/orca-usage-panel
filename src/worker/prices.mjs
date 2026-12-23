@@ -5,10 +5,10 @@
 //  - 找不到同名的，按「最长前缀」套用同系列价格（gemini-4-hydrogen-tiered-high → gemini-4-hydrogen），标黄
 //  - 价格存在 orca.storage：prices.fetched（拉到的表）/ prices.manual（手动改的）
 // ============================================================================
-import { SOURCES, parseAnthropic, parseGoogle, parseLiteLLM, parseModelsDev, parseOpenAI } from './price-sources.mjs'
+import { SOURCES, parseAnthropic, parseDeepSeek, parseGoogle, parseLiteLLM, parseModelsDev, parseOpenAI } from './price-sources.mjs'
 import { SNAPSHOT, SNAPSHOT_DATE } from './price-snapshot.mjs'
 
-const ORDER = ['anthropic', 'openai', 'google', 'litellm', 'modelsdev']
+const ORDER = ['anthropic', 'openai', 'google', 'deepseek', 'litellm', 'modelsdev']
 const DAY = 24 * 3600 * 1000
 
 // 模型 id 规整：去掉 "anthropic/" 前缀、日期后缀、[1m] 之类的标记
@@ -16,12 +16,12 @@ export function normalize(id) {
   return String(id || '').toLowerCase().split('/').pop().replace(/\[.*?\]/g, '').replace(/-\d{8}$/, '').trim()
 }
 
-// 精确命中 → 最长前缀（只在 "-" 边界上切）
+// 精确命中 → 最长前缀（只在 "-" 边界上切；单个词不算系列名，公开表里有叫 auto 的，价格是 0）
 function match(table, model) {
   if (!table) return null
   if (table[model]) return { id: model, p: table[model], exact: true }
   let best = null
-  for (const id of Object.keys(table)) if (model.startsWith(id + '-') && (!best || id.length > best.length)) best = id
+  for (const id of Object.keys(table)) if (id.includes('-') && model.startsWith(id + '-') && (!best || id.length > best.length)) best = id
   return best ? { id: best, p: table[best], exact: false } : null
 }
 
@@ -48,6 +48,12 @@ export function createPriceBook(store, { fetch = globalThis.fetch, now = Date.no
     return null
   }
 
+  // 插件升级后多了一个来源、手上的表里还没有：不等满一天。拉失败过的不算，免得每轮都重试
+  function newSource() {
+    const { tables, errors = {} } = fetched
+    return Object.keys(tables).length > 0 && ORDER.some((k) => !tables[k] && !errors[k])
+  }
+
   async function pull(models) {
     const wanted = (k) => models.some((m) => m === k || m.startsWith(k + '-'))
     const tables = {}
@@ -59,6 +65,7 @@ export function createPriceBook(store, { fetch = globalThis.fetch, now = Date.no
         if (key === 'anthropic') tables[key] = parseAnthropic(await res.text())
         else if (key === 'openai') tables[key] = parseOpenAI(await res.text())
         else if (key === 'google') tables[key] = parseGoogle(await res.text())
+        else if (key === 'deepseek') tables[key] = parseDeepSeek(await res.text())
         else if (key === 'litellm') tables[key] = parseLiteLLM(await res.json(), wanted)
         else tables[key] = parseModelsDev(await res.json(), wanted)
       } catch (e) {
@@ -80,7 +87,7 @@ export function createPriceBook(store, { fetch = globalThis.fetch, now = Date.no
     // 每天一次，直接生效
     async autoRefresh(models) {
       await load()
-      if (now() - fetched.at < DAY) return false
+      if (now() - fetched.at < DAY && !newSource()) return false
       fetched = await pull(models.map(normalize))
       await store.set('prices.fetched', fetched)
       return true

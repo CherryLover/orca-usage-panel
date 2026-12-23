@@ -51,10 +51,15 @@ async function modelCatalog(dir) {
       // key 形如 "claude\0<账号哈希>"：多个账号各一份目录，合并到 provider 名下
       const id = String(r.key).split('\0')[0]
       const list = (out[id] = out[id] || [])
-      for (const m of models) if (!list.some((x) => x[0] === m.id)) list.push([m.id, m.label || m.id])
+      for (const [mid, label] of models.map((m) => [modelId(m.id), m.label])) if (!list.some((x) => x[0] === mid)) list.push([mid, label || mid])
     } catch { /* 解不开就当这个 provider 没有目录 */ }
   }
   return out
+}
+
+// dsh 的目录把模型写成 '["来源","模型"]'，会话记录里只有模型名
+function modelId(id) {
+  try { const pair = JSON.parse(id); return Array.isArray(pair) ? String(pair.at(-1)) : id } catch { return id }
 }
 
 // ---- Bot：bot.json → bot_work.dispatch_id → dispatch_contexts.assignee_orca_session_id ----

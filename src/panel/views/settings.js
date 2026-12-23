@@ -1,16 +1,18 @@
 // ============================================================================
-//  设置视图「数据来源与价格」（齿轮进入）：语言 → 设备 → Provider → 价格
+//  设置视图「数据来源与价格」（右上角进入）：语言 → 关怀 → 设备 → Provider → 价格
 // ============================================================================
-import { L } from '../shared/i18n.js'
-import { esc, fmtTok, fmtUsd, hm, priceText } from './format.js'
-import { modelLabel } from './model.js'
-import { errorText, REFRESH, seg, syncRows } from './views.js'
+import { L } from '../../shared/i18n.js'
+import { dayLabel, esc, fmtTok, fmtUsd, hm, priceText, shortDate } from '../core/format.js'
+import { modelLabel } from '../core/model.js'
+import { errorText, feedbackFailure, feedbackLink, REFRESH, seg, syncRows } from './frame.js'
 
 const FIELDS = ['in', 'out', 'cr', 'cw5', 'cw1h']
 
 function language(S) {
   return `<section><div class="row-b"><div><b>${L.language}</b><div class="sub">${L.languageSub}</div></div>${seg([['auto', L.langAuto], ['zh', '中文'], ['en', 'English']], S.lang, 'lang')}</div></section>`
 }
+
+const careSwitch = (S) => `<section><div class="row-b"><div><b>${L.careSetting}</b><div class="sub">${L.careSettingSub}</div></div>${seg([['on', L.careOn], ['off', L.careOff]], S.care ? 'on' : 'off', 'care')}</div></section>`
 
 // 价格来源：官网 / 公开价格表 / 内置快照 / 手动；label 是网站名或日期
 const PUBLIC = ['litellm', 'modelsdev']
@@ -33,7 +35,8 @@ function devices(R, S) {
   }).join('')
   return `<section><div class="row-b"><div><b>${L.machines}</b><div class="sub">${L.machinesSub(syncing ? L.readingNow : L.lastRefresh(hm(S.sync.syncedAt || R.generatedAt)))}</div></div>
     <button class="btn" data-act="refresh"><span class="${syncing ? 'spin' : ''}">${REFRESH}</span>${syncing ? L.refreshingBtn : L.refreshUsage}</button></div>${rows}
-    <div class="foot">${L.machinesFoot('<span class="mono">~/.cache/orca-usage-panel/</span>')}</div></section>`
+    <div class="foot">${L.machinesFoot('<span class="mono">~/.cache/orca-usage-panel/</span>')}</div>
+    <div class="foot${S.historyError ? ' warn' : ''}">${S.historyError ? L.historyFailed : L.historySince(dayLabel(R.days[0]))}</div></section>`
 }
 
 function providers(R) {
@@ -45,7 +48,7 @@ function providers(R) {
     const state = p.status === 'no-reader' ? `<span class="warn">${L.noReader}</span>` : L.in30(fmtTok(tok))
     const models = p.models.map((m) => esc(modelLabel(R, m))).join(' · ') || '—'
     return `<div class="prov"><label class="row-b"><span><input type="checkbox" data-act="include" data-v="p:${esc(p.id)}" ${p.included ? 'checked' : ''}> ${esc(p.name)} <em class="mono">${esc(p.id)}</em></span><span class="num">${state}</span></label>
-      <div class="sub">${p.machines.map((id) => esc(mach.get(id) || id)).join(' · ')} · ${L.orcaSessions(p.orcaSessions)}</div><div class="sub">${models}</div></div>`
+      <div class="sub">${p.machines.map((id) => esc(mach.get(id) || id)).join(' · ')} · ${p.last > 1 ? L.updatedOn(shortDate(p.last)) : L.orcaSessions(p.orcaSessions)}</div>${p.status === 'no-reader' ? '' : `<div class="sub">${models}</div>`}</div>`
   }).join('')
   return `<section><div class="row-b"><b>${L.providers}</b><span class="muted">${L.providersSub}</span></div>${rows}
     <div class="foot">${L.providersSetFoot}</div></section>`
@@ -97,6 +100,7 @@ function prices(R, S) {
 }
 
 export function settingsView(R, S) {
-  return `<header class="top"><div class="back"><button class="icon" data-act="view" data-v="main" aria-label="${L.back}">‹</button><div><div class="title">${L.settings}</div><div class="sub">${L.settingsSub}</div></div></div></header>
-    ${S.sync.syncing ? `<div class="strip">${syncRows(R, S)}</div>` : ''}${language(S)}${devices(R, S)}${providers(R)}${prices(R, S)}`
+  return `<header class="top"><div class="back"><button class="icon" data-act="view" data-v="main" aria-label="${L.back}">‹</button><div><div class="title">${L.settings}</div><div class="sub">${L.settingsSub}</div></div></div><div class="tools">${feedbackLink()}</div></header>
+    ${S.feedbackFailed ? `<div class="foot pad">${feedbackFailure(S)}</div>` : ''}
+    ${S.sync.syncing ? `<div class="strip">${syncRows(R, S)}</div>` : ''}${language(S)}${careSwitch(S)}${devices(R, S)}${providers(R)}${prices(R, S)}`
 }

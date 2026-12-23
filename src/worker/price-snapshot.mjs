@@ -21,5 +21,9 @@ export const SNAPSHOT = {
   'gpt-5.5': { in: 5, out: 30, cr: 0.5, cw5: null, cw1h: null },
   'gemini-4-neon': { in: 3, out: 15, cr: 0.15, cw5: null, cw1h: null },
   'gemini-4-hydrogen': { in: 1.5, out: 7.5, cr: 0.075, cw5: null, cw1h: null },
-  'gemini-4-carbon': { in: 4, out: 20, cr: 0.2, cw5: null, cw1h: null }
+  'gemini-4-carbon': { in: 4, out: 20, cr: 0.2, cw5: null, cw1h: null },
+  // DeepSeek：2026-12-23 取自 api-docs.deepseek.com，高峰价；旧名 v4-flash 官方按 Flash 计费
+  'deepseek-flash': { in: 0.3, out: 1.2, cr: 0.006, cw5: null, cw1h: null },
+  'deepseek-v4-flash': { in: 0.3, out: 1.2, cr: 0.006, cw5: null, cw1h: null },
+  'deepseek-v4-pro': { in: 1.32, out: 3.96, cr: 0.044, cw5: null, cw1h: null }
 }

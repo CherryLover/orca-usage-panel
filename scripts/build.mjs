@@ -17,7 +17,11 @@ execFileSync('npx', ['-y', 'esbuild@0.24.0', 'src/collect/cli.mjs', '--bundle', 
 
 // ---- 2. 面板 ----
 const flatten = (src) => src.replace(/^import [^\n]*\n/gm, '').replace(/^export \{[^\n]*\n/gm, '').replace(/^export (?=(const|function|let|class|async function) )/gm, '')
-const modules = ['src/shared/i18n.js', 'src/panel/format.js', 'src/panel/model.js', 'src/panel/charts.js', 'src/panel/views.js', 'src/panel/settings.js', 'src/panel/app.js']
+// 顺序就是拼接顺序：被用到的常量要在前面。顶层名字在所有文件里不能重复（拼成一个作用域）
+const modules = ['src/shared/i18n.js', 'src/shared/cost.js',
+  ...['format', 'model', 'dom', 'insight'].map((n) => `src/panel/core/${n}.js`), ...['shapes', 'goods', 'care', 'card'].map((n) => `src/panel/share/${n}.js`),
+  'src/panel/views/frame.js', 'src/panel/share/dialog.js', 'src/panel/share/deliver.js',
+  ...['filters', 'overview', 'sessions', 'activity', 'quota', 'settings', 'main'].map((n) => `src/panel/views/${n}.js`), 'src/panel/app.js']
 const script = modules.map((p) => `// ---- ${p}\n${flatten(read(p))}`).join('\n')
 const html = read('src/panel/panel.html')
   .replace('/* PANEL_CSS */', () => read('src/panel/panel.css'))

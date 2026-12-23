@@ -5,7 +5,7 @@
 // ============================================================================
 import { execFileSync } from 'node:child_process'
 import { hostname } from 'node:os'
-import { cliRun } from './channel.mjs'
+import { cliRun } from '../collect/orca-cli.mjs'
 
 function localName(platform = process.platform) {
   if (platform === 'darwin') {

@@ -1,6 +1,7 @@
 // ============================================================================
 //  Claude Code：<CLAUDE_CONFIG_DIR>/projects/**/*.jsonl
-//  每条 assistant 消息带 usage；同一条消息会按内容块写多行，按 message.id+requestId 去重
+//  每条 assistant 消息带 usage；同一条消息会按内容块写多行，按 message.id+requestId 去重，
+//  数字取输出最大的那行（main.mjs 的 fullest）
 // ============================================================================
 import { join } from 'node:path'
 import { firstLine, json, num, textOf, walk } from '../util.mjs'

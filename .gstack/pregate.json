@@ -1,0 +1,11 @@
+{
+  "$schema": "https://github.com/garrytan/gstack/blob/main/docs/pregate.md#pregate-v1",
+  "runner": "node --test {files}",
+  "dependencies": {
+    "src/panel/charts.js": ["test/views.test.mjs", "test/panel.test.mjs"],
+    "src/panel/format.js": ["test/views.test.mjs", "test/panel.test.mjs"],
+    "src/panel/model.js": ["test/views.test.mjs", "test/e2e.test.mjs"],
+    "src/panel/settings.js": ["test/i18n.test.mjs", "test/startup.test.mjs"],
+    "src/panel/views.js": ["test/views.test.mjs", "test/panel.test.mjs", "test/startup.test.mjs"]
+  }
+}

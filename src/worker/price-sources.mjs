@@ -8,6 +8,7 @@ export const SOURCES = {
   anthropic: { label: 'claude.com', url: 'https://platform.claude.com/docs/en/about-claude/pricing.md' },
   openai: { label: 'openai.com', url: 'https://platform.openai.com/docs/pricing.md' },
   google: { label: 'ai.google.dev', url: 'https://ai.google.dev/gemini-api/docs/pricing' },
+  deepseek: { label: 'deepseek.com', url: 'https://api-docs.deepseek.com/quick_start/pricing.md' },
   litellm: { label: 'LiteLLM', url: 'https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json' },
   modelsdev: { label: 'models.dev', url: 'https://models.dev/api.json' }
 }
@@ -50,13 +51,28 @@ export function parseOpenAI(md) {
   const t = tables(i >= 0 ? md.slice(i) : md).find((x) => col(x.head, 'input') >= 0)
   const out = {}
   if (!t) return out
-  const c = { in: col(t.head, 'short', 'input'), out: col(t.head, 'short', 'output'), cr: col(t.head, 'short', 'cached') }
-  if (c.in < 0) Object.assign(c, { in: col(t.head, 'input'), out: col(t.head, 'output'), cr: col(t.head, 'cached') })
+  const c = { in: col(t.head, 'short', 'input'), out: col(t.head, 'short', 'output'), cr: col(t.head, 'short', 'cached'), cw5: col(t.head, 'short', '30m') }
+  if (c.in < 0) Object.assign(c, { in: col(t.head, 'input'), out: col(t.head, 'output'), cr: col(t.head, 'cached'), cw5: -1 })
   for (const r of t.rows) {
     const id = r[0].replace(/\(.*?\)/g, '').trim().toLowerCase()
     if (!id || out[id]) continue
-    out[id] = { in: money(r[c.in]), out: money(r[c.out]), cr: c.cr >= 0 ? money(r[c.cr]) : null, cw5: null, cw1h: null }
+    out[id] = { in: money(r[c.in]), out: money(r[c.out]), cr: c.cr >= 0 ? money(r[c.cr]) : null, cw5: c.cw5 >= 0 ? money(r[c.cw5]) : null, cw1h: null }
   }
+  return out
+}
+
+// DeepSeek：竖着的表，一列一个模型。官方分高峰和空闲两档（空闲是高峰的一半），取高峰价，和 LiteLLM 一致。
+// 旧名 deepseek-v4-flash 官方说明「按 Flash 价格计费」
+export function parseDeepSeek(md) {
+  const t = tables(md).find((x) => x.head[0] === 'model' && x.head.some((h) => h.startsWith('deepseek')))
+  const out = {}
+  if (!t) return out
+  const row = (words) => t.rows.find((r) => r[1].includes(words) && r[2] === 'PEAK') || []
+  const [hit, miss, output] = [row('CACHE HIT'), row('CACHE MISS'), row('OUTPUT TOKENS')]
+  t.head.forEach((h, i) => {
+    if (h.startsWith('deepseek')) out[h.replace(/\(.*?\)/g, '').trim()] = { in: money(miss[i]), out: money(output[i]), cr: money(hit[i]), cw5: null, cw1h: null }
+  })
+  if (out['deepseek-flash']) out['deepseek-v4-flash'] = out['deepseek-flash']
   return out
 }
 

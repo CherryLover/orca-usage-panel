@@ -8,11 +8,10 @@
 //  sh 脚本：找 node（Orca 远程运行时自带的 ~/.orca-remote/runtimes/*/bin/node，没有再用 PATH 里的）
 //         → 采集脚本按哈希缓存在 ~/.cache/orca-usage-panel → 运行，按页打印结果
 // ============================================================================
-import { execFile } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
 import { gunzipSync, gzipSync } from 'node:zlib'
+import { cliRun } from '../collect/orca-cli.mjs'
 
 // 自己抛的错误都是代号（no-node、timeout…），面板按当前语言翻译，见 shared/i18n.js 的 errors
 const TAG = '@@OUP'
@@ -64,27 +63,6 @@ export function decode(text) {
 // ============================================================================
 //  传输：Orca CLI（真用）/ 任意实现了 create·read·close 的对象（测试用）
 // ============================================================================
-export function orcaCli() {
-  const candidates = [
-    process.env.ORCA_CLI,
-    process.resourcesPath && join(process.resourcesPath, 'bin', 'orca'),
-    '/Applications/Orca.app/Contents/Resources/bin/orca',
-    join(process.env.HOME || '', 'Applications', 'Orca.app', 'Contents', 'Resources', 'bin', 'orca')
-  ].filter(Boolean)
-  return candidates.find((p) => existsSync(p)) || 'orca'
-}
-
-export function cliRun(args, { cli = orcaCli(), timeout = 60_000 } = {}) {
-  return new Promise((resolve, reject) => {
-    execFile(cli, [...args, '--json'], { timeout, maxBuffer: 64 * 1024 * 1024, env: process.env }, (error, stdout) => {
-      let out = null
-      try { out = JSON.parse(stdout) } catch { /* 不是 JSON */ }
-      if (out && out.ok) return resolve(out.result)
-      reject(new Error((out && out.error && out.error.message) || (error && error.message) || 'cli-failed'))
-    })
-  })
-}
-
 export function cliTransport(envId, worktreeId) {
   const env = ['--environment', envId]
   const cursors = {}

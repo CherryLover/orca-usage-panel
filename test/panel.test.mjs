@@ -24,26 +24,35 @@ function fixture() {
   return buildReport({ machines: [{ id: 'local', name: '本机', kind: 'local', status: 'ok', syncedAt: now, summary }], price: () => null, tz: 'UTC' })
 }
 
-async function openPanel(store, { locale = 'zh-CN', lang = 'auto', wrap = (x) => x, chunk } = {}) {
+// 够用的假 DOM：面板把 HTML 修补进节点树，这里一段 HTML 就是一个文本节点
+const node = (extra = {}) => {
+  const el = { tagName: 'main', childNodes: [], style: {}, addEventListener() {}, querySelectorAll: () => [], appendChild: (n) => el.childNodes.push(n), ...extra }
+  Object.defineProperty(el, 'innerHTML', { get: () => el.childNodes.map((n) => n.data).join(''), set: (data) => { el.childNodes = [{ nodeType: 3, nodeName: '#text', data }] } })
+  return el
+}
+
+async function openPanel(store, { locale = 'zh-CN', lang = 'auto', tab = 'activity', wrap = (x) => x, chunk } = {}) {
   const on = {}
-  const app = { innerHTML: '', addEventListener: (e, fn) => { on[e] = fn }, querySelectorAll: () => [] }
+  const app = node({ addEventListener: (e, fn) => { on[e] ||= fn } }) // 第一个是交互，后面的是悬停详情
   const report = fixture()
   const sent = []
-  const document = { getElementById: () => app, documentElement: {} }
+  const document = { getElementById: () => app, createElement: () => node(), body: node(), documentElement: {} }
   vm.runInNewContext(SCRIPT, {
     console, setTimeout, clearTimeout,
-    document,
+    document, addEventListener() {},
     navigator: { language: locale },
     window: { scrollY: 0, scrollTo() {} },
     localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v } },
     __PREVIEW__: async (name, input) => { sent.push([name, { ...input }]); if (name === 'lang.set') lang = input.lang; if (name === 'usage.chunk') return chunk(input); return wrap({ report, unit: 'tok', syncing: false, syncedAt: Date.now(), lang }) }
   })
   await new Promise((r) => setTimeout(r, 20))
+  const click = async (act, v) => { const el = { tagName: 'BUTTON', dataset: { act, v } }; await on.click({ target: { closest: () => el } }) }
+  if (tab) await click('tab', tab)
   return {
     sent, html: () => app.innerHTML, htmlLang: () => document.documentElement.lang,
-    order: () => [...app.innerHTML.matchAll(/class="stitle"><span class="">([^<]+)</g)].map((m) => m[1]).join(''),
+    order: () => [...app.innerHTML.matchAll(/class="stitle"><span>([^<]+)</g)].map((m) => m[1]).join(''),
     active: () => app.innerHTML.match(/data-act="sort"[^>]*aria-pressed="true"[^>]*>([^<]+)</)[1],
-    click: async (act, v) => { const el = { tagName: 'BUTTON', dataset: { act, v } }; await on.click({ target: { closest: () => el } }) }
+    click
   }
 }
 

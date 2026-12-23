@@ -1,8 +1,8 @@
 // 远程设备默认关闭：没有逐台开启之前，不连接、不开终端、不运行任何东西
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mainView } from '../src/panel/views.js'
-import { settingsView } from '../src/panel/settings.js'
+import { mainView } from '../src/panel/views/main.js'
+import { settingsView } from '../src/panel/views/settings.js'
 import { useLang } from '../src/shared/i18n.js'
 import { start } from '../src/worker/index.mjs'
 import { discoverMachines } from '../src/worker/machines.mjs'
@@ -29,7 +29,7 @@ function setup({ stored = {}, collectEnv = async () => summary(), discover } = {
   const settled = async () => { const r = await get(); return r.syncedAt && !r.syncing }
   return { store, handlers, calls, worker, get, settled }
 }
-const S = { unit: 'tok', range: 'today', offDev: {}, offSrc: {}, pick: -1, kind: 'all', sortBy: 'use', sortDir: -1, sync: { machines: [] } }
+const S = { tab: 'overview', care: true, unit: 'tok', range: 'today', offDev: {}, offSrc: {}, kind: 'all', sortBy: 'use', sortDir: -1, sync: { machines: [] } }
 
 test('启动和手动刷新都不碰没开启的远程设备，界面说明还有几台没开启', async () => {
   const t = setup()
@@ -41,6 +41,7 @@ test('启动和手动刷新都不碰没开启的远程设备，界面说明还�
   assert.deepEqual(R.machines.map((m) => m.included), [true, false, false])
   assert.match(mainView(R, S), /还有 2 台远程设备没开启/)
   assert.match(settingsView(R, S), /远程设备默认关闭/)
+  assert.match(settingsView(R, S), /orca account list --json/, '开启之前就说清楚会跑这条命令')
   await t.worker.stop()
 })
 
