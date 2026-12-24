@@ -313,14 +313,24 @@ var TIMEOUT_MS = 1e4;
 var code = (v) => typeof v === "string" && /^[a-z][a-z0-9-]{0,39}$/.test(v) ? v : null;
 var label = (v) => typeof v === "string" && /^[\p{L}\p{N} .:+/()_-]{1,40}$/u.test(v) ? v : null;
 var finite = (v) => Number.isFinite(v) ? v : null;
+var slug = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}.]+/gu, "-");
+function poolOf(w) {
+  const group = label(w.group);
+  if (!group) return { name: label(w.name), pool: null };
+  const short = group.replace(/\s+models$/i, "").replace(/\s+and\s+/gi, "/").trim() || group;
+  const known = /^(gemini|3p)-(?:weekly|5h)$/.exec(typeof w.id === "string" ? w.id : "");
+  const odd = w.windowMinutes > 0 ? null : label(w.windowName);
+  return { name: odd ? `${short} ${odd}` : short, pool: slug([known ? known[1] : short, odd].filter(Boolean).join(" ")) };
+}
 function pickWindow(kind, w) {
   if (!w || finite(w.usedPercent) === null) return null;
-  return { kind, name: kind === "bucket" ? label(w.name) : null, used: w.usedPercent, minutes: finite(w.windowMinutes), resetsAt: finite(w.resetsAt) };
+  const { name, pool } = kind === "bucket" ? poolOf(w) : { name: null, pool: null };
+  return { kind, name, pool, used: w.usedPercent, minutes: finite(w.windowMinutes), resetsAt: finite(w.resetsAt) };
 }
 var same = (a, b) => a.used === b.used && a.minutes === b.minutes && a.resetsAt === b.resetsAt;
 function pickProvider(e) {
   const buckets = (Array.isArray(e.buckets) ? e.buckets : []).map((w) => pickWindow("bucket", w)).filter(Boolean);
-  const plain = WINDOWS.map((k) => pickWindow(k, e[k])).filter((w) => w && !buckets.some((b) => same(b, w)));
+  const plain = buckets.some((b) => b.pool) ? [] : WINDOWS.map((k) => pickWindow(k, e[k])).filter((w) => w && !buckets.some((b) => same(b, w)));
   return {
     provider: code(e.provider),
     status: code(e.status) || "unavailable",

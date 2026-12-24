@@ -7,7 +7,7 @@
 //  认同一个额度：我们不读账号。来源相同、种类相同、重置时间相差不到 5 分钟就当同一个；
 //  按月统一重置的，不同的账号也会撞上，还要用量相差不到 3%
 // ============================================================================
-import { ALERT_AT, byMain, DAY, elapsed, hourOf, HOUR, isShort, leftOf, runsOut, whenOf } from '../shared/limits.js'
+import { ALERT_AT, DAY, elapsed, hourOf, HOUR, isShort, leftOf, limitLeft, limitText, runsOut, spareOf, whenOf, whenText, whoOf } from '../shared/limits.js'
 
 const KEY = 'alerts'
 const SAME_RESET = 5 * 60_000
@@ -61,6 +61,9 @@ export function judge(state, readings, { now, at, silent = false }) {
     if (!e) events.set(id, { type, track, r, past: [...past] })
     else { if (r.w.used > e.r.w.used) e.r = r; e.past.push(...past) }
   }
+  // 早先的版本认不出分模型的名字，几个分项混在一个 bucket 里：换成分开记的那一次只记下，不补发
+  const mixed = new Set(state.tracks.filter((t) => t.k === 'bucket').flatMap((t) => Object.keys(t.m).map((mid) => `${mid}|${t.p}`)))
+  const split = new Set()
   for (const r of readings) {
     if (r.stale) continue
     const f = follow(state.tracks, r, now)
@@ -68,7 +71,8 @@ export function judge(state, readings, { now, at, silent = false }) {
     const { track, isNew, past } = f
     const who = `${r.mid}|${r.p}`
     // 第一次在这台设备上读到这一家：只记下用到哪了，不一装上就响
-    const quiet = silent || (isNew && !state.seen[who])
+    if (r.w.pool && mixed.has(who)) split.add(who)
+    const quiet = silent || (isNew && (!state.seen[who] || split.has(who)))
     state.seen[who] = 1
     const level = r.w.used >= FULL ? FULL : !isShort(r.w) && at !== 'off' && r.w.used >= Number(at) ? Number(at) : null
     if (level && !(level in track.told)) quiet ? (track.told[level] = 0) : add(level === FULL ? 'full' : 'near', track, r)
@@ -77,7 +81,8 @@ export function judge(state, readings, { now, at, silent = false }) {
     if (said.length && !level) add('reset', track, r, said)
     else for (const t of said) t.done = now
   }
-  state.tracks = state.tracks.filter((t) => alive(t, now))
+  for (const t of state.tracks) if (t.k === 'bucket') for (const mid of Object.keys(t.m)) if (split.has(`${mid}|${t.p}`)) delete t.m[mid]
+  state.tracks = state.tracks.filter((t) => Object.keys(t.m).length && alive(t, now))
   const list = [...events.values()]
   return list.filter((e, i) => e.type !== 'reset' || !e.past.every((t) => list.some((o, j) => j < i && o.type === 'reset' && o.past.includes(t))))
 }
@@ -97,19 +102,13 @@ export function quietHours(now, lastUse) {
 }
 
 // ---------------------------------------------------------------- 怎么说 ----
-const windowText = (W, w) => (w.name ? W.limits.inNamed(w.name) : w.kind === 'session' ? W.quota.hours(Math.round((w.minutes || 300) / 60)) : W.quota[w.kind])
-export const limitText = (W, name, w) => W.limits.of(name, w.name ? W.limits.named(w.name) : w.kind === 'session' ? W.limits.hours(Math.round((w.minutes || 300) / 60)) : W.limits[w.kind])
-export const leftText = (W, name, w) => W.limits.left(name, windowText(W, w), leftOf(w))
-
-// 用完时顺带说一句还有什么能用：5 小时的说自己本周的，别的说剩得最多的那一家
-function spare(W, { r }, readings, nameOf) {
-  const long = readings.filter((x) => !x.stale && !isShort(x.w) && x.w.used < 90)
-  if (isShort(r.w)) {
-    const own = long.filter((x) => x.p === r.p && x.mid === r.mid).sort((a, b) => byMain(a.w, b.w))[0]
-    return own ? W.limits.ownLeft(windowText(W, own.w), leftOf(own.w)) : ''
-  }
-  const best = long.filter((x) => x.p !== r.p && ['weekly', 'monthly'].includes(x.w.kind)).sort((a, b) => a.w.used - b.w.used)[0]
-  return best ? W.limits.stop(leftText(W, nameOf(best.p), best.w)) : ''
+// 用完时顺带说一句还有什么能用
+function spare(W, r, readings, nameOf) {
+  const s = spareOf(r, readings)
+  if (!s) return ''
+  const w = s.r.w
+  if (s.how === 'other') return W.limits.stop(limitLeft(W, nameOf(s.r.p), w))
+  return s.how === 'others' ? W.limits.othersLeft(whenText(W, w), leftOf(w)) : W.limits.ownLeft(whenText(W, w), leftOf(w))
 }
 
 const RANK = { full: 0, near: 1, reset: 2 }
@@ -120,14 +119,14 @@ export function compose(W, events, readings, { now, nameOf }) {
     const name = nameOf(e.r.p), w = e.r.w
     const reset = w.resetsAt ? whenOf(W, w.resetsAt, now) : ''
     if (e.type === 'reset') return T.wasReset(limitText(W, name, w))
-    if (e.type === 'full') return [T.stop(T.usedUp(limitText(W, name, w), reset)), alone ? spare(W, e, readings, nameOf) : ''].filter(Boolean).join(T.gap)
+    if (e.type === 'full') return [T.stop(T.usedUp(limitText(W, name, w), reset)), alone ? spare(W, e.r, readings, nameOf) : ''].filter(Boolean).join(T.gap)
     const out = runsOut(w, now), sure = elapsed(w, now) >= 0.1
     const at = out && hourOf(W, out, now)
-    if (!alone) return T.nearShort(name, windowText(W, w), leftOf(w), at, sure)
-    return T.near(leftText(W, name, w), at, sure, reset)
+    if (!alone) return T.nearShort(whoOf(W, name, w), whenText(W, w), leftOf(w), at, sure)
+    return T.near(limitLeft(W, name, w), at, sure, reset)
   }
   const list = [...events].sort((a, b) => RANK[a.type] - RANK[b.type] || (runsOut(a.r.w, now) || Infinity) - (runsOut(b.r.w, now) || Infinity) || b.r.w.used - a.r.w.used)
-  if (list.length === 1) return { title: T.title[list[0].type](nameOf(list[0].r.p)), body: line(list[0], true) }
+  if (list.length === 1) return { title: T.title[list[0].type](whoOf(W, nameOf(list[0].r.p), list[0].r.w)), body: line(list[0], true) }
   const kinds = new Set(list.map((e) => e.type))
   return { title: T.titles[kinds.size === 1 ? list[0].type : 'mixed'](list.length), body: list.map((e) => line(e, false)).join(T.gap) }
 }

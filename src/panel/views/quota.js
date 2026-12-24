@@ -4,7 +4,7 @@
 //    预测只在这一期过了一成以上才说；过去几期只有插件自己记到的，没记到就不显示
 // ============================================================================
 import { L } from '../../shared/i18n.js'
-import { byMain, DAY, elapsed, HOUR, hourOf, leftOf, pace, runsOut, STALE_MS, warnAt, whenOf, windowKey } from '../../shared/limits.js'
+import { byMain, DAY, elapsed, HOUR, hourOf, leftOf, pace, partOf, runsOut, STALE_MS, warnAt, whenOf, whenText, windowKey } from '../../shared/limits.js'
 import { esc, fmtTok, fmtUsd } from '../core/format.js'
 import { splitKey, total, usedBetween } from '../core/model.js'
 import { headRow } from './frame.js'
@@ -16,10 +16,9 @@ const COUNTED = ['session', 'weekly', 'monthly'] // 这几个窗口管所有模�
 
 const clamp = (v) => Math.min(100, Math.max(0, v))
 
-function windowName(w) {
-  if (w.name) return `${esc(w.name)} `
-  return w.kind === 'session' ? L.quota.hours(Math.round((w.minutes || 300) / 60)) : L.quota[w.kind]
-}
+// 哪一部分、哪一段时间：[「Gemini」, 「本周」]；认不出名字的分项给一个统称
+const partText = (w) => esc(partOf(w) || '') || (w.kind === 'bucket' ? L.quota.unnamed : '')
+const windowName = (w) => L.quota.what(partText(w), whenText(L, w))
 
 const dateOf = (ms) => { const d = new Date(ms); return L.date(d.getMonth() + 1, d.getDate()) }
 
@@ -41,7 +40,7 @@ function windowBlock({ R, S, m, p, now, stale }, w, lead) {
   const goal = lead && !stale ? pace(w, now) : null, out = goal && runsOut(w, now)
   const here = COUNTED.includes(w.kind) && w.minutes && w.resetsAt ? usedBetween(R, `${m.id}|${p}`, w.resetsAt - w.minutes * 60_000, now + HOUR) : null
   const low = !stale && w.used >= warnAt((S.alerts || {}).at)
-  const left = full ? `<b class="done">${L.quota.usedUp(windowName(w).trim())}</b>` : L.quota.left(windowName(w), `<b class="num${low ? ' low' : ''}">${leftOf(w)}%</b>`)
+  const left = full ? `<b class="done">${L.quota.usedUp(partText(w), whenText(L, w))}</b>` : L.quota.left(windowName(w), `<b class="num${low ? ' low' : ''}">${leftOf(w)}%</b>`)
   const told = toldLine(S, m, p, w, now, stale && lead)
   return `<div class="quota${lead ? ' lead-quota' : ''}"><div class="row-b"><span>${left}</span><span class="num mut">${w.resetsAt ? L.quota.resets(whenOf(L, w.resetsAt, now)) : ''}</span></div>
     <div class="gauge"><div class="track">${goal ? `<div class="pace" style="width:${clamp(goal).toFixed(1)}%"></div>` : ''}<div class="fill" style="width:${clamp(w.used).toFixed(1)}%;background:${full ? 'var(--bad)' : m.color}"></div></div>${lead && passed !== null ? `<div class="now" style="left:${(passed * 100).toFixed(1)}%"></div>` : ''}</div>
@@ -61,7 +60,7 @@ function pastBlock(R, key, past, main, now) {
     return `<div class="prow num"${note}><span class="mut">${dateOf(reset - span)} – ${dateOf(reset)}${note ? ' *' : ''}</span><div class="meter"><div style="width:${clamp(used).toFixed(1)}%;background:var(--past)"></div></div><b class="${used >= 100 ? 'warn' : ''}">${used >= 100 ? L.quota.full : `${Math.round(used)}%`}</b><span>${u.tok ? fmtTok(u.tok) : ''}</span><span class="soft">${u.tok ? fmtUsd(u.usd) : ''}</span></div>`
   }
   const partial = list.filter(([reset, , at]) => reset - at > DAY)
-  return `<div class="past"><div class="row-b"><b>${L.quota.past}</b><span class="mut">${L.quota.pastNote}</span></div>${list.map(line).join('')}${partial.length ? `<div class="mut">* ${L.quota.partial(dateOf(partial[0][2]))}</div>` : ''}</div>`
+  return `<div class="past"><div class="row-b"><b>${partOf(main) ? L.quota.pastOf(esc(partOf(main))) : L.quota.past}</b><span class="mut">${L.quota.pastNote}</span></div>${list.map(line).join('')}${partial.length ? `<div class="mut">* ${L.quota.partial(dateOf(partial[0][2]))}</div>` : ''}</div>`
 }
 
 const providerLabel = (R, id) => esc((R.providers.find((p) => p.id === id) || {}).name || id.replace(/(^|-)(\w)/g, (_, a, b) => (a ? ' ' : '') + b.toUpperCase()))

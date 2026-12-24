@@ -18,6 +18,8 @@ Orca 插件：把本机和用户开启的远程设备的 Token 用量合进右�
 
 **额度只带走白名单里的数字。** `orca account list --json` 的返回里有账号邮箱和 ID，`collect/quota.mjs` 在那台机器上就只挑
 provider、状态、失败代号、窗口、百分比、重置时间；出错只给代号。不带 refresh 参数，不读凭据（`test/quota.test.mjs` 守着）。
+分模型的额度（Antigravity 的 Gemini 一组、Claude/GPT 一组，Claude 的 Fable）各算各的：组名来自 `group`，键来自组的编号加窗口长短，不跟着文案变；
+认不出名字的分项只在额度页列出来，不拿去提醒。Fable 用完别的模型还能用，账号的用完 Fable 也用不了；说法都在 `shared/limits.js`（谁、哪段时间、还有什么能用）。
 额度跟着账号走，按「设备 + provider」各显示各的，绝不相加；没有额度的说原因，不当成 0；前几期只画自己记到的。
 
 **提醒宁可少说，不说错。** 每个额度的每一期记成一个 track（storage: `alerts`），同一期同一档只说一次，先记再发，发失败才撤回。

@@ -26,7 +26,7 @@ test('只挑白名单字段', () => {
   assert.deepEqual(items.map((x) => x.provider), ['claude', 'antigravity', 'grok', 'kimi'])
   for (const x of items) {
     assert.deepEqual(Object.keys(x), ['provider', 'status', 'failure', 'updatedAt', 'windows'])
-    for (const w of x.windows) assert.deepEqual(Object.keys(w), ['kind', 'name', 'used', 'minutes', 'resetsAt'])
+    for (const w of x.windows) assert.deepEqual(Object.keys(w), ['kind', 'name', 'pool', 'used', 'minutes', 'resetsAt'])
   }
   assert.doesNotMatch(JSON.stringify(items), /@|example|acct_|login|max/i)
   assert.deepEqual(items[0].windows.map((w) => [w.kind, w.used]), [['weekly', 14], ['fableWeekly', 1]], '空窗口不出现，更不当成 0')

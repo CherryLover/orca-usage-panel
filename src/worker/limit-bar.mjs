@@ -2,8 +2,7 @@
 //  状态栏的额度：所有设备里剩得最少的那一个，只挑一个，不相加
 //    输入读数，输出 statusBar.update 要的字段。Orca 限制：文字 64、提示 256，提示只有一行
 // ============================================================================
-import { byMain, dayOf, hourOf, HOUR, isShort, leftOf, pace, runsOut, warnAt, whenOf } from '../shared/limits.js'
-import { leftText, limitText } from './alerts.mjs'
+import { byMain, dayOf, hourOf, HOUR, isShort, leftOf, limitLeft, limitText, pace, runsOut, shortName, spareOf, warnAt, whenOf, whenText, whoOf } from '../shared/limits.js'
 
 const TEXT_MAX = 64
 const TIP_MAX = 256
@@ -20,7 +19,6 @@ export function fit(parts, max = TIP_MAX) {
   return out || String(parts[0] || '').slice(0, max)
 }
 
-const tag = (W, w) => (w.name ? ` ${w.name}` : w.kind === 'session' ? W.limits.barHours(Math.round((w.minutes || 300) / 60)) : w.kind === 'fableWeekly' ? ' Fable' : '')
 const tightest = (list) => [...list].sort((a, b) => b.w.used - a.w.used || byMain(a.w, b.w))[0]
 
 // 每家剩得最少的一个，剩得少的在前：[{ p, w }]
@@ -30,7 +28,7 @@ export function perProvider(readings) {
   return [...map.values()].sort((a, b) => b.w.used - a.w.used)
 }
 
-export const shortLeft = (W, name, w) => (w.used >= 100 ? W.limits.barDone(name + tag(W, w), '') : W.limits.barLeft(name + tag(W, w), leftOf(w)))
+export const shortLeft = (W, name, w) => (w.used >= 100 ? W.limits.barDone(shortName(W, name, w), '') : W.limits.barLeft(shortName(W, name, w), leftOf(w)))
 
 export function limitBar(W, readings, { now, when, at, nameOf }) {
   const top = tightest(readings)
@@ -40,14 +38,16 @@ export function limitBar(W, readings, { now, when, at, nameOf }) {
   const reset = w.resetsAt ? whenOf(W, w.resetsAt, now) : ''
   if (stale) {
     const h = Math.floor((now - top.at) / HOUR)
-    return { visible: true, tone: 'neutral', text: (shortLeft(W, name, w) + T.barAgo(h)).slice(0, TEXT_MAX), tooltip: fit([T.tipOld(name, leftOf(w), h), T.tipWait, ...others]) }
+    return { visible: true, tone: 'neutral', text: (shortLeft(W, name, w) + T.barAgo(h)).slice(0, TEXT_MAX), tooltip: fit([T.tipOld(whoOf(W, name, w), leftOf(w), h), T.tipWait, ...others]) }
   }
   const goal = isShort(w) ? null : pace(w, now), out = isShort(w) ? null : runsOut(w, now)
-  const own = isShort(w) && readings.filter((r) => !r.stale && r.p === top.p && r.mid === top.mid && !isShort(r.w)).sort((a, b) => byMain(a.w, b.w))[0]
-  const lead = full ? T.usedUp(limitText(W, name, w), reset) : T.tipLeft(leftText(W, name, w), reset)
+  const own = isShort(w) && readings.filter((r) => !r.stale && r.p === top.p && r.mid === top.mid && r.w.pool === w.pool && !isShort(r.w)).sort((a, b) => byMain(a.w, b.w))[0]
+  // 只有一部分用完：说清楚同一来源里别的模型还剩多少
+  const rest = full && spareOf(top, readings), inside = rest && rest.r.p === top.p && rest.how !== 'own' ? rest : null
+  const lead = full ? T.usedUp(limitText(W, name, w), reset) : T.tipLeft(limitLeft(W, name, w), reset)
   return {
     visible: true, tone: full ? 'danger' : w.used >= warnAt(at) ? 'warning' : 'neutral',
-    text: (full ? T.barDone(name + tag(W, w), w.resetsAt ? dayOf(W, w.resetsAt, now) : '') : shortLeft(W, name, w)).slice(0, TEXT_MAX),
-    tooltip: fit([lead, out ? T.tipOut(hourOf(W, out, now)) : goal ? T.tipPace(Math.round(goal)) : '', own ? T.tipOwn(own.w.kind === 'monthly' ? W.quota.monthly : W.quota.weekly, leftOf(own.w)) : '', ...others])
+    text: (full ? T.barDone(shortName(W, name, w), w.resetsAt ? dayOf(W, w.resetsAt, now) : '') : shortLeft(W, name, w)).slice(0, TEXT_MAX),
+    tooltip: fit([lead, out ? T.tipOut(hourOf(W, out, now)) : goal ? T.tipPace(Math.round(goal)) : '', own ? T.tipOwn(whenText(W, own.w), leftOf(own.w)) : '', inside ? (inside.how === 'others' ? T.tipOthers(whenText(W, inside.r.w), leftOf(inside.r.w)) : limitLeft(W, name, inside.r.w)) : '', ...others])
   }
 }

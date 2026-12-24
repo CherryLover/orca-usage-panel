@@ -270,14 +270,15 @@ const zh = {
   // ---- 额度 ----
   quota: {
     note: '每台机器各自读到的额度。几台机器登的是同一个账号时会重复出现，不要相加。',
-    left: (name, num) => `${name}还剩 ${num}`,
+    left: (what, num) => `${what}还剩 ${num}`,
+    what: (part, when) => [part, when].filter(Boolean).join(' ') + (when ? '' : ' '),
     hours: (n) => `${n} 小时额度`,
-    weekly: '本周', fableWeekly: '本周 Fable ', monthly: '本月', bucket: '分项额度',
+    weekly: '本周', monthly: '本月', unnamed: '其中一项',
     resets: (when) => `${when} 重置`,
     at: (weekday, time) => `周${weekday} ${time}`,
     runsOut: (when) => `照现在的速度，${when}左右用完`,
     hourAt: (weekday, h) => `周${weekday} ${h} 点`, hourToday: (h) => `今天 ${h} 点`, hourOn: (date, h) => `${date} ${h} 点`,
-    usedUp: (name) => `${name}用完了`,
+    usedUp: (part, when) => `${[part, when].filter(Boolean).join(' ')}用完了`,
     told: (when) => `${when} 提醒过`, toldFull: (when) => `${when} 提醒过，重置后再告诉你`, toldReset: (when) => `重置了，${when} 通知过`, paused: '等 Orca 更新读数后再判断要不要提醒',
     alertsOn: (pct) => `用到 ${pct}%、用完和重置时通知你`, alertsFull: '用完和重置时通知你', alertsOff: '额度提醒已关', change: '修改',
     pace: (pct) => `照现在的速度，重置时大约用到 ${pct}%`,
@@ -285,7 +286,7 @@ const zh = {
     here: '这一段这台机器用了',
     old: (n) => `${n} 小时前读到的，可能已经变了`,
     expired: (pct) => `上次读到时用了 ${pct}%，之后已经重置，等 Orca 下次更新`,
-    past: '前几期', pastNote: '每期用到多少', full: '用满',
+    past: '前几期', pastOf: (part) => `${part} 前几期`, pastNote: '每期用到多少', full: '用满',
     partial: (day) => `最后一次读到是 ${day}，之后没有记录`,
     pastSoon: '从装上这一版起自己记录，过完一期后会出现在这里。',
     none: '没有额度的来源', noneNote: '近 7 天用量',
@@ -378,10 +379,11 @@ const zh = {
 
   // ---- 额度的通知和状态栏。通知标题前 Orca 会固定加上插件编号，常常显示不全，所以正文自己要把话说完整 ----
   limits: {
-    weekly: '本周的额度', monthly: '本月的额度', fableWeekly: '本周的 Fable 额度', bucket: '的分项额度', hours: (n) => `的 ${n} 小时额度`, named: (n) => `的 ${n} 额度`, inNamed: (n) => `${n} `,
-    of: (name, what) => `${name} ${what}`,
-    left: (name, when, pct) => `${name} ${when}还剩 ${pct}%`,
-    ownLeft: (when, pct) => `${when}还剩 ${pct}%。`,
+    weekly: '本周的额度', monthly: '本月的额度', plain: '的额度', hours: (n) => `的 ${n} 小时额度`,
+    part: (name, part) => `${name} 的 ${part}`,
+    of: (name, what) => `${name} ${what}`, ofPart: (who, what) => `${who} ${what.replace(/的 ?/, '')}`, // 前面已经有一个「的」了
+    left: (who, when, pct) => `${who} ${when}还剩 ${pct}%`,
+    ownLeft: (when, pct) => `${when}还剩 ${pct}%。`, othersLeft: (when, pct) => `其他模型${when}还剩 ${pct}%。`,
     usedUp: (what, reset) => `${what}用完了${reset && `，${reset} 重置`}`,
     wasReset: (what) => `${what}重置了，可以接着用。`,
     near: (left, out, sure, reset) => (out ? `${left}。照现在的速度，${out}左右用完，${reset} 才重置。` : sure ? `${left}，照现在的速度够用到${reset} 重置。` : `${left}${reset && `，${reset} 重置`}。`),
@@ -399,7 +401,7 @@ const zh = {
     tipLeft: (left, reset) => `${left}${reset && `，${reset} 重置`}`,
     tipOut: (when) => `照现在的速度${when}左右用完`,
     tipPace: (pct) => `照现在的速度重置时大约用到 ${pct}%`,
-    tipOwn: (when, pct) => `${when}剩 ${pct}%`,
+    tipOwn: (when, pct) => `${when}剩 ${pct}%`, tipOthers: (when, pct) => `其他模型${when}剩 ${pct}%`,
     tipOld: (name, pct, h) => `${name} ${h} 小时前读到还剩 ${pct}%，可能已经变了`,
     tipWait: '等 Orca 更新'
   }
@@ -639,14 +641,15 @@ const en = {
 
   quota: {
     note: 'Limits as each machine sees them. Machines signed in to the same account show the same limit, so don’t add them up.',
-    left: (name, num) => `${num} left ${name}`,
+    left: (what, num) => `${num} left ${what}`,
+    what: (part, when) => [part && `for ${part}`, when].filter(Boolean).join(' '),
     hours: (n) => `in the ${n}-hour limit`,
-    weekly: 'this week', fableWeekly: 'for Fable this week', monthly: 'this month', bucket: 'in this limit',
+    weekly: 'this week', monthly: 'this month', unnamed: 'one of its limits',
     resets: (when) => `Resets ${when}`,
     at: (weekday, time) => `${weekday} ${time}`,
     runsOut: (when) => `At this pace it runs out around ${when}`,
     hourAt: (weekday, h) => `${weekday} ${h}:00`, hourToday: (h) => `${h}:00 today`, hourOn: (date, h) => `${date} ${h}:00`,
-    usedUp: (name) => (name.startsWith('in the ') ? `${name.slice(7)} used up` : `Used up ${name}`),
+    usedUp: (part, when) => (when.startsWith('in the ') ? `${[part, when.slice(7)].filter(Boolean).join(' ')} used up` : `${part ? `${part} used` : 'Used'} up${when && ` ${when}`}`),
     told: (when) => `Notified at ${when}`, toldFull: (when) => `Notified at ${when}. You’ll hear again after the reset.`, toldReset: (when) => `Reset. Notified at ${when}.`, paused: 'Waiting for a fresh reading before notifying',
     alertsOn: (pct) => `You’re notified at ${pct}% used, when it’s used up and after a reset`, alertsFull: 'You’re notified when a limit is used up and after a reset', alertsOff: 'Limit alerts are off', change: 'Change',
     pace: (pct) => `At this pace you’ll reach about ${pct}% by the reset`,
@@ -654,7 +657,7 @@ const en = {
     here: 'Used on this machine in this window',
     old: (n) => `Read ${s(n, 'hour')} ago and may have changed`,
     expired: (pct) => `Was ${pct}% used at the last reading. It has reset since; waiting for Orca to update.`,
-    past: 'Earlier periods', pastNote: 'How much was used', full: 'Full',
+    past: 'Earlier periods', pastOf: (part) => `${part}, earlier periods`, pastNote: 'How much was used', full: 'Full',
     partial: (day) => `Last read on ${day}, nothing after that`,
     pastSoon: 'The plugin records this from now on. Finished periods will show up here.',
     none: 'Providers without a limit', noneNote: 'Usage, last 7 days',
@@ -739,14 +742,15 @@ const en = {
   barStale: '(can’t connect, showing last data)',
 
   limits: {
-    weekly: 'weekly limit', monthly: 'monthly limit', fableWeekly: 'weekly Fable limit', bucket: 'limit', hours: (n) => `${n}-hour limit`, named: (n) => `${n} limit`, inNamed: (n) => `in the ${n} limit`,
-    of: (name, what) => `${name}’s ${what}`,
-    left: (name, when, pct) => `${name} has ${pct}% left ${when}`,
-    ownLeft: (when, pct) => `${pct}% is left ${when}.`,
+    weekly: 'weekly limit', monthly: 'monthly limit', plain: 'limit', hours: (n) => `${n}-hour limit`,
+    part: (name, part) => `${name} ${part}`,
+    of: (name, what) => `${name}’s ${what}`, ofPart: (who, what) => `${who}’s ${what}`,
+    left: (who, when, pct) => `${who} has ${pct}% left${when && ` ${when}`}`,
+    ownLeft: (when, pct) => `${pct}% is left ${when}.`, othersLeft: (when, pct) => `Other models have ${pct}% left ${when}.`,
     usedUp: (what, reset) => `${what} is used up${reset && ` and resets ${/^\d/.test(reset) ? 'at ' : ''}${reset}`}`,
     wasReset: (what) => `${what} has reset. You can keep going.`,
     near: (left, out, sure, reset) => (out ? `${left}. At this pace it runs out around ${out}. It resets ${reset}.` : sure ? `${left}. At this pace it lasts until the reset, ${reset}.` : `${left}.${reset && ` It resets ${reset}.`}`),
-    nearShort: (name, when, pct, out, sure) => `${name}: ${pct}% left ${when}${out ? `, runs out around ${out}` : sure ? ', lasts until the reset' : ''}.`,
+    nearShort: (name, when, pct, out, sure) => `${name}: ${pct}% left${when && ` ${when}`}${out ? `, runs out around ${out}` : sure ? ', lasts until the reset' : ''}.`,
     stop: (line) => `${line}.`,
     gap: ' ',
     title: { near: (name) => `${name} is running low`, full: (name) => `${name} is used up`, reset: (name) => `${name} has reset` },
@@ -760,7 +764,7 @@ const en = {
     tipLeft: (left, reset) => `${left}${reset && `, resets ${reset}`}`,
     tipOut: (when) => `Runs out around ${when} at this pace`,
     tipPace: (pct) => `At this pace about ${pct}% by the reset`,
-    tipOwn: (when, pct) => `${pct}% left ${when}`,
+    tipOwn: (when, pct) => `${pct}% left ${when}`, tipOthers: (when, pct) => `Other models ${pct}% left ${when}`,
     tipOld: (name, pct, h) => `${name} had ${pct}% left ${s(h, 'hour')} ago and may have changed`,
     tipWait: 'Waiting for Orca'
   }

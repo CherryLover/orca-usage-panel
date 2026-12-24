@@ -31,7 +31,7 @@ And around them:
 - **Share**: a picture of today, 7 days, 30 days or the year. It shows usage, the cost if you want it, a name you can edit or clear, and this project's web address. It never shows machines, projects or sessions. **Share on X** copies the picture and opens X with the text filled in, ending with `#VibeCoding` and a link to [the website](https://cherrylover.github.io/orca-usage-panel/); you paste the picture and post it yourself. You can also save the picture.
 - **Costs** are estimates from API list prices, not a bill.
 - **English and Chinese**: the panel follows Orca's language (Chinese in Chinese, English for everything else), or pick one in settings. The plugin name, sidebar tab and command name live in the plugin manifest, which holds one language, so they stay in English.
-- **Limit alerts**: a system notification when a limit reaches 80% used (or 90%, your choice), when it's used up, and after it resets. Each is said once per period. Turn them off in settings.
+- **Limit alerts**: a system notification when a limit reaches 80% used (or 90%, your choice), when it's used up, and after it resets. Each is said once per period. Limits that cover only some models, such as Claude's Fable or Antigravity's Gemini and Claude/GPT groups, are checked separately, and the alert names which one. Turn alerts off in settings.
 - **Status bar**: `Today 572M`; hover for the split by machine and what's left of each limit. When a limit runs low, a second item shows the one with the least left on any machine, such as `Codex 18% left`. In settings you can keep it always on or hide it.
 - **New versions**: when a newer release is out, one line under the tabs links to its notes. Updating is up to you, in Orca.
 
@@ -194,7 +194,7 @@ To tell you when a tool is left out of the numbers, the plugin lists these folde
 | --- | --- | --- |
 | `orca environment list --json` | This computer | Names of paired machines |
 | `orca status --json` | This computer | Orca's version, filled in when you click **Feedback** |
-| `orca account list --json` | This computer and remote machines you turned on | For each provider: name, status, failure code, time of the reading, and for each limit window its name, percentage used, length and reset time. The output also contains account emails and IDs. They are dropped on that machine: never sent back, stored or logged. No refresh option is used and no credentials are read. |
+| `orca account list --json` | This computer and remote machines you turned on | For each provider: name, status, failure code, time of the reading, and for each limit window its name, the group of models it covers, percentage used, length and reset time. The output also contains account emails and IDs. They are dropped on that machine: never sent back, stored or logged. No refresh option is used and no credentials are read. |
 | `zstd -dcq` | This computer and remote machines you turned on, only when their Node can't unpack compressed sessions itself: it is older than 22.15, or its built-in zstd fails the plugin's self-check (seen on 22.18 and 24.11; fine from 24.22.1) | Nothing; it unpacks to memory, and no unpacked copy is written |
 | `osascript` (macOS), `powershell` (Windows), `wl-copy` or `xclip` (Linux) | This computer, only when you click **Share on X** | Nothing; it puts the picture on the clipboard, replacing what was there |
 

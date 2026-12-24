@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { mainView } from '../src/panel/views/main.js'
 import { settingsView } from '../src/panel/views/settings.js'
-import { DAY, HOUR, readingsOf } from '../src/shared/limits.js'
+import { pickQuota } from '../src/collect/quota.mjs'
+import { DAY, HOUR, readingsOf, windowKey } from '../src/shared/limits.js'
 import { useLang, WORDS } from '../src/shared/i18n.js'
 import { createAlerts, quietHours } from '../src/worker/alerts.mjs'
 import { start } from '../src/worker/index.mjs'
@@ -115,7 +116,7 @@ test('大约几点用完：推得准才说', async () => {
   assert.equal(await say(win('weekly', 80, T0 + 20 * HOUR)), 'Codex 本周还剩 20%，照现在的速度够用到周五 12:40 重置。')
   assert.equal(await say(win('weekly', 81, T0 + WEEK - HOUR)), 'Codex 本周还剩 19%，12/31 15:40 重置。') // 这一期才过了不到一成
   assert.equal(await say(win('weekly', 81, null)), 'Codex 本周还剩 19%。')
-  assert.equal(await say(win('bucket', 81, null, { name: 'Pro' })), 'Codex Pro 还剩 19%。')
+  assert.equal(await say(win('bucket', 81, null, { name: 'Pro' })), 'Codex 的 Pro 还剩 19%。')
 })
 
 test('5 小时额度：到 80% 不说，用完和重置才说，顺带说本周还剩多少', async () => {
@@ -135,6 +136,65 @@ test('用完时顺带说哪家还剩得多；没有别家、别家也快没了�
   const body = async (more) => { x.restart(); x.store = {}; const y = rig(); await y.see({ a: { ...codex(50), ...more } }); return (await y.see({ a: { ...codex(100), ...more } }))[0].body }
   assert.equal(await body({ claude: [win('weekly', 52, T0 + DAY)] }), 'Codex 本周的额度用完了，周日 12:40 重置。Claude 本周还剩 48%。')
   assert.equal(await body({ claude: [win('weekly', 95, T0 + DAY)] }), 'Codex 本周的额度用完了，周日 12:40 重置。')
+})
+
+// ---------------------------------------------------------------- 分模型的额度 ----
+// 真实结构（Orca 1.4.308 起的 Antigravity）：两组各有每周和 5 小时，组里还没用过的没有重置时间；数字是编的
+const agRaw = (g7, g5, c7, c5, more = {}) => {
+  const b = (id, group, windowName, used, windowMinutes, resetsAt) => ({ id, name: `${group} · ${windowName.replace(' Limit Remaining', '')}`, group, windowName, usedPercent: used, windowMinutes, resetsAt, resetDescription: null })
+  const buckets = [b('gemini-weekly', 'Gemini Models', 'Weekly Limit Remaining', g7, 10080, RESET), b('gemini-5h', 'Gemini Models', 'Five Hour Limit Remaining', g5, 300, T0 + 2 * HOUR),
+    b('3p-weekly', 'Claude and GPT models', 'Weekly Limit Remaining', c7, 10080, c7 ? RESET - 3 * HOUR : null), b('3p-5h', 'Claude and GPT models', 'Five Hour Limit Remaining', c5, 300, c5 ? T0 + HOUR : null)]
+  return pickQuota({ rateLimits: { antigravity: { provider: 'antigravity', status: 'ok', updatedAt: T0, session: { usedPercent: g5, windowMinutes: 300, resetsAt: T0 + 2 * HOUR }, weekly: { usedPercent: g7, windowMinutes: 10080, resetsAt: RESET }, buckets, ...more } } })[0].windows
+}
+const ag = (...u) => ({ antigravity: agRaw(...u) })
+const claude2 = (weekly, fable, session = 5) => ({ claude: [win('session', session, T0 + 2 * HOUR), win('weekly', weekly, RESET), win('fableWeekly', fable, RESET, { minutes: 10080 })] })
+
+test('分模型：名字、键各是各的，抄来的 weekly / session 不重复', () => {
+  assert.deepEqual(agRaw(7, 4, 0, 0).map((w) => [windowKey(w), w.name]), [['pool:gemini:10080', 'Gemini'], ['pool:gemini:300', 'Gemini'], ['pool:3p:10080', 'Claude/GPT'], ['pool:3p:300', 'Claude/GPT']])
+  const odd = pickQuota({ rateLimits: { x: { provider: 'antigravity', status: 'ok', buckets: [{ id: 'new-1', group: 'Other models', windowName: 'Burst', usedPercent: 1, windowMinutes: 0 }, { group: 'Other models', windowName: 'Daily', usedPercent: 1, windowMinutes: 0 }] } } })[0].windows
+  assert.deepEqual(odd.map((w) => [windowKey(w), w.name]), [['pool:other-burst:0', 'Other Burst'], ['pool:other-daily:0', 'Other Daily']])
+})
+
+test('分模型：各看各的，说清楚是哪一组；用完时说另一组还剩多少', async () => {
+  const run = async (first, then, W) => { const x = rig({ W }); await x.see({ a: first }); x.t += 1; return x.see({ a: then }) }
+  const base = ag(7, 4, 5, 2)
+  assert.deepEqual(await run(base, ag(7, 4, 85, 2)), [{ title: 'Antigravity 的 Claude/GPT 快用完了', body: 'Antigravity 的 Claude/GPT 本周还剩 15%。照现在的速度，周五 11 点左右用完，周日 09:40 才重置。' }])
+  assert.deepEqual(await run(base, ag(100, 4, 5, 2)), [{ title: 'Antigravity 的 Gemini 用完了', body: 'Antigravity 的 Gemini 本周额度用完了，周日 12:40 重置。Antigravity 的 Claude/GPT 本周还剩 95%。' }])
+  assert.deepEqual(await run(base, ag(7, 4, 5, 95)), [], '5 小时的到 80% 不说')
+  assert.deepEqual(await run(base, ag(7, 4, 5, 100)), [{ title: 'Antigravity 的 Claude/GPT 用完了', body: 'Antigravity 的 Claude/GPT 5 小时额度用完了，17:40 重置。Antigravity 的 Gemini 本周还剩 93%。' }])
+  assert.deepEqual((await run(base, ag(7, 100, 5, 100))).map((n) => n.title), ['2 个额度用完了'])
+  assert.deepEqual(await run(base, ag(7, 100, 95, 2)), [{ title: '2 个额度有变化', body: 'Antigravity 的 Gemini 5 小时额度用完了，18:40 重置。Antigravity 的 Claude/GPT 本周还剩 5%，今天 22 点左右用完。' }])
+  assert.deepEqual(await run(base, ag(7, 4, 5, 100), WORDS.en), [{ title: 'Antigravity Claude/GPT is used up', body: 'Antigravity Claude/GPT’s 5-hour limit is used up and resets at 17:40. Antigravity Gemini has 93% left this week.' }])
+})
+
+test('Fable：用完了说其他模型还剩多少；账号整个用完了，不说 Fable 还能用', async () => {
+  const run = async (then, W) => { const x = rig({ W }); await x.see({ a: claude2(40, 30) }); return x.see({ a: then }) }
+  assert.deepEqual(await run(claude2(45, 82)), [{ title: 'Claude 的 Fable 快用完了', body: 'Claude 的 Fable 本周还剩 18%。照现在的速度，周五 15 点左右用完，周日 12:40 才重置。' }])
+  assert.deepEqual(await run(claude2(50, 100)), [{ title: 'Claude 的 Fable 用完了', body: 'Claude 的 Fable 本周额度用完了，周日 12:40 重置。其他模型本周还剩 50%。' }])
+  assert.deepEqual(await run(claude2(50, 100), WORDS.en), [{ title: 'Claude Fable is used up', body: 'Claude Fable’s weekly limit is used up and resets Sun 12:40. Other models have 50% left this week.' }])
+  assert.deepEqual(await run(claude2(100, 60)), [{ title: 'Claude 用完了', body: 'Claude 本周的额度用完了，周日 12:40 重置。' }])
+  assert.equal((await run({ claude: [win('session', 100, T0 + HOUR), win('weekly', 50, RESET), win('fableWeekly', 100, RESET)] }))[0].body, 'Claude 的 5 小时额度用完了，17:40 重置。Claude 的 Fable 本周额度用完了，周日 12:40 重置。')
+})
+
+test('分模型：没用过的一组没有重置时间，开始用了、重置了都不乱说', async () => {
+  const x = rig()
+  await x.see({ a: ag(7, 4, 0, 0) })
+  assert.deepEqual(await x.see({ a: ag(7, 4, 3, 1) }), [])
+  assert.equal((await x.see({ a: ag(7, 4, 100, 1) })).length, 1)
+  x.t = RESET - 2 * HOUR
+  const after = ag(7, 4, 0, 0).antigravity.map((w) => (w.pool === '3p' ? w : { ...w, resetsAt: w.minutes === 300 ? x.t + HOUR : w.resetsAt }))
+  assert.deepEqual(await x.see({ a: { antigravity: after } }), [{ title: 'Antigravity 的 Claude/GPT 重置了', body: 'Antigravity 的 Claude/GPT 本周额度重置了，可以接着用。' }])
+  assert.deepEqual(await x.see({ a: { antigravity: after } }), [])
+})
+
+test('从认不出名字的旧记录换过来：不补发、不误报重置；认不出名字的分项不拿来提醒', async () => {
+  const old = { p: 'antigravity', k: 'bucket', reset: RESET, used: 85, m: { a: T0 - HOUR }, told: { 80: T0 - HOUR } }
+  const x = rig({ store: { alerts: { seen: { 'a|antigravity': 1 }, tracks: [old] } } })
+  assert.deepEqual(await x.see({ a: { antigravity: [win('bucket', 99, RESET, { minutes: 10080 })] } }), [])
+  assert.deepEqual(await x.see({ a: ag(85, 4, 100, 2) }), [])
+  assert.ok(x.store.alerts.tracks.every((t) => t.k.startsWith('pool:')))
+  assert.deepEqual(await x.see({ a: ag(86, 4, 100, 2) }), [])
+  assert.deepEqual((await x.see({ a: ag(100, 4, 100, 2) })).map((n) => n.title), ['Antigravity 的 Gemini 用完了'])
 })
 
 test('几个一起到：合成一条，先用完的排前面；混在一起时用完在前', async () => {
@@ -272,6 +332,14 @@ test('状态栏：各种状态的文字、颜色和提示（中英文）', () =>
   assert.deepEqual(bar({ a: { codex: [[win('weekly', 100, T0 - MIN)]] } }), { visible: false }, '过了重置时间、没有新读数')
 })
 
+test('状态栏：分模型的写清楚是哪一组，用完时提示里说别的模型还剩多少', () => {
+  assert.deepEqual(bar({ a: { antigravity: [agRaw(7, 4, 5, 100)] } }), { visible: true, tone: 'danger', text: 'Antigravity Claude/GPT 5 小时用完，17:40 重置', tooltip: 'Antigravity 的 Claude/GPT 5 小时额度用完了，17:40 重置 · 本周剩 95% · Antigravity 的 Gemini 本周还剩 93%' })
+  const fable = { a: { claude: [claude2(50, 100).claude] } }
+  assert.deepEqual(bar(fable), { visible: true, tone: 'danger', text: 'Claude Fable 用完，周日重置', tooltip: 'Claude 的 Fable 本周额度用完了，周日 12:40 重置 · 其他模型本周剩 50%' })
+  assert.deepEqual([bar(fable, { lang: 'en' }).text, bar(fable, { lang: 'en' }).tooltip], ['Claude Fable used up, resets Sun', 'Claude Fable’s weekly limit is used up and resets Sun 12:40 · Other models 50% left this week'])
+  for (const lang of ['zh', 'en']) assert.ok(bar({ a: { antigravity: [agRaw(7, 4, 5, 100)] } }, { lang }).text.length <= 64)
+})
+
 test('状态栏：几台设备只挑剩得最少的一个，不相加；再长也不超过 Orca 的上限', () => {
   const same = { a: { codex: [[win('weekly', 82, RESET)]] }, b: { codex: [[win('weekly', 82, RESET)]] } }
   assert.equal(bar(same).text, 'Codex 剩 18%')
@@ -376,7 +444,7 @@ test('面板额度页：标黄、标红、几点提醒过、旧读数，跟着�
   const now = Date.now()
   const view = (w, alerts, ago = 0) => {
     const s = summary(0)
-    s.quota.items = [{ provider: 'codex', status: 'ok', failure: null, updatedAt: now - ago, windows: [w] }]
+    s.quota.items = [{ provider: 'codex', status: 'ok', failure: null, updatedAt: now - ago, windows: [w].flat() }]
     return mainView(buildReport({ machines: [{ id: 'local', name: 'demo-pc', kind: 'local', status: 'ok', summary: s }], price: () => null, tz: 'UTC' }), { ...S, alerts: { at: '80', told: [], ...alerts } })
   }
   const reset = now + 68 * HOUR, told = (more) => [{ p: 'codex', k: 'weekly', reset: reset + MIN, m: ['local'], near: 0, full: 0, again: 0, ...more }]
@@ -392,6 +460,9 @@ test('面板额度页：标黄、标红、几点提醒过、旧读数，跟着�
   assert.match(view(win('weekly', 82, reset), { at: 'off' }), /额度提醒已关/)
   assert.doesNotMatch(view(win('weekly', 82, reset), { at: 'off' }, 5 * HOUR), /等 Orca 更新读数后/)
   useLang('en')
+  const pools = (lang) => { useLang(lang); return view(agRaw(100, 4, 5, 2).map((w) => ({ ...w, resetsAt: w.minutes === 300 ? now + HOUR : reset }))).replace(/<[^>]+>/g, '') }
+  assert.match(pools('zh'), /Gemini 本周用完了[\s\S]*Gemini 5 小时额度还剩 96%[\s\S]*Claude\/GPT 本周还剩 95%[\s\S]*Claude\/GPT 5 小时额度还剩 98%/)
+  assert.match(pools('en'), /Gemini used up this week[\s\S]*96% left for Gemini in the 5-hour limit[\s\S]*95% left for Claude\/GPT this week/)
   for (const html of [view(win('weekly', 82, reset), { told: told({ near: now }) }), view(win('session', 100, now + HOUR), {}), view(win('bucket', 95, null, { name: 'Pro' }), {})]) assert.doesNotMatch(html, /\p{Script=Han}|undefined|NaN/u)
   useLang('zh')
 })
