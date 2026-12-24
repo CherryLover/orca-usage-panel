@@ -11,7 +11,7 @@ const WINDOWS = ['session', 'weekly', 'fableWeekly', 'monthly']
 const TIMEOUT_MS = 10_000
 
 const code = (v) => (typeof v === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(v) ? v : null)
-const label = (v) => (typeof v === 'string' && /^[\p{L}\p{N} .:+/()_-]{1,40}$/u.test(v) ? v : null)
+const label = (v) => (typeof v === 'string' && /^[\p{L}\p{N} .·:+/()_-]{1,40}$/u.test(v) ? v : null)
 const finite = (v) => (Number.isFinite(v) ? v : null)
 
 function pickWindow(kind, w) {
