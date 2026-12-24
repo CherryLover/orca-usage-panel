@@ -22,6 +22,7 @@ import { mergeQuota } from './quota-history.mjs'
 import { buildReport, providerName } from './report.mjs'
 import { createPacker } from './rpc.mjs'
 import { storage } from './storage.mjs'
+import { createUpdates, latestTag } from './updates.mjs'
 
 const SYNC_MS = 15 * 60 * 1000
 const AGENT_SETTLE_MS = 5000
@@ -38,6 +39,7 @@ export default function activate(orca) {
 const DEFAULTS = {
   discover: () => discoverMachines(),
   orcaVersion: async () => (await cliRun(['status'])).runtime.appVersion,
+  latestTag: () => latestTag(),
   collectLocal: (tz) => collect({ tz }),
   async collectEnv(envId, tz) {
     const wt = await firstWorktree(envId)
@@ -56,6 +58,7 @@ export function start(orca, deps = DEFAULTS) {
   const store = storage(orca)
   const prices = createPriceBook(store, { log: (m) => orca.log(m) })
   const history = createHistory(store)
+  const updates = createUpdates(store, { current: ABOUT.plugin, latest: deps.latestTag, now: deps.now, log: (m) => orca.log(m) })
   const state = { machines: [], syncing: false, syncedAt: null, timer: null, agentTimer: null, stopped: false, queued: new Set(), historyError: false, ready: false, fresh: false, orcaVersion: '' } // ready：存着的数据读出来了；fresh：这次启动后各设备都读过一轮（成不成都算）
 
   // ---------------------------------------------------------------- 同步 ----
@@ -228,7 +231,7 @@ export function start(orca, deps = DEFAULTS) {
     const { locale } = input || {} // 命令行调用时是 null
     if (typeof locale === 'string' && locale !== (await store.get('locale'))) { await store.set('locale', locale); statusBar() }
     return pack({
-      report: state.ready ? await report() : null, fresh: state.fresh, about: { ...ABOUT, orca: state.orcaVersion }, syncing: state.syncing, syncedAt: state.syncedAt, historyError: state.historyError,
+      report: state.ready ? await report() : null, fresh: state.fresh, about: { ...ABOUT, orca: state.orcaVersion }, update: await updates.found(), syncing: state.syncing, syncedAt: state.syncedAt, historyError: state.historyError,
       unit: (await store.get('unit')) || 'tok', lang: (await store.get('lang')) || 'auto', care: (await store.get('care')) !== false, shareName: (await store.get('shareName')) ?? userName()
     })
   })
@@ -267,7 +270,14 @@ export function start(orca, deps = DEFAULTS) {
     })
   } catch (e) { orca.log(`Agent events unavailable: ${e.message}`) }
 
+  // 到没到 6 小时由 updates 自己看；跟着同步的节拍问，电脑睡醒后也会很快补上
+  async function checkUpdate() {
+    if (!deps.latestTag) return
+    try { if (await updates.check()) orca.panels.post('usage.changed', { at: Date.now() }) } catch (e) { orca.log(`Update check failed: ${e.message}`) }
+  }
+
   const tick = async () => {
+    checkUpdate() // 不等它：查得慢或查不到都不影响用量
     await sync()
     if (!state.stopped) state.timer = setTimeout(tick, SYNC_MS)
   }

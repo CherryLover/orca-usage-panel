@@ -40,11 +40,12 @@ worker (Orca 主机, Node 24)
   ├─ quota-history.mjs  每个额度窗口按期记最高百分比，留 12 期
   ├─ clipboard.mjs  分享图：面板分片送来 PNG → 临时文件 → 系统自带命令放进剪贴板
   ├─ prices.mjs     手动 > 官网(Anthropic/OpenAI/Google/DeepSeek) > LiteLLM/models.dev > 内置快照
+  ├─ updates.mjs    每 6 小时问一次 GitHub 有没有新的正式版；只提醒，不下载；地址自己拼，不用返回里的
   └─ report.mjs     各机摘要 + 价格 → 面板数据集
 panel (iframe)      只做展示与筛选，plugin.request / plugin.on 和 worker 说话
   S（状态）→ period() + comboKeys() → 三个页签 → HTML 字符串 → dom.js 原地修补
   概览、活动、分享读同一段时间、同一组 keys；额度不受筛选影响
-  打开 X 用 shell.openExternal，存图用 files.saveAs：都不用额外权限，但要在用户点击之后很快调用
+  打开 X 和 GitHub 用 shell.openExternal，存图用 files.saveAs：都不用额外权限，但要在用户点击之后很快调用
 ```
 
 ## 目录
@@ -76,6 +77,7 @@ src/worker/
   quota-history.mjs     额度的历史（storage: quota）
   clipboard.mjs         图片进系统剪贴板（osascript / powershell / wl-copy、xclip）
   storage.mjs           插件存储：单 key 限 256 KB，超过 16 KB 就 gzip、还大就分片，两组轮换保证写断了也不丢
+  updates.mjs           新版本提醒（storage: update）；跟着 15 分钟的同步节拍问，到没到点自己看
   rpc.mjs               面板应答：限 1 万个对象，超了转 JSON 或分片（面板 request() 拼回）
   collector.cjs         生成文件，勿手改
 src/panel/              构建时按 build.mjs 里的顺序拼成一个脚本，所以顶层名字不能重复、常量要先于使用者
@@ -85,7 +87,7 @@ src/panel/              构建时按 build.mjs 里的顺序拼成一个脚本，
   share/                shapes 画图小件、goods 21 张等价物、care 5 张关怀、card 分享图 SVG、dialog 弹层、挑哪句文案、文案长度、deliver 送出去
 test/                   units（解析、分页、费用）+ readers（dsh、Claude 去重、漏统计提示、DeepSeek 价格）+ opencode（新旧表、-wal、分叉、读取失败）+ history（历史）+ quota（额度白名单）+ clipboard（剪贴板）+ limits（存储 / 应答 / 分页上限）
                         + views（结论、关怀、年历、额度页、分享）+ panel（运行面板成品、模拟点击）+ i18n（中英文案一致、不漏翻）
-                        + startup（启动时的读取状态、反馈链接）+ consent（远程默认关闭）+ build（提交的产物和源码一致）+ e2e（假宿主，真采集，真 sh 通道）
+                        + startup（启动时的读取状态、反馈链接）+ updates（新版本提醒、GitHub 入口）+ consent（远程默认关闭）+ build（提交的产物和源码一致）+ e2e（假宿主，真采集，真 sh 通道）
 .gstack/pregate.json     提交前检查：src/panel 挪走的旧文件由哪些测试接着守
 scripts/demo.mjs        虚构数据的演示页，README 截图用
 images/                 README 截图（演示数据，*.zh.png 是中文版）

@@ -8,7 +8,7 @@ import { comboKeys, period } from '../core/model.js'
 import { shareDialog } from '../share/dialog.js'
 import { activityTab } from './activity.js'
 import { filterBar } from './filters.js'
-import { feedbackFailure, feedbackLink, header, syncStrip, tabBar } from './frame.js'
+import { feedbackLink, header, linkFailure, syncStrip, tabBar, updateRow } from './frame.js'
 import { overviewTab } from './overview.js'
 import { quotaTab } from './quota.js'
 
@@ -38,7 +38,7 @@ export function mainView(R, S) {
   const keys = comboKeys(R, S)
   const P = period(R, S)
   const body = { overview: overviewTab, activity: activityTab, quota: quotaTab }[S.tab](R, S, keys, P)
-  return `<div class="stick">${header(R, S)}${tabBar(S)}</div>${syncStrip(R, S)}${S.tab === 'quota' ? '' : filterBar(R, S, P, keys)}
+  return `<div class="stick">${header(R, S)}${tabBar(S)}${linkFailure(S)}</div>${updateRow(S)}${syncStrip(R, S)}${S.tab === 'quota' ? '' : filterBar(R, S, P, keys)}
     <div class="rise" data-key="${S.tab}">${body}</div>
-    <div class="foot pad">${S.historyError ? `<div class="warn">${L.historyFailed}</div>` : ''}${S.tab === 'quota' ? '' : lostNote(R, S) + unreadNote(R, S)}${L.mainFoot}<div>${feedbackLink()}</div>${feedbackFailure(S)}</div>${S.share ? shareDialog(R, S, keys, P) : ''}`
+    <div class="foot pad">${S.historyError ? `<div class="warn">${L.historyFailed}</div>` : ''}${S.tab === 'quota' ? '' : lostNote(R, S) + unreadNote(R, S)}${L.mainFoot}<div>${feedbackLink()}</div></div>${S.share ? shareDialog(R, S, keys, P) : ''}`
 }

@@ -1,7 +1,7 @@
 // 刚启动的几秒：没读完不说「没用」，有存着的先摆出来，失败了也不会一直停在读取；反馈链接里只有版本和系统
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { issueUrl, openIssue } from '../src/panel/views/frame.js'
+import { ISSUE_URL, issueUrl, openLink } from '../src/panel/views/frame.js'
 import { mainView } from '../src/panel/views/main.js'
 import { settingsView } from '../src/panel/views/settings.js'
 import { useLang, WORDS } from '../src/shared/i18n.js'
@@ -100,13 +100,13 @@ test('反馈：地址固定，只预填版本和系统；取消不算失败，�
     assert.deepEqual([...url.searchParams.keys()], ['body'])
     assert.equal(url.searchParams.get('body'), WORDS[lang].feedback.body('Multi-Machine Usage 1.2.3 · macOS'))
   }
-  const via = (r) => openIssue({ shell: { openExternal: async () => r } }, {})
-  assert.deepEqual([await via({ opened: true }), await via({ opened: false, reason: 'cancelled' }), await via({ opened: false, reason: 'consent-unavailable' }), await openIssue(undefined, {})], [true, true, false, false])
+  const via = (r) => openLink({ shell: { openExternal: async () => r } }, ISSUE_URL)
+  assert.deepEqual([await via({ opened: true }), await via({ opened: false, reason: 'cancelled' }), await via({ opened: false, reason: 'consent-unavailable' }), await openLink(undefined, ISSUE_URL)], [true, true, false, false])
   useLang('zh')
   const R = buildReport({ machines: [{ id: 'local', name: 'demo-pc', kind: 'local', status: 'ok', summary: summary(0, 5e6) }], price: () => null, tz: 'UTC' })
   for (const view of [mainView, settingsView]) {
     assert.match(view(R, S), /data-act="feedback"/)
     assert.doesNotMatch(view(R, S), /没能打开浏览器/)
-    assert.match(view(R, { ...S, feedbackFailed: true }), /没能打开浏览器.*orca-usage-panel\/issues\/new/)
+    assert.match(view(R, { ...S, linkFailed: ISSUE_URL }), /没能打开浏览器.*orca-usage-panel\/issues\/new/)
   }
 })

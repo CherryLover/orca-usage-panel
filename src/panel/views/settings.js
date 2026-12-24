@@ -4,7 +4,7 @@
 import { L } from '../../shared/i18n.js'
 import { dayLabel, esc, fmtTok, fmtUsd, hm, priceText, shortDate } from '../core/format.js'
 import { modelLabel } from '../core/model.js'
-import { errorText, feedbackFailure, feedbackLink, REFRESH, seg, syncRows } from './frame.js'
+import { errorText, feedbackLink, linkFailure, REFRESH, seg, syncRows } from './frame.js'
 
 const FIELDS = ['in', 'out', 'cr', 'cw5', 'cw1h']
 
@@ -101,6 +101,6 @@ function prices(R, S) {
 
 export function settingsView(R, S) {
   return `<header class="top"><div class="back"><button class="icon" data-act="view" data-v="main" aria-label="${L.back}">‹</button><div><div class="title">${L.settings}</div><div class="sub">${L.settingsSub}</div></div></div><div class="tools">${feedbackLink()}</div></header>
-    ${S.feedbackFailed ? `<div class="foot pad">${feedbackFailure(S)}</div>` : ''}
+    ${linkFailure(S)}
     ${S.sync.syncing ? `<div class="strip">${syncRows(R, S)}</div>` : ''}${language(S)}${careSwitch(S)}${devices(R, S)}${providers(R)}${prices(R, S)}`
 }

@@ -127,10 +127,12 @@ const zh = {
   lostBroken: (name, n) => `${name} 有 ${n} 个压缩过的会话读不出来，没算进来`,
   lostNoSqlite: (name) => `${name} 没算进来：这台设备的 Node 太旧，读不了它的数据库（需要 22.13 以上）`,
   lostDb: (name, n) => `${name} 有 ${n} 个数据库这次没读出来，先显示以前读到的，下次刷新再试`,
+  githubTip: '在浏览器里打开 GitHub 仓库',
+  linkFailed: (url) => `没能打开浏览器，可以自己打开这个地址：${url}`,
+  update: { found: (v) => `有新版本 ${v}`, open: '看看更新了什么' },
   feedback: {
     button: '反馈',
     tip: '在浏览器里打开 GitHub，提建议或报问题',
-    failed: (url) => `没能打开浏览器，可以自己打开这个地址：${url}`,
     body: (env) => `**遇到了什么问题，或者有什么建议？**\n\n\n---\n${env}`
   },
   updatedOn: (day) => `记录更新于 ${day}`,
@@ -455,10 +457,12 @@ const en = {
   lostBroken: (name, n) => `${n} compressed ${name} ${n === 1 ? 'session' : 'sessions'} couldn’t be read and ${n === 1 ? 'isn’t' : 'aren’t'} counted`,
   lostNoSqlite: (name) => `${name} isn’t counted: Node on this machine is too old to read its database (22.13 or later is needed)`,
   lostDb: (name, n) => `${n} ${name} ${n === 1 ? 'database' : 'databases'} couldn’t be read this time. Showing the last numbers; the next refresh tries again`,
+  githubTip: 'Open the GitHub repository in your browser',
+  linkFailed: (url) => `Couldn’t open the browser. You can open this address yourself: ${url}`,
+  update: { found: (v) => `Version ${v} is available`, open: 'See what’s new' },
   feedback: {
     button: 'Feedback',
     tip: 'Open GitHub in your browser to report a problem or suggest something',
-    failed: (url) => `Couldn’t open the browser. You can open this address yourself: ${url}`,
     body: (env) => `**What went wrong, or what would you like to see?**\n\n\n---\n${env}`
   },
   updatedOn: (day) => `Updated ${day}`,

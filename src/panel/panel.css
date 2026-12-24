@@ -58,12 +58,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tabs button[aria-selected=true] { color: var(--fg); border-color: var(--fg); font-weight: 600; }
 .title { font-size: 15px; font-weight: 600; }
 .tools, .back { display: flex; align-items: center; gap: 6px; }
-.icon { width: 32px; height: 32px; padding: 0; border-radius: 8px; border: 1px solid var(--line); background: transparent; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 18px; }
-.icon:hover, .icon.busy { color: var(--link); }
+.top .tools { flex: none; }
+.icon { width: 32px; height: 32px; padding: 0; border-radius: 8px; border: 1px solid var(--line); background: transparent; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 18px; transition: background .15s, border-color .15s, color .15s; }
+.icon:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 9%, var(--bg)); border-color: color-mix(in srgb, var(--fg) 26%, var(--bg)); color: var(--fg); }
+.icon.busy { color: var(--link); }
 .back .icon { flex: none; }
 .icon:disabled { opacity: .4; color: var(--muted); }
 .feedback { padding: 4px 0; border: 0; background: transparent; color: var(--muted); font-size: 12px; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
 .feedback:hover { color: var(--link); }
+.note { padding: 8px 16px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.update { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; padding: 4px 16px; border-bottom: 1px solid var(--line); font-size: 12px; }
+.update b { font-weight: 600; }
+.update button { padding: 4px 0; border: 0; background: transparent; color: var(--link); }
+.update button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .seg { display: flex; gap: 2px; padding: 2px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
 .seg button { border: 0; border-radius: 6px; padding: 5px 10px; white-space: nowrap; font-size: 12px; background: transparent; color: var(--muted); }
 .seg button.on { background: var(--on); color: var(--fg); }

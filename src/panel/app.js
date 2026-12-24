@@ -8,7 +8,7 @@ import { comboKeys, period } from './core/model.js'
 import { shareData } from './share/card.js'
 import { saveImage, sendToX } from './share/deliver.js'
 import { leftText, newShare, nextLine, xLeft } from './share/dialog.js'
-import { errorText, openIssue, TABS } from './views/frame.js'
+import { errorText, ISSUE_URL, issueUrl, openLink, REPO_URL, TABS } from './views/frame.js'
 import { mainView } from './views/main.js'
 import { settingsView } from './views/settings.js'
 
@@ -22,7 +22,7 @@ const S = {
   offDev: {}, offSrc: {}, srcOpen: false, kind: 'all', sortBy: 'use', sortDir: -1, more: false,
   sync: { syncing: false, machines: [], syncedAt: null }, showStrip: false, historyError: false,
   editing: null, priceDiff: null, priceStatus: null,
-  reading: false, about: {}, feedbackFailed: false, // reading：插件刚启动，这一轮还没读完
+  reading: false, about: {}, update: null, linkFailed: '', // reading：插件刚启动，这一轮还没读完
   care: true, share: null, shareName: '', // share 不为空就是分享弹层开着
   lang: 'auto' // auto 跟随 Orca；worker 存着正本（状态栏也要用），本地记一份免得打开时闪一下
 }
@@ -68,6 +68,7 @@ async function load() {
     R = res.report || R // 刚启动时存着的数据还没读出来，是空的
     S.reading = res.fresh === false
     S.about = res.about || {}
+    S.update = res.update || null
     S.unit = res.unit || S.unit
     S.lang = res.lang || S.lang
     S.care = res.care !== false
@@ -127,7 +128,10 @@ const ACTIONS = {
   shareX: () => deliver(sendToX),
   shareSave: () => deliver(saveImage),
   refresh: () => { if (S.sync.syncing) return; S.sync.syncing = true; S.showStrip = true; request('usage.refresh') },
-  feedback: async () => { S.feedbackFailed = !(await openIssue(host, S.about)) },
+  // 打不开时写出来的是 shown：反馈的地址不带预填的那一长串
+  github: () => visit(REPO_URL),
+  update: () => visit(S.update.url),
+  feedback: () => visit(issueUrl(S.about), ISSUE_URL),
   closeStrip: () => { S.showStrip = false },
   include: async (v, el) => { await request('filter.set', { key: v, included: el.checked }); await load() },
   edit: (v) => { S.editing = v },
@@ -153,6 +157,8 @@ const ACTIONS = {
   priceApply: async () => { await request('prices.apply'); S.priceDiff = { applied: true }; await load(); loadPriceStatus() },
   priceDiscard: () => { request('prices.discard'); S.priceDiff = null }
 }
+
+async function visit(url, shown = url) { S.linkFailed = (await openLink(host, url)) ? '' : shown }
 
 async function deliver(send) {
   const mine = (S.share = { ...S.share, busy: true, sent: null })

@@ -31,6 +31,7 @@ And around them:
 - **Costs** are estimates from API list prices, not a bill.
 - **English and Chinese**: the panel follows Orca's language (Chinese in Chinese, English for everything else), or pick one in settings. The plugin name, sidebar tab and command name live in the plugin manifest, which holds one language, so they stay in English.
 - **Status bar**: `Today 572M`; hover for the split by machine.
+- **New versions**: when a newer release is out, one line under the tabs links to its notes. Updating is up to you, in Orca.
 
 ## How it works
 
@@ -90,7 +91,7 @@ After installing, only this computer is counted. To add paired remote machines, 
 - **Remote collection.** The plugin API reaches only the local Orca, so remote machines are read through Orca's own `orca` command line (`--environment`).
 - **Limits belong to accounts.** Machines signed in to the same account report the same limit, so don't add them up. Orca refreshes these numbers on its own schedule; the panel says so when a reading is more than 2 hours old.
 - **Copying the picture** uses a command that comes with the system (see below). On Linux it needs `wl-copy` or `xclip`. If copying fails, the panel says so and you can save the picture instead.
-- **Where data goes.** A remote machine's usage summary, including session titles, project folder names and limit percentages, travels over Orca's own connection to the Orca host and is kept in the plugin's storage. Nothing is sent to third parties. The only network requests the plugin makes itself are for the price lists above. Opening X happens only when you click **Share on X**, and only the text you see goes into the link. **Feedback** opens a new GitHub issue in your browser with only the plugin version, Orca version and system type filled in; nothing is posted until you submit it there.
+- **Where data goes.** A remote machine's usage summary, including session titles, project folder names and limit percentages, travels over Orca's own connection to the Orca host and is kept in the plugin's storage. Nothing is sent to third parties. The plugin makes only two kinds of network request itself: the price lists above, once a day, and a check for a new version, every 6 hours, at `https://api.github.com/repos/CherryLover/orca-usage-panel/releases/latest`. That request carries no usage, machine or account information, and the plugin never downloads or installs an update. Opening X happens only when you click **Share on X**, and only the text you see goes into the link. The GitHub button and the new-version line open this repository in your browser. **Feedback** opens a new GitHub issue in your browser with only the plugin version, Orca version and system type filled in; nothing is posted until you submit it there.
 
 ## Files read and written
 
@@ -170,6 +171,7 @@ The computer's user name is read as the default name on share pictures. It stays
 | `quota` | The last 12 periods of each limit: reset time, highest percentage seen, time of the reading |
 | `remotes`, `excluded`, `unit`, `lang`, `locale`, `care`, `shareName` | Your choices |
 | `prices.*` | Price lists and your own prices |
+| `update` | When the plugin last checked for a new version, and the latest version it found |
 
 **Files written outside plugin storage**
 
