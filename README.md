@@ -4,11 +4,13 @@ English | [简体中文](README.zh-CN.md)
 
 **See what your AI coding agents cost, and how much of each limit is left, without leaving [Orca](https://www.onorca.dev).** Tokens, estimated cost and limits for Claude Code, Codex, OpenCode and more, in one sidebar panel. Works on a single computer; add your Orca remote machines and they're merged in. Today's total stays in the status bar.
 
-**[Install from the Orca plugin directory](https://orca.dev/plugins/cherrylover/orca-usage-panel)** and click **Open in Orca**. Other ways are under [Install](#install). For a quick look first, see the [website](https://cherrylover.github.io/orca-usage-panel/).
+**[Install from the Orca plugin directory](https://orca.dev/plugins/cherrylover/orca-usage-panel)** and click **Open in Orca**. Other ways are under [Install](#install).
+
+**[Try the panel in your browser](https://cherrylover.github.io/orca-usage-panel/)**: the real panel with made-up data, nothing to install.
 
 <!-- hero:start -->
 <p align="center">
-  <img src="images/hero.png" alt="What your AI costs and what’s left: the usage panel with today’s tokens and cost by machine, and the remaining Claude limit" width="860">
+  <a href="https://cherrylover.github.io/orca-usage-panel/"><img src="images/hero.png" alt="What your AI costs and what’s left: the usage panel with today’s tokens and cost by machine, and the remaining Claude limit" width="860"></a>
 </p>
 <!-- hero:end -->
 

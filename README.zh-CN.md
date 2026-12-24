@@ -4,11 +4,13 @@
 
 **看清 AI 花了多少、额度还剩多少，不用离开 [Orca](https://www.onorca.dev)。** Claude Code、Codex、OpenCode 等工具的 Token、估算费用和额度，都在右侧边栏一个面板里。一台电脑就能用；有远程设备的，开启后会合并到一起。今天的用量常驻状态栏。
 
-**[从 Orca 官网的插件页安装](https://orca.dev/plugins/cherrylover/orca-usage-panel)**，点 **Open in Orca** 就行。其他装法见[安装](#安装)。想先看看样子，去[展示网页](https://cherrylover.github.io/orca-usage-panel/zh/)。
+**[从 Orca 官网的插件页安装](https://orca.dev/plugins/cherrylover/orca-usage-panel)**，点 **Open in Orca** 就行。其他装法见[安装](#安装)。
+
+**[先在网页上试玩](https://cherrylover.github.io/orca-usage-panel/zh/)**：真实的面板，装的是虚构数据，不用安装。
 
 <!-- hero:start -->
 <p align="center">
-  <img src="images/hero.zh.png" alt="AI 花了多少，额度还剩多少：用量面板里今天的 Token、按设备拆分的费用，和 Claude 的剩余额度" width="860">
+  <a href="https://cherrylover.github.io/orca-usage-panel/zh/"><img src="images/hero.zh.png" alt="AI 花了多少，额度还剩多少：用量面板里今天的 Token、按设备拆分的费用，和 Claude 的剩余额度" width="860"></a>
 </p>
 <!-- hero:end -->
 
