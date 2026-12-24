@@ -15,6 +15,12 @@ export function slab(x, y, w, h, r) {
   return `M${r2(x + r)} ${y}h${r2(w - 2 * r)}${arc(r, r)}v${r2(h - 2 * r)}${arc(-r, r)}h${r2(2 * r - w)}${arc(-r, -r)}v${r2(2 * r - h)}${arc(r, -r)}z`
 }
 
+// 东西下面的影子
+export const ground = (y, w) => area(oval(60, y, w, 5), '#17181b', 0.12)
+
+// 以 (x, y) 为中心整体缩放
+export const shrink = (k, x, y, parts) => `<g transform="translate(${r2(x * (1 - k))} ${r2(y * (1 - k))}) scale(${k})">${parts.join('')}</g>`
+
 // n 角星
 export function spark(x, y, R, r, n) {
   const at = (i) => { const q = -Math.PI / 2 + (i * Math.PI) / n, k = i % 2 ? r : R; return `${r2(x + k * Math.cos(q))} ${r2(y + k * Math.sin(q))}` }

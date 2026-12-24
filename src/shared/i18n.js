@@ -4,14 +4,13 @@
 //
 //  语言 = 用户在设置里选的 zh / en；选 auto 时跟随 Orca 的界面语言，中文以外都用英文
 // ============================================================================
+import { CNY_PER_USD, GOODS_EN, GOODS_ZH } from './goods.js'
+
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const pad = (n) => String(n).padStart(2, '0')
 const s = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`
 
-// 等价物：顺序和 panel/core/insight.js 的 GOODS_PRICE 一致
-const GOODS_ZH = ['杯咖啡', '张电影票', '束鲜花', '顿火锅', '双跑鞋', '副降噪耳机', '辆自行车', '次周末短途旅行', '部手机', '台笔记本电脑', '台相机', '次长途旅行', '辆摩托车', '架钢琴', '辆小汽车', '次环球旅行', '辆房车', '艘帆船', '次太空旅行', '栋海边小屋', '座小岛']
-const GOODS_EN = [['cup of coffee', 'cups of coffee'], ['movie ticket'], ['bouquet of flowers', 'bouquets of flowers'], ['hot pot dinner'], ['pair of running shoes', 'pairs of running shoes'], ['pair of noise-canceling headphones', 'pairs of noise-canceling headphones'], ['bike'], ['weekend trip'], ['phone'], ['laptop'], ['camera'], ['long-haul trip'], ['motorcycle'], ['piano'], ['car'], ['trip around the world', 'trips around the world'], ['camper van'], ['sailboat'], ['trip to space', 'trips to space'], ['beach house'], ['small island']]
 // 一段时间的叫法，结论句和标题共用：who = today / day / span / all
 // 分享文案里的那一天：今天，或者选中的日期
 const dayZh = (p) => (p.day ? `${p.day} ` : '今天')
@@ -198,9 +197,10 @@ const zh = {
   unpricedNote: (n) => `${n} 个模型没有价格，没算进费用`,
   noUse: '没有用量',
   worthCap: '这些费用相当于',
-  goods: (n, i) => `${n} ${GOODS_ZH[i]}`,
+  shelf: () => [CNY_PER_USD, GOODS_ZH], // 等价物：[1 美元换多少当地钱, 商品]
+  goods: (n, i) => `${n} ${GOODS_ZH[i][2]}`,
   about: (x) => `约 ${x}`,
-  underGoods: '还不到一杯咖啡',
+  underGoods: '还不到一个月 B站大会员',
 
   // ---- 关怀：标题和正文的键一样，正文每条按日子轮着用 ----
   careTitle: {
@@ -569,9 +569,10 @@ const en = {
   unpricedNote: (n) => `${s(n, 'model')} without a price, not in the cost`,
   noUse: 'No usage',
   worthCap: 'That would buy',
-  goods: (n, i) => `${n} ${n === '1' ? GOODS_EN[i][0] : GOODS_EN[i][1] || GOODS_EN[i][0] + 's'}`,
+  shelf: () => [1, GOODS_EN],
+  goods: (n, i) => `${n} ${GOODS_EN[i][n === '1' ? 2 : 3]}`,
   about: (x) => `about ${x}`,
-  underGoods: 'not quite a cup of coffee',
+  underGoods: 'not quite a Costco hot dog',
 
   careTitle: {
     restToday: () => 'No usage yet today', restDay: (p) => `Nothing on ${p.day}`, restSpan: () => 'No usage in this period',
@@ -682,7 +683,7 @@ const en = {
         (p) => `Busiest at ${p.peak}:00. ${p.tok} tokens ${dayEn(p)}${p.usd && `, about ${p.usd}`}.\nThe rest can wait until tomorrow.`,
         (p) => `Orca ran ${p.tok} tokens for me ${dayEn(p)}.\nI did the thinking, it did the running. Not a bad team.`,
         (p) => `Orca ate ${p.tok} tokens ${dayEn(p)}${p.usd && `, about ${p.usd}`}.\nIt’s full. My turn for dinner.`,
-        (p) => p.goods && `Done for ${p.day || 'today'}. At list prices, Orca and I went through ${p.goods}.\nNothing to ride home on, but the work is finished.`,
+        (p) => p.goods && `Done for ${p.day || 'today'}. At list prices, Orca and I went through ${p.goods}.\nNothing to unbox, but the work is finished.`,
         (p) => `My ${p.day || 'day'} with Orca as a clock: ${p.tok} tokens, one bar per hour.\nThe gaps are me having a life.`
       ],
       7: [

@@ -5,16 +5,16 @@ import { L } from '../../shared/i18n.js'
 import { dayLabel, fmtTok, pct } from './format.js'
 import { daily, hourGrid, isFiltered, period, projectRows, streak, total } from './model.js'
 
-// 等价物的参考价（USD），由低到高；名字在 i18n 的 goods，图在 share/goods.js，三处顺序一致
-export const GOODS_PRICE = [5, 12, 30, 60, 120, 200, 350, 500, 800, 1500, 2500, 4000, 7000, 12000, 30000, 60000, 120000, 250000, 600000, 1200000, 5000000]
-
-// 费用落在哪一档就用哪一样；不到第一档只说「还不到」
+// 费用换成当地的钱，落在哪一档就用哪一样；不到第一档只说「还不到」。商品和价格在 shared/goods.js
 export function worth(usd) {
-  const i = Math.max(0, GOODS_PRICE.findLastIndex((p) => usd >= p))
-  const n = usd / GOODS_PRICE[i]
+  const [rate, shelf] = L.shelf()
+  const paid = usd * rate
+  const i = Math.max(0, shelf.findLastIndex(([price]) => paid >= price))
+  const [price, art] = shelf[i]
+  const n = paid / price
   const count = n < 10 ? n.toFixed(1).replace('.0', '') : Math.round(n).toLocaleString('en-US')
-  const under = usd < GOODS_PRICE[0]
-  return { i, under, count, text: under ? L.underGoods : L.about(L.goods(count, i)) }
+  const under = paid < price
+  return { i, art, under, count, text: under ? L.underGoods : L.about(L.goods(count, i)) }
 }
 
 // 对比的基准：单日看前 7 日日均，一段时间看上一段；「全部」没有可比的

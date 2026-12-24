@@ -69,7 +69,7 @@ const DEMO = {
 }
 const machines = (W) => [
 
-  { id: 'local', name: 'Studio', kind: 'local', status: 'ok', syncedAt: Date.now(), summary: summary([['claude', 'claude-opus-5-5', 900000], ['codex', 'gpt-6.3-astra', 300000]], W) },
+  { id: 'local', name: 'desktop', kind: 'local', status: 'ok', syncedAt: Date.now(), summary: summary([['claude', 'claude-opus-5-5', 900000], ['codex', 'gpt-6.3-astra', 300000]], W) },
   { id: 'env:a', name: 'build-mini', kind: 'remote', status: 'ok', syncedAt: Date.now(), summary: summary([['claude', 'claude-opus-5-5', 2500000], ['claude', 'claude-sonnet-5-5', 200000], ['antigravity', 'gemini-4-neon', 400000]], W) },
   { id: 'env:b', name: 'laptop', kind: 'remote', status: 'idle' }
 ]

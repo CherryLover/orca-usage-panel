@@ -72,6 +72,7 @@ src/collect/            在每台机器上跑；只用 Node 内置模块
   util.mjs              SQLite 拷贝只读（withDb 读不了当没有；withSnapshot 读不了会报 bad-db）、递归列文件、增量读行
   readers/              一个 provider 一个文件，index.mjs 登记（key = Orca provider id）
 src/shared/i18n.js      中英文案、语言判断；面板和 worker（状态栏）共用
+src/shared/goods.js     等价物的商品、售价、汇率；发版前按「等价物」一节复查
 src/shared/cost.js      价格 → 费用公式；五类 Token 的顺序 [输入, 输出, 缓存读, 缓存写5m, 缓存写1h] 全仓库一致
 src/shared/limits.js    额度的公共算法：速度、什么时候用完、新旧、时间写法；面板、状态栏、提醒共用
 src/worker/
@@ -95,7 +96,7 @@ src/panel/              构建时按 build.mjs 里的顺序拼成一个脚本，
   app.js                控制器：状态 S、向 worker 要数据、data-act 委托
   core/                 不认识具体页面：format 格式、model 数据运算、insight 结论/等价物/关怀该说哪句、dom 修补 + 数字滚动 + 悬停详情
   views/                页签和设置：frame 外壳与小件、filters 筛选区、overview、activity、sessions、quota、settings、main 组装
-  share/                shapes 画图小件、goods 21 张等价物、care 5 张关怀、card 分享图 SVG、dialog 弹层、挑哪句文案、文案长度、deliver 送出去
+  share/                shapes 画图小件、goods + rides 等价物插画（日常物件 / 车船飞机）、care 5 张关怀、card 分享图 SVG、dialog 弹层、挑哪句文案、文案长度、deliver 送出去
 test/                   units（解析、分页、费用）+ readers（dsh、Claude 去重、漏统计提示、DeepSeek 价格）+ opencode（新旧表、-wal、分叉、读取失败）+ history（历史）+ quota（额度白名单）+ alerts（额度提醒、状态栏额度、两项设置）+ clipboard（剪贴板）+ limits（存储 / 应答 / 分页上限）
                         + views（结论、关怀、年历、额度页、分享）+ panel（运行面板成品、模拟点击）+ i18n（中英文案一致、不漏翻）
                         + startup（启动时的读取状态、反馈链接）+ updates（新版本提醒、GitHub 入口）+ consent（远程默认关闭）+ build（提交的产物和源码一致）+ e2e（假宿主，真采集，真 sh 通道）
@@ -120,6 +121,63 @@ images/                 README 截图（演示数据，*.zh.png 是中文版）�
 - OpenCode 起标题的请求只记在会话总数里、没有自己的时间，不算进来，所以会比 Orca 的会话总数略少
 - OpenCode 先写 `-wal`，缓存要连它的大小和时间一起比；读库失败沿用上次的数字并提示，不当成 0
 - DeepSeek 分高峰 / 空闲两档，价格表只有一格，取高峰价，空闲时段会偏高
+
+## 等价物
+
+`src/shared/goods.js`：中英文各一套真实商品（17 / 22 档），不是互相翻译。中文先按 `CNY_PER_USD` 把费用换成人民币，再和国内售价比；英文直接按美元。
+选品看有没有互联网记忆；只写商品名，插图只画这类东西的样子，不画标志、不画品牌角色。相邻两档不超过 4 倍。没有统一官方价的（咖啡、电影票）不选。
+
+**每次发版前复查**（价格写死，不联网）：
+1. 汇率：[外汇交易中心中间价](https://www.chinamoney.com.cn/chinese/bkccpr/)，改 `CNY_PER_USD` 和旁边的日期。
+2. 逐条打开下面的来源核对，改 `goods.js` 和这里；顺序必须从便宜到贵（测试守着）。
+3. 换了商品：在 `share/goods.js` 或 `share/rides.js` 补图，跑 `test/views.test.mjs`（名字太长、没有图、挤成一档都会失败）。
+
+2026-12-24 逐条核对过：
+
+| 中文 | 售价 | 口径 | 来源 |
+| --- | --- | --- | --- |
+| B站大会员 | ¥15 | 连续包月价，B站自己写在应用页上；单月价没查到现行官方数 | [App Store](https://apps.apple.com/cn/app/id736536022) |
+| 肯德基 V50 | ¥49.99 | 按 49.99 算；官方限量「V我50」套餐卖 50 元（4 块原味鸡加 6 个蛋挞），现价没查到 | [界面新闻](https://www.jiemian.com/article/9002820.html) |
+| 海底捞 | ¥97 | 不是标价，是 2026 中期财报的人均消费 | [新京报](https://www.bjnews.com.cn/detail/1787656134129519.html) |
+| 山姆会员 | ¥260 | 普通会员一年的年费 | [新京报](https://www.bjnews.com.cn/detail/1797411295169744.html) |
+| 上海迪士尼门票 | ¥475 | 平日成人票，最低一档；最高 799 | [澎湃新闻](https://www.thepaper.cn/newsDetail_forward_31470505) |
+| AirPods 5 | ¥999 | 不带无线充电盒 | [Apple 官网](https://www.apple.com.cn/shop/buy-airpods/airpods-5) |
+| iPad | ¥3,799 | 起售价 | [Apple 官网](https://www.apple.com.cn/shop/buy-ipad) |
+| iPhone 17 | ¥6,799 | 起售价 | [Apple 官网](https://www.apple.com.cn/shop/buy-iphone) |
+| MacBook Pro | ¥15,999 | 起售价 | [Apple 官网](https://www.apple.com.cn/shop/buy-mac/macbook-pro) |
+| 张雪 820RR | ¥43,800 | 820RR 标准版起售价，不含上牌保险 | [IT之家](https://www.ithome.com/0/936/011.htm) |
+| 五菱宏光 | ¥54,800 | 新款家族起售价 | [汽车之家](https://www.autohome.com.cn/2139/) |
+| 宇树 G1 机器人 | ¥85,000 | 官网起售价 | [宇树官网](https://www.unitree.com/cn/g1) |
+| 小米 SU7 | ¥219,900 | 新一代标准版起售价；小米官网打不开价格 | [新浪科技](https://finance.sina.cn/tech/2026-03-19/detail-inhrpwvq4535774.d.html?vt=4) |
+| 问界 M9 | ¥479,800 | 新一代官方建议零售价起 | [新华网](https://www.news.cn/auto/20260528/fb89200cdf874b5fa7cd299a667c3b01/c.html) |
+| 仰望 U8 | ¥1,008,000 | 2026 款起售价 | [汽车之家](https://www.autohome.com.cn/news/202603/1312788.html) |
+| 亿航 EH216-S | ¥2,390,000 | 2024-04 起的官方指导价，没查到之后调过价 | [界面新闻](https://www.jiemian.com/article/10930884.html) |
+| 法拉利 12Cilindri | ¥5,988,000 | Coupe 国内指导价 | [汽车之家](https://www.autohome.com.cn/news/202406/1297436.html) |
+
+| 英文 | 售价 | 口径 | 来源 |
+| --- | --- | --- | --- |
+| Costco hot dog | $1.50 | 热狗加汽水，1985 年起没涨过 | [Fortune](https://fortune.com/2026/03/21/costco-hot-dog-price-1-50-ceo-confirms/) |
+| Costco rotisserie chicken | $4.99 | 仓库店价，Costco 官网不标 | [Good Morning America](https://goodmorningamerica.com/food/story/rotisserie-chicken-protein-grocery-store-prices-134198428) |
+| month of Spotify Premium | $12.99 | 个人版月费 | [Spotify](https://www.spotify.com/us/premium/) |
+| month of Netflix Premium | $26.99 | 最高档月费 | [Netflix](https://help.netflix.com/en/node/24926) |
+| Stanley Quencher | $50 | 40 oz 标价，个别颜色在打折 | [Stanley](https://www.stanley1913.com/products/adventure-quencher-travel-tumbler-40-oz) |
+| pair of Air Force 1s | $115 | Air Force 1 '07 标价 | [Nike](https://www.nike.com/t/air-force-1-07-mens-shoes-jBrhbr/CW2288-111) |
+| pair of AirPods Pro | $249 | AirPods Pro 3 | [Apple](https://www.apple.com/shop/buy-airpods/airpods-pro-3) |
+| Nintendo Switch 2 | $499.99 | 单机价 | [Nintendo](https://www.nintendo.com/us/store/products/nintendo-switch-2-system-123669/) |
+| iPhone 18 Pro | $1,199 | 起售价 | [Apple](https://www.apple.com/shop/buy-iphone) |
+| MacBook Pro | $1,999 | 起售价 | [Apple](https://www.apple.com/shop/buy-mac/macbook-pro) |
+| Honda Grom | $3,599 | 2026 款标价，不含运费 | [Motorcycle.com](https://www.motorcycle.com/specs/honda/standard/2026/grom/base/detail.html) |
+| Vespa Primavera | $5,799 | 2027 款 150 标价，不含运费 | [Motorcycle.com](https://www.motorcycle.com/specs/vespa/scooter/2027/primavera/150/detail.html) |
+| Harley Nightster | $9,999 | 2027 款标价，不含运费 | [Harley-Davidson](https://www.harley-davidson.com/us/en/motorcycles/nightster.html) |
+| Toyota Corolla | $23,325 | 起售标价，不含运费 | [Toyota](https://www.toyota.com/corolla/) |
+| Tesla Model 3 | $38,630 | 2027 款起价；特斯拉官网拦截，没能核对 | [Car and Driver](https://www.caranddriver.com/tesla/model-3) |
+| Rivian R1T | $79,990 | 2027 款起价，不含运费 | [Rivian](https://rivian.com/r1t) |
+| Porsche 911 | $137,850 | 2027 款起价；保时捷官网拦截，没能核对 | [Car and Driver](https://www.caranddriver.com/porsche/911) |
+| Airstream Classic | $198,400 | 起价 | [Airstream](https://www.airstream.com/travel-trailers/) |
+| Lamborghini Temerario | $386,649 | 起价 | [Car and Driver](https://www.caranddriver.com/lamborghini/temerario) |
+| Virgin Galactic seat | $750,000 | 2026 年重新开卖的票价 | [The Register](https://www.theregister.com/2026/04/01/virgin_galactic_ticket_sales/) |
+| McLaren W1 | $2,100,000 | 媒体口径「约 210 万」，另有媒体写 260 万 | [The Drive](https://www.thedrive.com/news/new-2-1-million-mclaren-w1-is-a-rear-drive-hybrid-with-a-great-power-to-weight-ratio) |
+| Cirrus Vision Jet | $3,600,000 | G3 基础价，媒体口径「约 360 万」 | [AeroTime](https://www.aerotime.aero/articles/cirrus-vision-jet-g3-launch) |
 
 ## 启动
 

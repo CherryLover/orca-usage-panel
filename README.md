@@ -20,7 +20,7 @@ English | [简体中文](README.zh-CN.md)
 
 Three tabs:
 
-- **Overview**: one sentence on how the period compares with what came before, tokens and cost side by side, the split by machine, and what the cost would buy (21 things, from a coffee to a small island). Below that: the token mix (cache read, cache write, new input, output) by count and by cost, the trend, and the models.
+- **Overview**: one sentence on how the period compares with what came before, tokens and cost side by side, the split by machine, and what the cost would buy (real products at US prices, from a Costco hot dog to a private jet; in Chinese, products and prices from China). Below that: the token mix (cache read, cache write, new input, output) by count and by cost, the trend, and the models.
 - **Activity**: a calendar of the whole year (half a year fits on screen; scroll for the rest), the hours you use it, projects, and sessions and bots. Click a day to see only that day. Sessions sort by usage or by last used; click again to reverse. A bot's sessions are combined in its row.
 - **Limits**: how much of each provider's limit is left on each machine, when it resets, and roughly where you'll end up at the current pace. Providers without a limit are listed with the reason, never as zero. Earlier periods appear once the plugin has recorded them itself.
 

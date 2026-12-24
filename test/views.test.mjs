@@ -1,12 +1,13 @@
 // 面板的说法和画法：结论、等价物、关怀、年历、额度、分享。纯函数，直接给报表看画出来什么
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { baseline, care, GOODS_PRICE, headline, worth } from '../src/panel/core/insight.js'
+import { baseline, care, headline, worth } from '../src/panel/core/insight.js'
 import { comboKeys, period, yearWeeks } from '../src/panel/core/model.js'
 import { cardSvg, shareData } from '../src/panel/share/card.js'
 import { LINK, NAME_MAX, newShare, nextLine, shareText, TAG, xLeft, xLen } from '../src/panel/share/dialog.js'
 import { goodArt } from '../src/panel/share/goods.js'
 import { mainView } from '../src/panel/views/main.js'
+import { CNY_PER_USD, GOODS_EN, GOODS_ZH } from '../src/shared/goods.js'
 import { useLang, WORDS } from '../src/shared/i18n.js'
 import { buildReport } from '../src/worker/report.mjs'
 
@@ -43,17 +44,31 @@ test('结论：和平时比；记录还没有那么长时不比，不说假话',
   assert.equal(ask(report(every(40, 1e6)), baseline, { range: '30' }), 0, '上一个 30 天只有 10 天记录')
 })
 
-test('等价物：21 档从便宜到贵，价格、中英文名、图一一对应', () => {
-  assert.equal(GOODS_PRICE.length, 21)
-  assert.deepEqual(GOODS_PRICE, [...GOODS_PRICE].sort((a, b) => a - b))
+const SHELF = { zh: [CNY_PER_USD, GOODS_ZH], en: [1, GOODS_EN] }
+// 每一档刚好 n 份要花多少美元（多一点点，免得换算来回差一位）
+const usdOf = (lang, n = 1) => SHELF[lang][1].map(([price]) => (price * n * (1 + 1e-9)) / SHELF[lang][0])
+
+test('等价物：中英文各一套，从便宜到贵；每档都有自己的说法和图', () => {
+  assert.deepEqual([GOODS_ZH.length, GOODS_EN.length], [17, 22])
   for (const lang of ['zh', 'en']) {
     useLang(lang)
-    const names = GOODS_PRICE.map((p) => worth(p).text)
-    assert.equal(new Set(names).size, 21)
-    for (const n of names) assert.doesNotMatch(n, /undefined/)
+    const goods = SHELF[lang][1], prices = goods.map(([p]) => p)
+    assert.deepEqual(prices, [...prices].sort((a, b) => a - b))
+    assert.deepEqual(usdOf(lang).map((u) => worth(u).i), goods.map((_, i) => i))
+    for (const list of [usdOf(lang).map((u) => worth(u).text), goods.map(([, art]) => goodArt(art))]) {
+      assert.equal(new Set(list).size, goods.length)
+      for (const x of list) assert.doesNotMatch(x, /undefined|NaN/)
+    }
+    goods.slice(1).forEach(([p, , name], i) => assert.ok(p / prices[i] < 4, `${name} 和前一档差太远`))
   }
-  assert.equal(new Set(GOODS_PRICE.map((_, i) => goodArt(i))).size, 21)
-  assert.deepEqual([worth(1).under, worth(5).i, worth(11.99).i, worth(12).i, worth(1e9).i], [true, 0, 0, 1, 20])
+  useLang('zh')
+})
+
+test('等价物：中文按人民币比，英文按美元比；数字、单复数、没到第一档都读得通', () => {
+  const say = (lang, usd) => { useLang(lang); return worth(usd).text }
+  assert.deepEqual([1, 15 / CNY_PER_USD + 0.001, 8, 40, 39400, 9e6].map((u) => say('zh', u)), ['还不到一个月 B站大会员', '约 1 个月 B站大会员', '约 1.1 顿肯德基 V50', '约 1 年山姆会员', '约 1.2 辆小米 SU7', '约 10 辆法拉利 12Cilindri'])
+  assert.deepEqual([1, 1.5, 3, 30, 60, 1e4, 1e8].map((u) => say('en', u)), ['not quite a Costco hot dog', 'about 1 Costco hot dog', 'about 2 Costco hot dogs', 'about 1.1 months of Netflix Premium', 'about 1.2 Stanley Quenchers', 'about 1 Harley Nightster', 'about 28 Cirrus Vision Jets'])
+  useLang('zh')
 })
 
 test('关怀：每条规则各说各的；没到就不说；关掉以后不出现', () => {
@@ -112,7 +127,7 @@ test('分享文案：每个周期 6 句；中英文、最长的数字都不超�
   const cases = [[every(400, 9.99e12)], [{ 0: 9.99e12 }], [{ 0: 1 }], [{ ...every(40, 1e6), 1: 0, 3: 2e6 }], [every(3, 1e6), none], [{ 3: 2e6 }, { range: 'day', day: day(3) }], [{ 3: 2e6 }, { range: 'day', day: day(5) }]]
   for (const lang of ['zh', 'en']) {
     useLang(lang)
-    const goods = GOODS_PRICE.map((p) => worth(p).text.replace(/^\D+/, '').replace(/^[\d.,]+ /, '').slice(0, 8))
+    const goods = SHELF[lang][1].flatMap(([, , ...names]) => names)
     for (const kind of KINDS) {
       assert.equal(WORDS[lang].share.lines[kind].length, 6)
       for (const [use, S] of cases) for (const cost of [true, false]) {
@@ -122,7 +137,7 @@ test('分享文案：每个周期 6 句；中英文、最长的数字都不超�
           assert.doesNotMatch(text, /undefined|NaN|null|false|true|PRIVATE|\bAI\b/)
           assert.doesNotMatch(text, /[，。：,:]\s*[，。,.]| {2}|[，,：:]\n|^\s|\s$/, `标点残缺：${text}`)
           assert.match(text, /[。？.?]$/)
-          if (!cost) { assert.doesNotMatch(text, /\$|标价|list price|相当于|咖啡|coffee/); for (const g of goods) assert.doesNotMatch(text, new RegExp(`\\d ${g}`)) }
+          if (!cost) { assert.doesNotMatch(text, /\$|标价|list price|相当于|还不到|not quite/); for (const g of goods) assert.ok(!text.includes(` ${g}`), text) }
         }
       }
     }
@@ -169,7 +184,7 @@ test('分享文案：照数据换说法，不合适的跳过', () => {
   }
   assert.equal(allOf(cheapOne, '1').length, 5)
   assert.equal(allOf(cheapOne, 'year').length, 5)
-  assert.match(lineOf(cheap, '1', 0), /还不到一杯咖啡/)
+  assert.match(lineOf(cheap, '1', 0), /还不到一个月 B站大会员/)
   // 选了过去的一天就写日期；一个 Token 都没用，只剩一句说得通的
   const past = { S: { range: 'day', day: day(1) } }
   for (const text of allOf(full, '1', past)) assert.doesNotMatch(text, /今天|今日/)
@@ -241,7 +256,7 @@ test('分享图：等价物名字再长，费用那行也不超出右边；放�
     useLang(lang)
     const R = report(every(40, 2e7))
     const d = ask(R, (r, k, p) => shareData(r, k, p, kind))
-    const sizes = GOODS_PRICE.flatMap((p) => [p, p * 1.44, p * 1.65]).map((usd) => {
+    const sizes = [1, 1.44, 2.65, 12].flatMap((n) => usdOf(lang, n)).map((usd) => {
       const [, size, body] = cardSvg(R, { ...d, usd, like: worth(usd) }, { cost: true }).match(/font-size="([\d.]+)"[^>]*>(\$[^<]*)</)
       assert.ok(em(body) * size <= 476, `${lang} ${kind}：${body} 宽 ${Math.round(em(body) * size)}`)
       assert.ok(size >= 16, `${body} 只剩 ${size}`)

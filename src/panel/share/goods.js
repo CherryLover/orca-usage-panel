@@ -1,151 +1,120 @@
 // ============================================================================
-//  等价物插画：120×120，圆底 + 一样东西。顺序和 insight.js 的 GOODS_PRICE、i18n 的 goods 一致
+//  等价物插画：日常物件（车船飞机在 rides.js）。120×120，圆底 + 一样东西
+//  只画这类东西的样子：不画标志、不写牌子、不画品牌角色。键见 shared/goods.js
 // ============================================================================
-import { area, disc, ink, oval, slab, spark, water } from './shapes.js'
+import { RIDES } from './rides.js'
+import { area, disc, ground, ink, oval, shrink, slab, water } from './shapes.js'
 
-const shade = (y, w) => area(oval(60, y, w, 5), '#17181b', 0.12)
-
-// [底色, 画法]
-const GOODS = [
-  // 咖啡
-  ['#f3dcc0', () => [
-    shade(94, 30), ink('M50 34q-5-6 0-12M62 34q-5-6 0-12', '#ffffff', 4), ink('M78 56q16-2 14 10t-18 12', '#b5603a', 6),
-    area('M32 48h48v20q0 24-24 24t-24-24z', '#d9774a'), area('M62 48h18v20q0 24-24 24q10-8 8-24z', '#b5603a'), area(oval(56, 48, 24, 6), '#f7ede0'),
-    area(oval(56, 48.6, 19, 4), '#5b3422'), area('M56 63q-8-8-10-1t10 13q12-6 10-13t-10 1z', '#ffe9d6')
+const THINGS = {
+  // 视频会员：播放窗口和飘过的弹幕
+  video: ['#d4ecfb', () => [
+    ground(94, 36), area(slab(17, 32, 86, 58, 8), '#2f3342'), area(slab(22, 37, 76, 41, 4), '#6fc3ea'), area('M22 78V66q16-12 32-3t26-5t18 2v18z', '#3f8fc4'),
+    ink('M30 45h17M68 43h22', '#ffffff', 4), ink('M52 52h24', '#ffe27a', 4), ink('M28 58h12M80 58h11', '#ffb3c6', 4), area('M54 60l14 8l-14 8z', '#ffffff'),
+    ink('M24 84h72', '#5b6172', 3), ink('M24 84h30', '#ff8fab', 3), area(disc(54, 84, 3.4), '#ffffff')
   ]],
-  // 电影票
-  ['#d9e4ff', () => [
-    shade(94, 34), area('M26 44l66-14l5 24l-4 1l1 6l4-1l5 24L37 98l-5-24l4-1l-1-6l-4 1z', '#4a62c9'), area('M26 44l66-14l2 9L28 53z', '#364aa6'),
-    ink('M76 38l12 50', '#ffffff', 2, .8), area(spark(56, 66, 13, 5.4, 5), '#ffe27a')
-  ]],
-  // 鲜花
-  ['#ffdfe2', () => [
-    shade(98, 22), ink('M60 62L52 90M60 62V92M60 62L68 90', '#4f8a5b', 4), area(disc(42, 44, 13), '#ff7d8b'), area(disc(42, 44, 6), '#ffd0d5'),
-    area(disc(78, 44, 13), '#ffb25c'), area(disc(78, 44, 6), '#ffe9c9'), area(disc(60, 32, 14), '#a58bff'), area(disc(60, 32, 6.5), '#e6dcff'),
-    area('M34 56q10 10 26 6q16 4 26-6L70 96H50z', '#ffffff'), area('M60 62q16 4 26-6L70 96H60z', '#e9dfe6'),
-    area('M50 76q10 6 21 0l-1 6q-10 5-19 0z', '#e0566a')
-  ]],
+  // 炸鸡套餐：纸盒里的鸡腿，前面两个蛋挞
+  meal: ['#ffe9c7', () => [
+    ground(95, 40), ink('M52 40L44 24M70 40l9-15', '#fff6e6', 6), area(disc(42, 22, 4), '#fff6e6'), area(disc(47, 20, 4), '#fff6e6'), area(disc(77, 21, 4), '#fff6e6'), area(disc(82, 24, 4), '#fff6e6'),
+    area('M38 58q-4-20 14-24q15 1 13 24z', '#c9742c'), area('M58 58q-2-21 13-23q16 3 12 23z', '#dd8c3d'), area('M66 41q4-4 9-2q-6 3-8 9z', '#f6bd74'), area(disc(47, 45, 1.8), '#8f4514'), area(disc(54, 51, 1.8), '#8f4514'),
+    area('M31 54h58l-6 38H37z', '#e2574c'), area('M64 54h25l-6 38H60z', '#c4453c'), area('M33 65h54l-1.6 10H34.6z', '#fff6e6'),
+    ...[27, 92].flatMap((x) => [area(`M${x - 13} 82h26l-4 13q-9 3-18 0z`, '#d99a4e'), area(oval(x, 82, 13, 4.6), '#f6cf86'), area(oval(x, 82, 9.6, 3), '#ffc736'), area(oval(x + 2, 82, 2.6, 1), '#b5611f')])
+  ], .95],
   // 火锅
-  ['#ffe0c2', () => [
-    shade(94, 34), ink('M44 30q-5-6 0-12M60 28q-5-6 0-12M76 30q-5-6 0-12', '#ffffff', 4), area(slab(20, 50, 12, 8, 3), '#3b2a2a'),
+  hotpot: ['#ffe0c2', () => [
+    ground(94, 34), ink('M44 30q-5-6 0-12M60 28q-5-6 0-12M76 30q-5-6 0-12', '#ffffff', 4), area(slab(20, 50, 12, 8, 3), '#3b2a2a'),
     area(slab(88, 50, 12, 8, 3), '#3b2a2a'), area('M28 48h64l-5 34q-1 10-12 10H45q-11 0-12-10z', '#4b3636'),
     area('M66 48h26l-5 34q-1 10-12 10H62q8-20 4-44z', '#352424'), area(oval(60, 48, 32, 10), '#e2574c'),
     area('M60 38a32 10 0 0 1 0 20q-5-10 0-20z', '#f7ede0'), area(oval(76, 48, 13, 6), '#f3c98a'), area(disc(42, 47, 4), '#ffb25c'),
     area(disc(49, 52, 3), '#7fae5a'), area(disc(70, 47, 3), '#ffffff'), area(disc(78, 50, 3), '#7fae5a')
   ]],
-  // 跑鞋
-  ['#d3f0e6', () => [
-    shade(90, 42), area('M22 48q8 6 17-2l5-4q10 18 30 22q22 3 24 16v2H22z', '#2fa58a'), area('M22 60q18 14 40 12t36 8v2H22z', '#1f7f6a'),
-    area(slab(19, 80, 82, 9, 4.5), '#ffffff'), ink('M50 54l9-6M57 60l8-7M65 64l6-7', '#ffffff', 3), ink('M30 66q14 6 28 0', '#ffe27a', 3.4)
+  // 仓储超市会员：会员卡和装满的购物车
+  club: ['#dbe6ff', () => [
+    ground(100, 38), '<g transform="rotate(-10 44 38)">', area(slab(17, 22, 50, 32, 5), '#2f5fb3'), area(slab(17, 29, 50, 6, 0.01), '#1f4486'), ink('M23 43h16M23 48h10', '#ffffff', 2.4), '</g>',
+    area(slab(48, 38, 20, 24, 2), '#d99a4e'), area(slab(55, 38, 5, 24, 0.01), '#f3dcc0'), area(slab(70, 30, 15, 32, 4), '#7fae5a'), area(slab(73, 25, 9, 7, 2), '#4f8a5b'), area(disc(91, 55, 8), '#ffb25c'),
+    ink('M25 56h10l9 32h48', '#51556a', 4), area('M37 60h66l-7 23H44z', '#ffffff'), ink('M52 61l3 21M66 61l1 21M80 61l-1 21M92 61l-4 21M40 70h59', '#aab2c1', 1.8), ink('M37 60h66l-7 23H44z', '#51556a', 2.6),
+    ...[51, 88].flatMap((x) => [area(disc(x, 95, 5), '#2b2e36'), area(disc(x, 95, 2), '#c3cad8')])
   ]],
-  // 降噪耳机
-  ['#dfe0ff', () => [
-    shade(98, 28), ink('M32 66V56a28 28 0 0 1 56 0v10', '#3b3f8f', 7), ink('M36 52a25 25 0 0 1 18-20', '#8f99ff', 3),
-    area(slab(24, 60, 18, 32, 8), '#5a62d6'), area(slab(78, 60, 18, 32, 8), '#454cb0'), area(slab(36, 62, 9, 28, 4.5), '#23265a'),
-    area(slab(75, 62, 9, 28, 4.5), '#23265a'), ink('M54 74v8M60 70v16M66 74v8', '#5a62d6', 3.6)
+  // 主题乐园：烟花下的城堡
+  castle: ['#2b2a5e', () => [
+    ...[[28, 34, '#ffb25c'], [93, 38, '#ff8fab'], [44, 18, '#8fd0ee']].map(([x, y, c]) => ink([0, 1, 2, 3, 4, 5, 6, 7].map((q) => { const a = (q * Math.PI) / 4; return `M${(x + 3.5 * Math.cos(a)).toFixed(1)} ${(y + 3.5 * Math.sin(a)).toFixed(1)}L${(x + 9 * Math.cos(a)).toFixed(1)} ${(y + 9 * Math.sin(a)).toFixed(1)}` }).join(''), c, 2)),
+    area(water(60, 60, 56, 92, 0, 1), '#4f8a5b'), area('M30 62h12v34H30zM78 62h12v34H78z', '#d3d9f2'), area('M42 66h36v30H42z', '#eef0fb'), area('M52 46h16v24H52z', '#ffffff'), area('M60 46h8v24h-8z', '#d3d9f2'),
+    area('M27 63l9-19l9 19zM75 63l9-19l9 19z', '#7a86e8'), area('M48 47l12-25l12 25z', '#a58bff'), area('M42 66v-5h5v5h6v-5h5v5h5v-5h5v5h5v-5h5v5z', '#eef0fb'),
+    ink('M60 22v-7M36 44v-5M84 44v-5', '#ffffff', 1.6), area('M60 14l8 2.5l-8 2.5z', '#ff7d8b'), area('M53 96V84a7 7 0 0 1 14 0v12z', '#5d3c6b'), area(slab(57.5, 52, 5, 8, 2.5), '#ffe27a'), area(slab(34, 70, 4, 7, 2), '#ffe27a'), area(slab(82, 70, 4, 7, 2), '#ffe27a')
   ]],
-  // 自行车
-  ['#fdebb5', () => [
-    shade(94, 42),
-    ...[36, 85].flatMap((x) => [ink(disc(x, 74, 17), '#3a4050', 4), ink(`M${x} 57v34M${x - 17} 74h34`, '#aeb6c6', 1.4), area(disc(x, 74, 3), '#3a4050')]),
-    ink('M36 74l14-26h27l-18 26zM50 48l9 26M85 74L75 40', '#e2574c', 4.4), ink('M75 40l10-3q5 0 4 5', '#3a4050', 4),
-    ink('M44 42h13M50 48l-1-6', '#3a4050', 4.4), area(disc(59, 74, 4.6), '#ffb25c')
+  // 耳机：打开的充电盒和一对耳机
+  earbuds: ['#cfd6fb', () => [
+    ground(99, 32), ...[[43, 1], [77, -1]].flatMap(([x, s]) => [area(slab(x - 4, 28, 8, 30, 4), '#ffffff'), area(oval(x + s * 3, 30, 11, 10), '#ffffff'), area(oval(x + s * 9.5, 31, 4, 5.6), '#3a4050'), ink(`M${x} 48v6`, '#c3cad8', 2)]),
+    area('M27 66q0-14 14-14h38q14 0 14 14v2H27z', '#e8ecf7'), area('M31 66q1-10 11-10h36q10 0 11 10z', '#aab2d6'), area('M27 66h66v12q0 19-19 19H46q-19 0-19-19z', '#ffffff'), area('M78 66h15v12q0 19-19 19h-8q14-6 12-31z', '#e1e6f3'), area(disc(60, 77, 2.4), '#7fd8a8'), ink('M27 66h66', '#c3cad8', 1.6)
   ]],
-  // 露营
-  ['#cdeedd', () => [
-    area(disc(86, 36, 9), '#ffe27a'), area('M6 78L40 38L58 60L72 44L114 76A56 56 0 0 1 6 78z', '#7bb894'), area('M40 38l9 11l-9 6l-8-7z', '#ffffff'),
-    area('M10 85q50-12 100 0A56 56 0 0 1 10 85z', '#4f8a5b'), area('M60 58L86 94H34z', '#f08a5d'), area('M60 58L86 94H66z', '#cf6a40'),
-    area('M60 70l9 24H51z', '#5d2c43'), ink('M60 58v-5', '#5d2c43', 2.6)
+  // 平板：支起来看剧，旁边一支笔
+  tablet: ['#ffdfe9', () => [
+    ground(94, 42), area(slab(15, 30, 80, 58, 7), '#2f3342'), area(slab(20, 35, 70, 48, 3), '#7a86e8'), area('M20 83V68q14-14 30-4t22-9t18 5v23z', '#4a57a3'), area(disc(76, 47, 6), '#ffe27a'),
+    area(disc(55, 58, 12), '#ffffff', .95), area('M51 51.5l11 6.5l-11 6.5z', '#4a57a3'), ink('M26 78h58', '#ffffff', 2.4, .5), ink('M26 78h20', '#ff8fab', 2.4),
+    '<g transform="rotate(16 100 62)">', area(slab(97, 34, 6, 50, 2), '#ffffff'), area('M97 84h6l-3 8z', '#c3cad8'), area(slab(97, 40, 6, 3, 0.01), '#c3cad8'), '</g>'
   ]],
   // 手机
-  ['#ffdccf', () => [
-    shade(100, 22), area(slab(39, 20, 42, 78, 8), '#2f3342'), area(slab(43, 25, 34, 68, 4), '#7a86e8'),
+  phone: ['#ffdccf', () => [
+    ground(100, 22), area(slab(39, 20, 42, 78, 8), '#2f3342'), area(slab(43, 25, 34, 68, 4), '#7a86e8'),
     area('M43 74q10-10 18-3t16-6v24q0 4-4 4H47q-4 0-4-4z', '#4a57a3'), area(disc(66, 44, 7), '#ffe27a'), area(slab(54, 27.5, 12, 3.6, 1.8), '#2f3342'),
     ink('M54 89h12', '#ffffff', 2)
   ]],
   // 笔记本电脑
-  ['#d6e8f5', () => [
-    shade(94, 42), area(slab(30, 32, 60, 44, 4), '#3a4050'), area(slab(34, 36, 52, 36, 1.5), '#7ab8ff'), area('M34 72V60q12-14 24-3t28-7v22z', '#4a80c0'),
+  laptop: ['#d6e8f5', () => [
+    ground(94, 42), area(slab(30, 32, 60, 44, 4), '#3a4050'), area(slab(34, 36, 52, 36, 1.5), '#7ab8ff'), area('M34 72V60q12-14 24-3t28-7v22z', '#4a80c0'),
     area(disc(74, 46, 5), '#fff0b8'), area('M20 80h80l-6 10H26z', '#c3cad8'), area('M20 78h80v4H20z', '#e8ecf4'), area(slab(51, 78, 18, 3, 1.5), '#8c95a8')
   ]],
-  // 相机
-  ['#e6dcf7', () => [
-    shade(93, 40), area(slab(24, 42, 72, 48, 7), '#3a3d4d'), area('M46 42l5-10h18l5 10z', '#51556a'), area(slab(24, 52, 72, 26, 0.01), '#7a5bc4'),
-    area(disc(60, 66, 20), '#ffffff'), area(disc(60, 66, 16), '#23253a'), area(disc(60, 66, 10), '#5b9cf5'), area(disc(56, 62, 3.6), '#ffffff', .85),
-    area(slab(30, 36, 11, 7, 2), '#e2574c'), area(disc(87, 47.5, 2.6), '#ffe27a')
+  // 人形机器人：打招呼
+  robot: ['#e4dcfa', () => [
+    ground(101, 28), ink('M40 52L26 40l2-15', '#8c95a8', 7), ink('M80 52l11 13l-3 13', '#8c95a8', 7), area(disc(28, 23, 5), '#3a4050'), area(disc(88, 80, 5), '#3a4050'),
+    ink('M52 74l-3 13v9M68 74l3 13v9', '#8c95a8', 8), area(slab(40, 94, 16, 7, 3.5), '#3a4050'), area(slab(65, 94, 16, 7, 3.5), '#3a4050'), area(disc(49.5, 86, 4), '#51556a'), area(disc(70.5, 86, 4), '#51556a'),
+    area('M39 48q0-5 5-5h32q5 0 5 5l-6 25q-1 4-5 4H50q-4 0-5-4z', '#e8ecf4'), area('M66 43h10q5 0 5 5l-6 25q-1 4-5 4h-7z', '#c6ccd8'), area(disc(41, 49, 6), '#51556a'), area(disc(79, 49, 6), '#51556a'), area(disc(60, 57, 5), '#5bb7d6'), area(disc(60, 57, 2.2), '#ffffff'),
+    area(slab(56, 36, 8, 9, 2), '#51556a'), area(slab(45, 14, 30, 25, 11), '#e8ecf4'), area(slab(49, 19, 22, 14, 7), '#23253a'), ink('M55 25v2.5M65 25v2.5', '#8fe6ff', 3)
   ]],
-  // 飞机
-  ['#c8e6fb', () => [
-    area(oval(36, 82, 18, 7), '#ffffff', .9), area(oval(50, 87, 20, 7), '#ffffff', .9), area(oval(86, 40, 12, 5), '#ffffff', .8),
-    area('M22 66L90 34q10-3 12 2t-6 10L34 78z', '#ffffff'), area('M34 78L96 46q7-5 6-10q6 8-6 16L40 80z', '#b9c7da'),
-    area('M56 56L34 34l8-3l32 16z', '#5b9cf5'), area('M64 62l4 32l7-4l6-38z', '#3f78cc'), area('M24 66l-8-14l7-2l12 11z', '#ff7d6b'),
-    ink('M88 40l4-1.6', '#3a4050', 3.4), ink('M70 50.5l12-5.6', '#7ab8ff', 2.6)
+  // 热狗
+  hotdog: ['#ffe3b0', () => [
+    ground(91, 40), '<g transform="rotate(-12 60 62)">', area(slab(17, 46, 86, 30, 15), '#c98a45'), area(slab(9, 50, 102, 18, 9), '#b5432f'), ink('M18 54h60', '#e0745c', 2.6), area('M16 64q44 7 88 0q2 21-18 21H34q-20 0-18-21z', '#eab46d'), area('M20 74q40 9 80 0q-4 11-14 11H34q-10 0-14-11z', '#d99a4e'),
+    ink('M19 60l7-6l7 7l7-7l7 7l7-7l7 7l7-7l7 7l7-7l7 7l7-7l5 5', '#ffd23f', 4.4), '</g>'
   ]],
-  // 摩托车
-  ['#ffe3c9', () => [
-    shade(95, 44),
-    ...[32, 89].flatMap((x) => [area(disc(x, 78, 16), '#2b2e36'), area(disc(x, 78, 8), '#c3cad8'), area(disc(x, 78, 3), '#2b2e36')]),
-    ink('M89 78L77 44l-8-4', '#8c95a8', 4.6), area('M46 74h28l4-14H42z', '#51556a'), area('M46 56q4-12 18-12h12l5 14q-16 8-35 4z', '#e2574c'),
-    area('M62 44h14l5 14q-8 4-16 5q3-10-3-19z', '#b83e36'), area('M18 54q14-4 30 0l2 7q-16 5-28 1z', '#3a4050'), ink('M36 80h32', '#c3cad8', 5),
-    area(disc(83, 50, 5), '#ffe27a')
+  // 整只烤鸡：黑色托盘
+  chicken: ['#ffe6bf', () => [
+    ground(95, 42), ink('M48 27q-5-6 0-12M62 24q-5-6 0-12M76 27q-5-6 0-12', '#ffffff', 4),
+    area('M24 74q-3-24 18-33q20-8 38 3q18 11 16 30z', '#c9742c'), area('M24 74q-3-24 18-33q9-4 18-3q-22 10-22 36z', '#dd8c3d'), area('M40 48q8-6 17-5q-9 4-13 11z', '#f6bd74', .9),
+    area('M66 74q-6-15 6-21q14-6 21 6q3 5 7 5q5-4 8 0q1 3-2 4q1 4-3 5q-4 0-5-4z', '#b5611f'), area('M71 70q-3-9 5-13q8-3 13 3', '#c9742c'), area(disc(36, 62, 1.6), '#8f4514'), area(disc(52, 53, 1.6), '#8f4514'), area(disc(63, 49, 1.4), '#8f4514'),
+    area('M14 72h92l-8 18q-2 5-8 5H30q-6 0-8-5z', '#2b2e36'), area(slab(11, 70, 98, 6, 3), '#3f434e'), ink('M31 84h40', '#565b68', 2.4), area('M22 70q4-7 10-3q5-4 9 3z', '#7fae5a')
   ]],
-  // 钢琴
-  ['#f6dfe6', () => [
-    shade(97, 36),
-    area(slab(28, 26, 64, 66, 4), '#4b3247'), area(slab(28, 26, 64, 7, 3), '#6d4a66'), area(slab(48, 37, 24, 15, 2), '#ffffff'),
-    ink('M52 42h16M52 47h11', '#a58bff', 2), area(slab(22, 58, 76, 16, 3), '#38232f'), area(slab(26, 62, 68, 10, 1), '#ffffff'),
-    ...[0, 1, 2, 3, 4, 5, 6, 7].map((q) => ink(`M${34.5 + q * 8.5} 62v10`, '#c9c3cc', 1)),
-    ...[0, 1, 3, 4, 5].map((q) => area(slab(32.5 + q * 8.5, 62, 4, 6, 0.6), '#2b1a24')),
-    area(slab(27, 74, 6, 20, 1), '#38232f'), area(slab(87, 74, 6, 20, 1), '#38232f'), area(slab(54, 88, 12, 4, 2), '#ffc04d')
+  // 音乐会员：唱片和音符
+  music: ['#d3f0dc', () => [
+    ground(98, 32), area(disc(52, 62, 33), '#2b2e36'), ink(disc(52, 62, 27), '#454a57', 1.6), ink(disc(52, 62, 21), '#454a57', 1.6), ink('M30 48a26 26 0 0 1 14-11', '#8c95a8', 3), area(disc(52, 62, 12), '#ffb25c'), area(disc(52, 62, 3), '#fff6e6'),
+    ink('M80 72V34l20-6v36', '#7a5bc4', 5), area('M80 34l20-6v9l-20 6z', '#7a5bc4'), area(oval(74, 73, 8, 6), '#7a5bc4'), area(oval(94, 65, 8, 6), '#7a5bc4')
   ]],
-  // 小汽车
-  ['#ffe9b8', () => [
-    shade(88, 44), area('M14 80V68q0-6 8-8l12-3l12-15q3-4 9-4h18q6 0 10 4l13 15l8 2q6 2 6 9v12z', '#e2574c'), area('M14 72h96v8H14z', '#b83e36'),
-    area('M42 57l9-11q2-2 5-2h4v13zM64 44h9q3 0 5 2l9 11H64z', '#cdeaf7'), area(disc(34, 80, 10), '#2b2e36'), area(disc(34, 80, 4.4), '#c3cad8'),
-    area(disc(88, 80, 10), '#2b2e36'), area(disc(88, 80, 4.4), '#c3cad8'), area(slab(104, 64, 6, 5, 2), '#ffe27a'), ink('M66 62h7', '#ffffff', 2.4)
+  // 影视会员：屏幕和爆米花
+  film: ['#ffd9d2', () => [
+    ground(97, 40), area(slab(14, 26, 74, 50, 5), '#2b2e36'), area(slab(18, 30, 66, 42, 2.5), '#4b3a7a'), area('M18 72V60q18-13 34-3t32-9v24z', '#2f2356'), area(disc(36, 43, 6), '#ffe27a'), ink('M51 76v10M36 88h30', '#51556a', 4),
+    ...[[73, 56, 7], [83, 51, 8], [94, 55, 7], [88, 60, 7], [78, 61, 6]].map(([x, y, r]) => area(disc(x, y, r), '#fff3c4')), area(disc(81, 52, 2.4), '#f3cf6a'), area(disc(92, 57, 2.4), '#f3cf6a'),
+    area('M64 62h39l-5 35H69z', '#ffffff'), area('M64 62h8l3 35h-6zM80 62h8l-1 35h-6zM96 62h7l-5 35h-5z', '#e2574c')
+  ], .92],
+  // 大水杯：带把手和吸管
+  tumbler: ['#dcefd9', () => [
+    ground(102, 22), ink('M65 34l5-20h9', '#ffffff', 4.6), ink('M78 44h12q5 0 5 5v12q0 5-5 6l-13 2', '#c25a78', 6.6), area('M35 40h46l-5 34q-1 3-2 6l-1 17q0 4-4 4H47q-4 0-4-4l-1-17q-1-3-2-6z', '#f29bb2'), area('M66 40h15l-5 34q-1 3-2 6l-1 17q0 4-4 4h-9q7-30 6-61z', '#dc7d98'),
+    area(slab(32, 31, 52, 11, 4), '#ffd9e3'), area(slab(32, 37, 52, 5, 2), '#e9a9bc'), ink('M43 50l3 26', '#ffffff', 3, .7), ink('M42.5 80h31', '#c25a78', 1.6)
   ]],
-  // 环球
-  ['#cfe3ff', () => [
-    area(disc(60, 62, 32), '#4a8fe0'), area('M36 41q10-10 22-10q6 6-2 12t-6 12q-8 6-12 2t-9 1q0-10 7-17z', '#6fbf7f'),
-    area('M66 54q12-6 25 2q2 14-6 24q-8 4-10-6t-9-8q-6-6 0-12z', '#6fbf7f'), area('M40 72q10-2 14 6t-2 15q-12-4-17-14z', '#6fbf7f'),
-    area('M60 30a32 32 0 0 1 0 64q22-14 22-32t-22-32z', '#1d3f78', .16), ink('M18 76q30 26 66 0t18-44', '#ffffff', 2.6),
-    area('M108 22l-17 7l6 3l1 7z', '#e2574c')
+  // 白色低帮球鞋
+  sneaker: ['#c4daf5', () => [
+    ground(93, 44), area('M17 74V46q0-6 6-7q10 5 20-3l6-2q9 19 28 25q24 3 27 16v7H17z', '#ffffff'), area('M17 74V60q11 4 20 0q8 12 26 13h41v9H17z', '#e3e9f3'), area('M76 59q25 2 28 16l-25-2q-4-7-3-14z', '#f4f7fb'), ink('M76 59q-1 8 4 14', '#c3cad8', 1.6),
+    ink('M46 45l10-5M50 51l10-5M55 57l10-6', '#8c95a8', 2.8), ink('M17 60q11 4 20 0q8 12 26 13', '#c3cad8', 1.6), ...[[84, 64], [89, 66.5], [84, 69], [90, 71]].map(([x, y]) => area(disc(x, y, 1.1), '#aab2c1')),
+    area(slab(14, 78, 94, 12, 5), '#ffffff'), ink('M18 84h86', '#c3cad8', 1.8), ink('M23 41q9 4 18-2', '#aab2c1', 2)
   ]],
-  // 房车
-  ['#d5efdf', () => [
-    shade(90, 46), area('M16 40q0-6 6-6h58q8 0 13 8l11 18q2 3 2 7v15H16z', '#ffffff'), area('M16 62h89q1 2 1 5v15H16z', '#3f9d78'),
-    area('M80 42h5q4 0 6 4l7 12H80z', '#8fd0ee'), area(slab(24, 42, 22, 14, 2.5), '#8fd0ee'), area(slab(54, 41, 18, 40, 2), '#e3e8ee'),
-    area(slab(57, 45, 12, 12, 1.5), '#8fd0ee'), area('M22 34h28l-3-6H25z', '#ffb25c'), area(disc(34, 82, 9.5), '#2b2e36'), area(disc(34, 82, 4), '#c3cad8'),
-    area(disc(88, 82, 9.5), '#2b2e36'), area(disc(88, 82, 4), '#c3cad8')
-  ]],
-  // 帆船
-  ['#c5ebf5', () => [
-    area(disc(88, 34, 8), '#ffe27a'), area(water(60, 60, 56, 82, 4, 5), '#3f8fc4'), area('M57 20v52H28q22-20 29-52z', '#ffffff'),
-    area('M62 28q22 18 26 44H62z', '#e2574c'), ink('M59.5 18v62', '#5d3c2c', 3), area('M24 77h74q-6 15-18 15H42q-12 0-18-15z', '#7a4a34'),
-    area('M24 77h74l-2 5H26z', '#a06a4a'), area(water(60, 60, 56, 91, 3, 6), '#2f76ab')
-  ]],
-  // 太空
-  ['#1f1d4d', () => [
-    ...[[26, 40], [92, 48], [84, 24], [36, 84], [96, 80]].map(([x, y]) => area(spark(x, y, 4, 1.4, 4), '#ffffff')),
-    area('M9 84a56 56 0 0 0 102 0q-50-22-102 0z', '#4a8fe0'), area('M30 94q16-10 30-4t26-4q6 6-2 12q-24 14-54-4z', '#6fbf7f'),
-    area('M52 74h16l-8 18z', '#ffb25c'), area('M56 74h8l-4 10z', '#fff0b8'), area('M46 58l-9 18l12-4zM74 58l9 18l-12-4z', '#e2574c'),
-    area('M60 18q18 16 14 56H46q-4-40 14-56z', '#ffffff'), area('M60 18q18 16 14 56H62q6-30-2-56z', '#d3d9e8'),
-    area('M60 18q8 7 11.5 18h-23q3.5-11 11.5-18z', '#e2574c'), area(disc(60, 48, 7.5), '#3a4050'), area(disc(60, 48, 5), '#7ab8ff')
-  ]],
-  // 海边小屋
-  ['#ffe3c2', () => [
-    area(disc(28, 36, 9), '#ffb25c'), area(water(60, 60, 56, 74, 3, 5), '#4aa6cf'), area(water(60, 60, 56, 88, 0, 1), '#f3cf95'),
-    area('M34 88V56h50v32z', '#ffffff'), area('M64 88V56h20v32z', '#dfe4ec'), area('M26 58l33-26l33 26z', '#e2574c'), area('M59 32l33 26H66z', '#b83e36'),
-    area(slab(42, 64, 13, 12, 1.5), '#8fd0ee'), area(slab(67, 66, 11, 22, 1.5), '#a0623c'), ink('M48.5 64v12M42 70h13', '#ffffff', 1.6),
-    ink('M98 90q2-16-2-28', '#8a5a3c', 4), area('M96 62q-12-8-16 3q8-4 16-3q-6-12 4-15q0 8-4 15q10-8 15 0q-7 0-15 0z', '#4f9a62')
-  ]],
-  // 小岛
-  ['#bfe9f2', () => [
-    area(disc(86, 36, 9), '#ffe27a'), area(oval(32, 38, 12, 5), '#ffffff', .9), area(water(60, 60, 56, 74, 3, 6), '#3f9dc4'),
-    area('M24 82q12-20 36-20t38 20q-38 12-74 0z', '#f3cf95'), area('M38 74q8-12 24-12t26 12q-24 6-50 0z', '#6fbf7f'), ink('M58 68q4-18-3-32', '#8a5a3c', 5),
-    area('M55 36q-16-12-25 3q12-5 25-3zM55 36q-14 0-15 16q7-10 15-16zM55 36q2-18 18-15q-9 5-18 15zM55 36q18-8 24 8q-11-8-24-8z', '#3f8a55'),
-    area(disc(54, 40, 3), '#7a4a34'), area(disc(59, 41, 3), '#7a4a34'), ink('M28 92q8-4 16 0t16 0t16 0', '#ffffff', 2, .7)
+  // 掌机：两边的手柄能拆
+  handheld: ['#d8d9f7', () => [
+    ground(88, 46), area(slab(30, 38, 60, 44, 2), '#23252c'), area(slab(34, 42, 52, 36, 1.5), '#7ecbb0'), area('M34 78V68q12-9 22-2t30-7v19z', '#3f9d78'), area(disc(74, 51, 4.6), '#ffe27a'), area(slab(47, 58, 7, 9, 2), '#e2574c'), area(disc(50.5, 55.5, 3.6), '#ffd0b0'), ink('M58 60h12', '#ffffff', 3),
+    area('M29 38v44h-7q-12 0-12-12V50q0-12 12-12z', '#51556a'), area('M91 38v44h7q12 0 12-12V50q0-12-12-12z', '#51556a'), area(disc(20, 50, 5), '#23252c'), area(disc(20, 50, 2.6), '#8c95a8'), area(disc(100, 69, 5), '#23252c'), area(disc(100, 69, 2.6), '#8c95a8'),
+    ink('M20 65v9M15.5 69.5h9', '#e8ecf4', 3), ...[[100, 46], [100, 55], [95.5, 50.5], [104.5, 50.5]].map(([x, y]) => area(disc(x, y, 2), '#e8ecf4'))
   ]]
-]
+}
 
-export const goodArt = (i) => area(disc(60, 60, 56), GOODS[i][0]) + GOODS[i][1]().join('')
+const GOOD_ART = { ...THINGS, ...RIDES }
+// [底色, 画法, 缩放]：长的东西缩一点，不伸出圆外
+export function goodArt(key) {
+  const [paper, draw, k = 1] = GOOD_ART[key]
+  return area(disc(60, 60, 56), paper) + (k === 1 ? draw().join('') : shrink(k, 60, 64, draw()))
+}
