@@ -77,7 +77,7 @@ test('升级以后提示自己消失', async () => {
 function worker(latest, summary) {
   const store = { 'prices.fetched': { at: Date.now(), tables: {} } }
   const handlers = {}
-  const w = start({ log() {}, events: { on() {} }, panels: { handle: (n, fn) => { handlers[n] = fn }, post() {} },
+  const w = start({ log() {}, events: { on() {} }, commands: { register() {} }, panels: { handle: (n, fn) => { handlers[n] = fn }, post() {} },
     host: { call: async (m, p = {}) => { if (m === 'storage.get') return { value: store[p.key] ?? null }; if (m === 'storage.set') store[p.key] = structuredClone(p.value); return {} } } },
   { discover: async () => [{ id: 'local', name: 'demo-pc', kind: 'local' }], collectLocal: async () => summary, latestTag: latest })
   return { w, store, get: () => handlers['usage.get']({}) }

@@ -84,7 +84,7 @@ const old = () => ({ machine: {}, orca: { catalog: {} }, providers: { claude: { 
 
 function boot(o, collectLocal) {
   const handlers = {}
-  const w = start({ ...o, log() {}, events: { on() {} }, panels: { handle: (n, fn) => { handlers[n] = fn }, post() {} } }, { discover: async () => [{ id: 'local', name: 'x', kind: 'local' }], collectLocal })
+  const w = start({ ...o, log() {}, events: { on() {} }, commands: { register() {} }, panels: { handle: (n, fn) => { handlers[n] = fn }, post() {} } }, { discover: async () => [{ id: 'local', name: 'x', kind: 'local' }], collectLocal })
   const get = () => handlers['usage.get']()
   return { w, handlers, get, settled: async () => { const r = await get(); return r.syncedAt && !r.syncing } }
 }

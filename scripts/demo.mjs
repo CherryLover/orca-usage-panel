@@ -82,7 +82,7 @@ mkdirSync(root + '.orca/demo', { recursive: true })
 const PAGES = { main: null, activity: '[data-v=activity]', quota: '[data-v=quota]', share: '[data-act=share]', settings: '[data-v=settings]' }
 for (const lang of ['en', 'zh']) for (const [name, press] of Object.entries(PAGES)) {
   seed = 7
-  const res = JSON.stringify({ report: report(DEMO[lang]), unit: 'tok', syncing: false, syncedAt: Date.now(), lang, care: true, alerts: { at: '80', bar: 'near', told: [], news: false }, shareName: 'alex' })
+  const res = JSON.stringify({ report: report(DEMO[lang]), unit: 'tok', syncing: false, syncedAt: Date.now(), lang, care: true, alerts: { at: '80', told: [], news: false }, shareName: 'alex' })
   const inj = `<script>globalThis.__PREVIEW__=async(n)=>n==="usage.get"?${res}:n==="prices.status"?{fetchedAt:Date.now()}:{};</script>`
   const after = press ? `<script>setTimeout(()=>document.querySelector('${press}').click(),300)</script>` : ''
   writeFileSync(root + `.orca/demo/${name}.${lang}.html`, html.replace('<main id="app">', () => inj + '<main id="app">').replace('</body>', after + '</body>').replace('<html lang="en">', '<html lang="en" class="dark">'))

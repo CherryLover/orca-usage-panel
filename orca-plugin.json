@@ -63,6 +63,10 @@
         "id": "toggleSidebar",
         "title": "Multi-Machine Usage: show or hide the right sidebar",
         "action": "sidebar.right.toggle"
+      },
+      {
+        "id": "openPanel",
+        "title": "Multi-Machine Usage: open the panel"
       }
     ],
     "statusBarItems": [
@@ -71,14 +75,7 @@
         "text": "Today —",
         "icon": "bar-chart-3",
         "tooltip": "Multi-Machine Usage",
-        "command": "toggleSidebar"
-      },
-      {
-        "id": "limit",
-        "text": "Limit",
-        "icon": "gauge",
-        "tooltip": "Multi-Machine Usage: the limit with the least left",
-        "command": "toggleSidebar"
+        "command": "openPanel"
       }
     ],
     "events": [

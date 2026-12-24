@@ -23,7 +23,7 @@ const S = {
   sync: { syncing: false, machines: [], syncedAt: null }, showStrip: false, historyError: false,
   editing: null, priceDiff: null, priceStatus: null,
   reading: false, about: {}, update: null, linkFailed: '', // reading：插件刚启动，这一轮还没读完
-  alerts: { at: '80', bar: 'near', told: [], news: false }, alertTest: null,
+  alerts: { at: '80', told: [], news: false }, alertTest: null,
   care: true, share: null, shareName: '', // share 不为空就是分享弹层开着
   lang: 'auto' // auto 跟随 Orca；worker 存着正本（状态栏也要用），本地记一份免得打开时闪一下
 }
@@ -102,7 +102,6 @@ const ACTIONS = {
   lang: (v) => { S.lang = v; request('lang.set', { lang: v }) },
   care: (v) => { S.care = v === 'on'; request('care.set', { on: S.care }) },
   alertAt: (v) => { S.alerts = { ...S.alerts, at: v }; request('alerts.set', { at: v }) },
-  barWhen: (v) => { S.alerts = { ...S.alerts, bar: v }; request('barLimit.set', { when: v }) },
   alertTry: async () => {
     S.alertTest = { busy: true }
     render()

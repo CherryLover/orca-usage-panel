@@ -1,6 +1,6 @@
 # orca-usage-panel · Multi-Machine Usage（多设备用量）
 
-Orca 插件：把本机和用户开启的远程设备的 Token 用量合进右侧边栏一个面板，状态栏显示今天的量和最紧的额度，额度快用完时发通知。
+Orca 插件：把本机和用户开启的远程设备的 Token 用量合进右侧边栏一个面板，状态栏显示今天的量、悬停看各家额度，额度快用完时发通知。
 
 ## 核心原则
 
@@ -46,7 +46,8 @@ worker (Orca 主机, Node 24)
   ├─ history.mjs    各机「天 × 小时 × provider × 模型」「天 × 项目」并进历史；报表读的是历史 ∪ 这次读到的
   ├─ quota-history.mjs  每个额度窗口按期记最高百分比，留 12 期
   ├─ alerts.mjs     额度提醒：读数 → 归到某一期 → 说过没有 → 夜里等不等 → 合成一条通知
-  ├─ limit-bar.mjs  状态栏的额度：所有设备里剩得最少的一个（Orca 限制：文字 64、提示 256 字符，提示里的换行会变成空格）
+  ├─ today-tip.mjs  状态栏「今日」的悬停提示：用量 · 各设备 · 各家额度（Orca 限制：256 字符的一行纯文字，不折行、不能换样式）
+  ├─ open-panel.mjs 点「今日」：用 `orca plugin open` 切到我们的面板（插件接口里没有这个，也不为它多要权限）
   ├─ clipboard.mjs  分享图：面板分片送来 PNG → 临时文件 → 系统自带命令放进剪贴板
   ├─ prices.mjs     手动 > 官网(Anthropic/OpenAI/Google/DeepSeek) > LiteLLM/models.dev > 内置快照
   ├─ updates.mjs    每 6 小时问一次 GitHub 有没有新的正式版；只提醒，不下载；地址自己拼，不用返回里的
@@ -60,7 +61,7 @@ panel (iframe)      只做展示与筛选，plugin.request / plugin.on 和 worke
 ## 目录
 
 ```
-orca-plugin.json        清单：trusted-worker；storage:own、agent:read、notifications:show；两个状态栏项 today / limit
+orca-plugin.json        清单：trusted-worker；storage:own、agent:read、notifications:show；一个状态栏项 today
 CONTRIBUTING.md         给外部贡献者的规则；.github/ISSUE_TEMPLATE 两个模板（保留空白 issue，面板的「反馈」用它预填）
 scripts/build.mjs       采集端打包成 src/worker/collector.cjs（明文，送去远程时才压缩）；面板内联成 panel/index.html
 src/collect/            在每台机器上跑；只用 Node 内置模块
@@ -88,7 +89,8 @@ src/worker/
   history.mjs           历史：分组、合并、按月读写
   quota-history.mjs     额度的历史（storage: quota）
   alerts.mjs            额度提醒的规则、措辞和发送（storage: alerts、alertAt）
-  limit-bar.mjs         状态栏额度的文字、颜色、提示
+  today-tip.mjs         状态栏「今日」的悬停提示
+  open-panel.mjs        点「今日」打开面板
   clipboard.mjs         图片进系统剪贴板（osascript / powershell / wl-copy、xclip）
   storage.mjs           插件存储：单 key 限 256 KB，超过 16 KB 就 gzip、还大就分片，两组轮换保证写断了也不丢
   updates.mjs           新版本提醒（storage: update）；跟着 15 分钟的同步节拍问，到没到点自己看
@@ -99,7 +101,7 @@ src/panel/              构建时按 build.mjs 里的顺序拼成一个脚本，
   core/                 不认识具体页面：format 格式、model 数据运算、insight 结论/等价物/关怀该说哪句、dom 修补 + 数字滚动 + 悬停详情
   views/                页签和设置：frame 外壳与小件、filters 筛选区、overview、activity、sessions、quota、settings、main 组装
   share/                shapes 画图小件、goods + rides 等价物插画（日常物件 / 车船飞机）、care 5 张关怀、card 分享图 SVG、dialog 弹层、挑哪句文案、文案长度、deliver 送出去
-test/                   units（解析、分页、费用）+ readers（dsh、Claude 去重、漏统计提示、DeepSeek 价格）+ opencode（新旧表、-wal、分叉、读取失败）+ history（历史）+ quota（额度白名单）+ alerts（额度提醒、状态栏额度、两项设置）+ clipboard（剪贴板）+ limits（存储 / 应答 / 分页上限）
+test/                   units（解析、分页、费用）+ readers（dsh、Claude 去重、漏统计提示、DeepSeek 价格）+ opencode（新旧表、-wal、分叉、读取失败）+ history（历史）+ quota（额度白名单）+ alerts（额度提醒、状态栏提示、点击打开面板）+ clipboard（剪贴板）+ limits（存储 / 应答 / 分页上限）
                         + views（结论、关怀、年历、额度页、分享）+ panel（运行面板成品、模拟点击）+ i18n（中英文案一致、不漏翻）
                         + startup（启动时的读取状态、反馈链接）+ updates（新版本提醒、GitHub 入口）+ consent（远程默认关闭）+ build（提交的产物和源码一致）+ e2e（假宿主，真采集，真 sh 通道）
 .gstack/pregate.json     提交前检查：src/panel 挪走的旧文件由哪些测试接着守

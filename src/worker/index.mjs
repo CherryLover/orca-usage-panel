@@ -2,7 +2,7 @@
 //  Worker 组合根：唯一同时认识 Orca 和采集/报表的文件
 //
 //    发现设备 → 本机直接采集 / 远程经 Orca 终端采集 → 按天的数字并进历史，摘要存一份（连不上时用上次的）
-//      → 按价格表算费用 → 面板请求时给数据集，状态栏显示今天的量和最紧的额度 → 额度快用完时发通知
+//      → 按价格表算费用 → 面板请求时给数据集，状态栏显示今天的量，悬停看各家额度 → 额度快用完时发通知
 //
 //  触发：启动时一次、之后每 15 分钟一次、面板点刷新、本机 agent 跑完一轮（只刷本机）
 //
@@ -11,26 +11,26 @@
 import { readFileSync } from 'node:fs'
 import { userInfo } from 'node:os'
 import { LANGS, WORDS, langOf } from '../shared/i18n.js'
-import { ALERT_AT, BAR_WHEN, readingsOf } from '../shared/limits.js'
+import { ALERT_AT, readingsOf } from '../shared/limits.js'
 import { collect } from '../collect/main.mjs'
 import { cliRun } from '../collect/orca-cli.mjs'
 import { createAlerts } from './alerts.mjs'
 import { cliTransport, collectRemote, firstWorktree } from './channel.mjs'
 import { createClipboard } from './clipboard.mjs'
 import { createHistory } from './history.mjs'
-import { DOT, fit, limitBar, perProvider, shortLeft } from './limit-bar.mjs'
 import { discoverMachines, localMachine } from './machines.mjs'
+import { createOpener } from './open-panel.mjs'
 import { createPriceBook } from './prices.mjs'
 import { mergeQuota } from './quota-history.mjs'
 import { buildReport, providerName } from './report.mjs'
 import { createPacker } from './rpc.mjs'
 import { storage } from './storage.mjs'
+import { todayTip } from './today-tip.mjs'
 import { createUpdates, latestTag } from './updates.mjs'
 
 const SYNC_MS = 15 * 60 * 1000
 const AGENT_SETTLE_MS = 5000
 const STATUS_ID = 'today'
-const LIMIT_ID = 'limit'
 const NEWS = 'alerts' // 更新后第一次打开要说的新功能；看过就记下这个名字
 const NAME_MAX = 24
 
@@ -219,21 +219,7 @@ export function start(orca, deps = DEFAULTS) {
   // 界面语言：worker 自己问不到 Orca 的语言，由面板打开时报上来；还没打开过就先用系统的
   const lang = async () => langOf(await store.get('lang'), (await store.get('locale')) || Intl.DateTimeFormat().resolvedOptions().locale)
 
-  const statusBar = () => Promise.all([todayBar(), limitItem()])
-
-  const barWhen = async () => { const v = await store.get('barWhen'); return BAR_WHEN.includes(v) ? v : 'near' }
-
-  async function limitItem() {
-    try {
-      const { readings, W, nameOf } = await limits()
-      const patch = state.fresh ? limitBar(W, readings, { now: now(), when: await barWhen(), at: await alerts.level(), nameOf }) : { visible: false } // 还没读完，上次的数字先不摆出来
-      await orca.host.call('statusBar.update', { id: LIMIT_ID, ...patch })
-    } catch (e) {
-      orca.log(`Status bar update failed: ${e.message}`)
-    }
-  }
-
-  async function todayBar() {
+  async function statusBar() {
     try {
       const W = WORDS[await lang()]
       const r = await report()
@@ -247,17 +233,13 @@ export function start(orca, deps = DEFAULTS) {
       const tok = per.reduce((a, x) => a + x.tok, 0)
       const usd = per.reduce((a, x) => a + x.usd, 0)
       if (!tok && !state.fresh) return // 还没读完，别先报一个 0
-      // 提示只有一行、最多 256 字符：放不下就从用得最少的设备开始省略，额度留着
-      const { readings } = await limits()
-      const left = perProvider(readings).map((r) => shortLeft(W, providerName(r.p), r.w))
-      const tail = left.length ? W.barLimits(left).slice(0, 120) : ''
+      const { readings, nameOf } = await limits()
       const lines = per.length > 1 || per.some((x) => x.status === 'error') ? per.sort((a, b) => b.tok - a.tok).map((x) => `${x.name} ${short(x.tok)}${x.status === 'error' ? ` ${W.barStale}` : ''}`) : []
-      const head = fit([W.barTip(short(tok), `$${usd.toFixed(2)}`), ...lines], 256 - (tail ? tail.length + DOT.length : 0))
       await orca.host.call('statusBar.update', {
         id: STATUS_ID,
         text: W.barToday(unit === 'usd' ? `≈$${Math.round(usd)}` : short(tok)),
         tone: per.some((x) => x.status === 'error') ? 'warning' : 'neutral',
-        tooltip: [head, tail].filter(Boolean).join(DOT)
+        tooltip: todayTip(W, W.barTip(short(tok), `$${usd.toFixed(2)}`), lines, state.fresh ? readings : [], { now: now(), nameOf }) // 还没读完，上次的额度先不摆出来
       })
     } catch (e) {
       orca.log(`Status bar update failed: ${e.message}`)
@@ -273,13 +255,12 @@ export function start(orca, deps = DEFAULTS) {
     return pack({
       report: state.ready ? await report() : null, fresh: state.fresh, about: { ...ABOUT, orca: state.orcaVersion }, update: await updates.found(), syncing: state.syncing, syncedAt: state.syncedAt, historyError: state.historyError,
       unit: (await store.get('unit')) || 'tok', lang: (await store.get('lang')) || 'auto', care: (await store.get('care')) !== false,
-      alerts: { at: await alerts.level(), bar: await barWhen(), told: await alerts.told(), news: state.ready && (await store.get('news')) !== NEWS }, shareName: (await store.get('shareName')) ?? userName()
+      alerts: { at: await alerts.level(), told: await alerts.told(), news: state.ready && (await store.get('news')) !== NEWS }, shareName: (await store.get('shareName')) ?? userName()
     })
   })
   orca.panels.handle('lang.set', async ({ lang }) => { await store.set('lang', LANGS.includes(lang) ? lang : 'auto'); statusBar(); orca.panels.post('usage.changed', { at: Date.now() }); return { ok: true } })
   orca.panels.handle('care.set', async ({ on }) => { await store.set('care', on !== false); return { ok: true } })
-  orca.panels.handle('alerts.set', async ({ at }) => { if (ALERT_AT.includes(at)) await alerts.set(at, await limits()); limitItem(); return { ok: true } })
-  orca.panels.handle('barLimit.set', async ({ when }) => { if (BAR_WHEN.includes(when)) await store.set('barWhen', when); limitItem(); return { ok: true } })
+  orca.panels.handle('alerts.set', async ({ at }) => { if (ALERT_AT.includes(at)) await alerts.set(at, await limits()); return { ok: true } })
   orca.panels.handle('alerts.test', async () => {
     try { const r = await alerts.send(WORDS[await lang()].limits.test); return { ok: !(r && r.delivered === false) } } catch (e) { orca.log(`Couldn't show a notification: ${e.message}`); return { ok: false } }
   })
@@ -311,6 +292,8 @@ export function start(orca, deps = DEFAULTS) {
   orca.panels.handle('prices.apply', async () => { await prices.apply(); statusBar(); orca.panels.post('usage.changed', { at: Date.now() }); return { ok: true } })
   orca.panels.handle('prices.discard', async () => { prices.discard(); return { ok: true } })
   orca.panels.handle('prices.set', async ({ model, price }) => { await prices.setManual(model, price || null); statusBar(); orca.panels.post('usage.changed', { at: Date.now() }); return { ok: true } })
+
+  orca.commands.register('openPanel', deps.openPanel || createOpener({ log: (m) => orca.log(m) }))
 
   // ---------------------------------------------------------------- 事件 ----
   try {

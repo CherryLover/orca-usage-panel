@@ -21,7 +21,7 @@ function setup({ stored = {}, collectLocal = async () => summary(0, 0), broken =
   const events = []
   const bars = []
   const worker = start({
-    log() {}, events: { on() {} },
+    log() {}, events: { on() {} }, commands: { register() {} },
     panels: { handle: (n, fn) => { handlers[n] = fn }, post: (e, p) => { posts.push(e); events.push([e, p]); onPost && onPost(e, p) } },
     host: { call: async (m, p = {}) => {
       if (m === 'statusBar.update' && p.id === 'today') { onStatusBar && await onStatusBar(p); bars.push(p.text) }

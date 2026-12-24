@@ -1,4 +1,4 @@
-// 额度提醒和状态栏的额度：假时钟、虚构读数。每条规则一个用例
+// 额度提醒和状态栏的提示：假时钟、虚构读数。每条规则一个用例
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { mainView } from '../src/panel/views/main.js'
@@ -8,7 +8,8 @@ import { DAY, HOUR, readingsOf, windowKey } from '../src/shared/limits.js'
 import { useLang, WORDS } from '../src/shared/i18n.js'
 import { createAlerts, quietHours } from '../src/worker/alerts.mjs'
 import { start } from '../src/worker/index.mjs'
-import { fit, limitBar } from '../src/worker/limit-bar.mjs'
+import { createOpener, pluginKey } from '../src/worker/open-panel.mjs'
+import { todayTip, widthOf } from '../src/worker/today-tip.mjs'
 import { buildReport, providerName } from '../src/worker/report.mjs'
 
 process.env.TZ = 'UTC'
@@ -305,48 +306,64 @@ test('没计入的设备和来源不提醒', async () => {
   assert.deepEqual(await x.see({ b: codex(82) }), [])
 })
 
-// ---------------------------------------------------------------- 状态栏 ----
+// ---------------------------------------------------------------- 状态栏「今日」的提示 ----
+const G = '\u2003·\u2003'
 const read = (machines) => readingsOf(Object.entries(machines).map(([id, ps]) => ({ id, summary: { quota: { items: Object.entries(ps).map(([provider, [windows, ago = 0]]) => ({ provider, status: 'ok', updatedAt: T0 - ago, windows })) } } })), {}, T0)
-const bar = (machines, { when = 'near', at = '80', lang = 'zh' } = {}) => limitBar(WORDS[lang], read(machines), { now: T0, when, at, nameOf: providerName })
+const tip = (machines, { lang = 'zh', head = '今天 18.3M，约 $17.91', list = ['build-mini 12.1M', 'desktop 6.2M'] } = {}) => todayTip(WORDS[lang], head, list, read(machines), { now: T0, nameOf: providerName })
+const limitsOf = (machines, lang) => tip(machines, { lang, head: '-', list: [] }).split(G)[1]
 
-test('状态栏：各种状态的文字、颜色和提示（中英文）', () => {
-  const claude = (u = 52) => [[win('weekly', u, T0 + 61 * HOUR)]]
-  const near = { a: { claude: claude(), codex: [[win('weekly', 82, RESET)]] } }
-  assert.deepEqual(bar(near), { visible: true, tone: 'warning', text: 'Codex 剩 18%', tooltip: 'Codex 本周还剩 18%，周日 12:40 重置 · 照现在的速度周五 15 点左右用完 · Claude 剩 48%' })
-  assert.deepEqual(bar(near, { lang: 'en' }), { visible: true, tone: 'warning', text: 'Codex 18% left', tooltip: 'Codex has 18% left this week, resets Sun 12:40 · Runs out around Fri 15:00 at this pace · Claude 48% left' })
-  const plenty = { a: { claude: claude(), codex: [[win('weekly', 40, RESET)]] } }
-  assert.deepEqual(bar(plenty), { visible: false })
-  assert.deepEqual(bar(plenty, { when: 'always' }), { visible: true, tone: 'neutral', text: 'Claude 剩 48%', tooltip: 'Claude 本周还剩 48%，周日 05:40 重置 · 照现在的速度重置时大约用到 82% · Codex 剩 60%' })
-  const full = { a: { claude: claude(), codex: [[win('weekly', 100, RESET)]] } }
-  assert.deepEqual(bar(full), { visible: true, tone: 'danger', text: 'Codex 用完，周日重置', tooltip: 'Codex 本周的额度用完了，周日 12:40 重置 · Claude 剩 48%' })
-  assert.equal(bar(full, { lang: 'en' }).text, 'Codex used up, resets Sun')
-  const hour = { a: { claude: [[win('session', 88, T0 + 2 * HOUR), win('weekly', 52, T0 + 61 * HOUR)]], codex: [[win('weekly', 40, RESET)]] } }
-  assert.deepEqual(bar(hour), { visible: true, tone: 'warning', text: 'Claude 5 小时剩 12%', tooltip: 'Claude 5 小时额度还剩 12%，18:40 重置 · 本周剩 48% · Codex 剩 60%' })
-  assert.equal(bar(hour, { lang: 'en' }).text, 'Claude 5h 12% left')
+test('提示：用量、各设备、各家额度三段，剩得最少的在前，多说一句什么时候用完或重置（中英文）', () => {
+  const near = { a: { claude: [[win('weekly', 52, T0 + 61 * HOUR)]], codex: [[win('weekly', 82, RESET)]] } }
+  assert.equal(tip(near), ['今天 18.3M，约 $17.91', 'build-mini 12.1M，desktop 6.2M', '额度：Codex 剩 18%（周五 15 点左右用完），Claude 剩 48%'].join(G))
+  assert.equal(limitsOf(near, 'en'), 'Limits: Codex 18% left (out around Fri 15:00), Claude 48% left')
+  assert.equal(limitsOf({ a: { codex: [[win('weekly', 40, RESET)]] } }), '额度：Codex 剩 60%（周日 12:40 重置）')
+  const hour = { a: { claude: [[win('session', 88, T0 + 2 * HOUR), win('weekly', 52, T0 + 61 * HOUR)]] } }
+  assert.deepEqual([limitsOf(hour), limitsOf(hour, 'en')], ['额度：Claude 5 小时剩 12%（18:40 重置）', 'Limits: Claude 5h 12% left (resets 18:40)'])
+  assert.equal(tip({}, { list: [] }), '今天 18.3M，约 $17.91', '没有额度只说用量')
+  assert.equal(limitsOf({ a: { codex: [[win('weekly', 100, T0 - MIN)]] } }), undefined, '过了重置时间、没有新读数')
+})
+
+test('提示：旧读数写明是多久前的；同一家有新读数就用新的', () => {
   const old = { a: { codex: [[win('weekly', 82, RESET)], 5 * HOUR] } }
-  assert.deepEqual(bar(old), { visible: true, tone: 'neutral', text: 'Codex 剩 18%（5 小时前）', tooltip: 'Codex 5 小时前读到还剩 18%，可能已经变了 · 等 Orca 更新' })
-  assert.equal(bar(old, { lang: 'en' }).text, 'Codex 18% left (5h ago)')
-  for (const when of ['near', 'always']) assert.deepEqual(bar({}, { when }), { visible: false })
-  assert.deepEqual(bar(full, { when: 'off' }), { visible: false })
-  assert.deepEqual(bar({ a: { codex: [[win('weekly', 85, RESET)]] } }, { at: '90' }), { visible: false })
-  assert.deepEqual(bar({ a: { codex: [[win('weekly', 100, T0 - MIN)]] } }), { visible: false }, '过了重置时间、没有新读数')
+  assert.deepEqual([limitsOf(old), limitsOf(old, 'en')], ['额度：Codex 剩 18%（5 小时前）', 'Limits: Codex 18% left (5h ago)'])
+  assert.equal(limitsOf({ ...old, b: { codex: [[win('weekly', 50, RESET)]] } }), '额度：Codex 剩 50%（周日 12:40 重置）')
 })
 
-test('状态栏：分模型的写清楚是哪一组，用完时提示里说别的模型还剩多少', () => {
-  assert.deepEqual(bar({ a: { antigravity: [agRaw(7, 4, 5, 100)] } }), { visible: true, tone: 'danger', text: 'Antigravity Claude/GPT 5 小时用完，17:40 重置', tooltip: 'Antigravity 的 Claude/GPT 5 小时额度用完了，17:40 重置 · 本周剩 95% · Antigravity 的 Gemini 本周还剩 93%' })
-  const fable = { a: { claude: [claude2(50, 100).claude] } }
-  assert.deepEqual(bar(fable), { visible: true, tone: 'danger', text: 'Claude Fable 用完，周日重置', tooltip: 'Claude 的 Fable 本周额度用完了，周日 12:40 重置 · 其他模型本周剩 50%' })
-  assert.deepEqual([bar(fable, { lang: 'en' }).text, bar(fable, { lang: 'en' }).tooltip], ['Claude Fable used up, resets Sun', 'Claude Fable’s weekly limit is used up and resets Sun 12:40 · Other models 50% left this week'])
-  for (const lang of ['zh', 'en']) assert.ok(bar({ a: { antigravity: [agRaw(7, 4, 5, 100)] } }, { lang }).text.length <= 64)
+test('提示：分模型的每一部分各算各的；整个账号用完了，不说它的 Fable 还剩', () => {
+  assert.equal(limitsOf({ a: { antigravity: [agRaw(7, 4, 5, 100)] } }), '额度：Antigravity Claude/GPT 5 小时用完（17:40 重置），Antigravity Gemini 剩 93%')
+  const claude = (...u) => ({ a: { claude: [claude2(...u).claude] } })
+  assert.equal(limitsOf(claude(50, 100)), '额度：Claude Fable 用完（周日 12:40 重置），Claude 剩 50%')
+  assert.equal(limitsOf(claude(50, 100), 'en'), 'Limits: Claude Fable used up (resets Sun 12:40), Claude 50% left')
+  assert.equal(limitsOf(claude(100, 60)), '额度：Claude 用完（周日 12:40 重置）')
 })
 
-test('状态栏：几台设备只挑剩得最少的一个，不相加；再长也不超过 Orca 的上限', () => {
-  const same = { a: { codex: [[win('weekly', 82, RESET)]] }, b: { codex: [[win('weekly', 82, RESET)]] } }
-  assert.equal(bar(same).text, 'Codex 剩 18%')
-  assert.equal(bar(same).tooltip.match(/Codex/g).length, 1)
-  const many = { a: Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`very-long-provider-${i}`, [[win('bucket', 90, RESET, { name: 'A model name that goes on and on 40 ch' })]]])) }
-  for (const lang of ['zh', 'en']) { const b = bar(many, { lang }); assert.ok(b.text.length <= 64 && b.tooltip.length <= 256) }
-  assert.equal(fit(['头', 'x'.repeat(100), 'y'.repeat(200), 'z']), `头 · ${'x'.repeat(100)}`)
+test('提示：几台设备同一家不相加、不重复；再长也不超过 Orca 的上限，也不伸出窗口，三段都留着', () => {
+  const one = { codex: [[win('weekly', 82, RESET)]] }
+  assert.equal(limitsOf({ a: one, b: one }).match(/Codex/g).length, 1)
+  const many = { a: Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`provider-${i}`, [[win('bucket', 90, RESET, { name: 'A model name' })]]])) }
+  for (const lang of ['zh', 'en']) {
+    const s = tip(many, { lang, list: Array.from({ length: 20 }, (_, i) => `machine-${i} 1M`) })
+    assert.ok(s.length <= 256 && widthOf(s) <= 124 && !s.includes('\n'), s)
+    assert.equal(s.split(G).length, 3)
+  }
+})
+
+test('点「今日」：用命令行切到我们的面板，编号按装在哪里来定；连点只跑一次，打不开不抛错', async () => {
+  const at = '/Library/Application Support/orca/plugins/cherrylover.multi-machine-usage/0ab1/src/worker/open-panel.mjs'
+  assert.equal(pluginKey(at), 'cherrylover.multi-machine-usage')
+  assert.equal(pluginKey('C:\\Users\\u\\AppData\\Roaming\\orca\\plugins\\cherrylover.multi-machine-usage\\0ab1\\src\\worker\\open-panel.mjs'), 'cherrylover.multi-machine-usage')
+  assert.equal(pluginKey('/code/plugins/orca-usage-panel/src/worker/open-panel.mjs'), 'local.multi-machine-usage')
+  const runs = [], logs = []
+  let finish
+  const open = createOpener({ key: 'k', log: (m) => logs.push(m), run: (args) => { runs.push(args); return new Promise((ok, no) => { finish = { ok, no } }) } })
+  const clicks = [open(), open(), open()]
+  finish.ok({})
+  assert.deepEqual(await Promise.all(clicks), Array(3).fill({ opened: true }))
+  assert.deepEqual(runs, [['plugin', 'open', 'k', '--panel', 'usage']])
+  const again = open()
+  finish.no(new Error('no_workspace'))
+  assert.deepEqual(await again, { opened: false })
+  assert.deepEqual([runs.length, logs], [2, ["Couldn't open the panel: no_workspace"]])
 })
 
 // ---------------------------------------------------------------- 接到 worker 和面板上 ----
@@ -357,7 +374,7 @@ const summary = (used, tok = 5e6) => ({ machine: {}, orca: { catalog: {} }, prov
 
 function host({ stored = {}, notify = async () => ({ delivered: true }), use = () => 40, machines = [{ id: 'local', name: 'demo-pc', kind: 'local' }], collectEnv } = {}) {
   const x = { store: { 'prices.fetched': { at: Date.now(), tables: {} }, locale: 'zh', ...stored }, handlers: {}, notes: [], bars: {}, posts: [] }
-  x.worker = start({ log() {}, events: { on() {} }, panels: { handle: (n, fn) => { x.handlers[n] = fn }, post: (e, p) => x.posts.push([e, p]) }, host: { call: async (m, p = {}) => {
+  x.worker = start({ log() {}, events: { on() {} }, commands: { register() {} }, panels: { handle: (n, fn) => { x.handlers[n] = fn }, post: (e, p) => x.posts.push([e, p]) }, host: { call: async (m, p = {}) => {
     if (m === 'notifications.show') { x.notes.push(p); return notify(p) }
     if (m === 'statusBar.update') x.bars[p.id] = p
     if (m === 'storage.get') return { value: structuredClone(x.store[p.key] ?? null) }
@@ -370,19 +387,20 @@ function host({ stored = {}, notify = async () => ({ delivered: true }), use = (
   return x
 }
 
-test('worker：到 80% 发一条，状态栏变黄；通知卡住也不拖住面板和下一次同步', async () => {
+test('worker：到 80% 发一条，状态栏只有「今日」、不变色，额度在提示里；通知卡住也不拖住面板和下一次同步', async () => {
   let used = 40
   const x = host({ use: () => used, notify: () => new Promise(() => {}) })
   await x.idle()
-  assert.equal(x.bars.limit.visible, false)
   used = 82
   await x.refresh()
   await until(() => x.notes.length === 1)
   assert.match(x.notes[0].title, /^Codex 快用完了$/)
-  assert.equal(x.bars.limit.text, 'Codex 剩 18%')
+  assert.deepEqual(Object.keys(x.bars), ['today'])
+  assert.deepEqual([x.bars.today.text, x.bars.today.tone], ['今日 5M', 'neutral'])
+  assert.match(x.bars.today.tooltip, /额度：Codex 剩 18%（/)
   used = 83
   await x.refresh()
-  assert.equal(x.bars.limit.text, 'Codex 剩 17%')
+  assert.match(x.bars.today.tooltip, /额度：Codex 剩 17%（/)
   assert.equal(x.notes.length, 1)
   await x.worker.stop()
 })
@@ -402,14 +420,10 @@ test('worker：没有通知权限时照常采集', async () => {
 test('worker：设置存得住、乱值不收；试发走同一条路；乱中不影响别的', async () => {
   const x = host({ use: () => 40 })
   await x.idle()
-  assert.deepEqual({ ...(await x.get()).alerts }, { at: '80', bar: 'near', told: [], news: false })
-  await x.handlers['barLimit.set']({ when: 'always' })
-  await until(() => x.bars.limit.visible)
-  await x.handlers['barLimit.set']({ when: 'off' })
-  await until(() => !x.bars.limit.visible)
+  assert.deepEqual({ ...(await x.get()).alerts }, { at: '80', told: [], news: false })
   await x.handlers['alerts.set']({ at: '90' })
   await x.handlers['alerts.set']({ at: '1' })
-  assert.deepEqual([(await x.get()).alerts.at, (await x.get()).alerts.bar], ['90', 'off'])
+  assert.equal((await x.get()).alerts.at, '90')
   assert.deepEqual(await x.handlers['alerts.test'](), { ok: true })
   assert.equal(x.notes[0].body, WORDS.zh.limits.test.body)
   await x.worker.stop()
@@ -433,8 +447,8 @@ test('状态栏「今日」：一行写完各设备和额度，没有换行；�
   const x = host({ machines, stored: { remotes: Object.fromEntries(machines.map((m) => [m.id, true])) }, collectEnv: async (id) => summary(30, (Number(id) + 1) * 1e6) })
   await x.idle()
   const { tooltip } = x.bars.today
-  assert.ok(tooltip.length <= 256 && !tooltip.includes('\n'), tooltip)
-  assert.match(tooltip, /^今天 83M，约 \$0\.00 · a-rather-long-machine-name-11 12M · .* · 额度：Codex 剩 60%$/)
+  assert.ok(tooltip.length <= 256 && widthOf(tooltip) <= 124 && !tooltip.includes('\n'), tooltip)
+  assert.match(tooltip, /^今天 83M，约 \$0\.00\u2003·\u2003a-rather-long-machine-name-11 12M.*\u2003·\u2003额度：Codex 剩 60%（\S+ \S+ 重置）$/)
   assert.doesNotMatch(tooltip, /name-0 /)
   await x.worker.stop()
 })
@@ -467,15 +481,14 @@ test('面板额度页：标黄、标红、几点提醒过、旧读数，跟着�
   useLang('zh')
 })
 
-test('面板：新功能说明和两项设置', () => {
+test('面板：新功能说明和提醒设置', () => {
   const R = buildReport({ machines: [{ id: 'local', name: 'demo-pc', kind: 'local', status: 'ok', summary: summary(40) }], price: () => null, tz: 'UTC' })
   for (const lang of ['zh', 'en']) {
     useLang(lang)
     assert.ok(mainView(R, { ...S, alerts: { news: true } }).includes(WORDS[lang].news.title))
     assert.ok(!mainView(R, { ...S, alerts: { news: false } }).includes('class="news"'))
-    const html = settingsView(R, { ...S, alerts: { at: '90', bar: 'always' }, alertTest: { ok: true } })
+    const html = settingsView(R, { ...S, alerts: { at: '90' }, alertTest: { ok: true } })
     assert.match(html, /data-act="alertAt" data-v="90" aria-pressed="true"/)
-    assert.match(html, /data-act="barWhen" data-v="always" aria-pressed="true"/)
     assert.ok(html.includes(WORDS[lang].alertSent))
     assert.ok(settingsView(R, { ...S, alertTest: { ok: false } }).includes(WORDS[lang].alertFailed))
   }

@@ -10,7 +10,6 @@ export const ENOUGH = 0.1 // 时间过了这么多才推「照现在的速度」
 const FAR = 6 * DAY // 离得比这远，只说周几会分不清是哪一周
 
 export const ALERT_AT = ['80', '90', '100', 'off']
-export const BAR_WHEN = ['near', 'always', 'off']
 export const warnAt = (at) => (at === '90' ? 90 : 80) // 从多少开始标黄
 
 const MAIN_FIRST = ['weekly', 'monthly', 'bucket', 'fableWeekly', 'session']
@@ -35,7 +34,7 @@ export const whenText = (W, w) => ({ hours: W.quota.hours(hoursLong(w)), week: W
 export const whoOf = (W, name, w) => (partOf(w) ? W.limits.part(name, partOf(w)) : name)
 export const limitLeft = (W, name, w) => W.limits.left(whoOf(W, name, w), whenText(W, w), leftOf(w))
 export const limitText = (W, name, w) => W.limits[partOf(w) ? 'ofPart' : 'of'](whoOf(W, name, w), ({ hours: W.limits.hours(hoursLong(w)), week: W.limits.weekly, month: W.limits.monthly })[spanOf(w)] || W.limits.plain)
-// 状态栏里的短写法
+// 状态栏提示里的短写法
 export const shortName = (W, name, w) => [name, partOf(w)].filter(Boolean).join(' ') + (spanOf(w) === 'hours' ? W.limits.barHours(hoursLong(w)) : '')
 
 export const leftOf = (w) => Math.round(100 - Math.min(100, Math.max(0, w.used)))
@@ -76,13 +75,6 @@ export function hourOf(W, ms, now) {
   const d = new Date(Math.round(ms / HOUR) * HOUR)
   if (sameDay(d, now)) return W.quota.hourToday(d.getHours())
   return d - now < FAR ? W.quota.hourAt(W.week[d.getDay()], d.getHours()) : W.quota.hourOn(W.date(d.getMonth() + 1, d.getDate()), d.getHours())
-}
-
-// 状态栏里要短：今天说钟点，不然只说哪天
-export function dayOf(W, ms, now) {
-  const d = new Date(ms)
-  if (sameDay(ms, now)) return clock(d)
-  return Math.abs(ms - now) < FAR ? W.limits.weekday(W.week[d.getDay()]) : W.date(d.getMonth() + 1, d.getDate())
 }
 
 // 计入的机器和来源现在读到的额度，一个窗口一条。已经过了重置时间、还没读到新数字的不算

@@ -45,7 +45,7 @@ function fakeOrca() {
       log: () => {},
       host: { call: (m, p) => (calls[m] ? calls[m](p || {}) : Promise.reject(new Error('unknown ' + m))) },
       panels: { handle: (name, fn) => { handlers[name] = fn }, post: (e, p) => posts.push([e, p]) },
-      events: { on: () => ({ dispose() {} }) }
+      events: { on: () => ({ dispose() {} }) }, commands: { register() {} }
     }
   }
 }

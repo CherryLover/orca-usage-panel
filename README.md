@@ -32,7 +32,7 @@ And around them:
 - **Costs** are estimates from API list prices, not a bill.
 - **English and Chinese**: the panel follows Orca's language (Chinese in Chinese, English for everything else), or pick one in settings. The plugin name, sidebar tab and command name live in the plugin manifest, which holds one language, so they stay in English.
 - **Limit alerts**: a system notification when a limit reaches 80% used (or 90%, your choice), when it's used up, and after it resets. Each is said once per period. Limits that cover only some models, such as Claude's Fable or Antigravity's Gemini and Claude/GPT groups, are checked separately, and the alert names which one. Turn alerts off in settings.
-- **Status bar**: `Today 572M`; hover for the split by machine and what's left of each limit. When a limit runs low, a second item shows the one with the least left on any machine, such as `Codex 18% left`. In settings you can keep it always on or hide it.
+- **Status bar**: `Today 572M`; hover for the split by machine and what's left of each limit, tightest first. Click it to open the panel, even when the sidebar is showing something else.
 - **New versions**: when a newer release is out, one line under the tabs links to its notes. Updating is up to you, in Orca.
 
 <p align="center">
@@ -208,7 +208,7 @@ The computer's user name is read as the default name on share pictures. It stays
 | `machines` | The latest summary of each machine, including session titles and limits |
 | `quota` | The last 12 periods of each limit: reset time, highest percentage seen, time of the reading |
 | `alerts` | Which limits you were told about in the current period, on which machines, and when |
-| `remotes`, `excluded`, `unit`, `lang`, `locale`, `care`, `shareName`, `alertAt`, `barWhen`, `news` | Your choices, and whether you closed the note about a new feature |
+| `remotes`, `excluded`, `unit`, `lang`, `locale`, `care`, `shareName`, `alertAt`, `news` | Your choices, and whether you closed the note about a new feature |
 | `prices.*` | Price lists and your own prices |
 | `update` | When the plugin last checked for a new version, and the latest version it found |
 

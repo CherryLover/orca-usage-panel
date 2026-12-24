@@ -58,7 +58,7 @@ test('状态栏：手选的语言优先，其次是面板报上来的 Orca 语�
   const handlers = {}
   let bar = ''
   const w = start({
-    log() {}, events: { on() {} }, panels: { handle: (n, fn) => { handlers[n] = fn }, post() {} },
+    log() {}, events: { on() {} }, commands: { register() {} }, panels: { handle: (n, fn) => { handlers[n] = fn }, post() {} },
     host: { call: async (m, p = {}) => { if (m === 'storage.get') return { value: store[p.key] ?? null }; if (m === 'storage.set') store[p.key] = p.value; if (m === 'statusBar.update' && p.id === 'today') bar = p.text; return {} } }
   }, { discover: async () => [{ id: 'local', name: 'x', kind: 'local' }], collectLocal: async () => summary() })
   const shows = async (re) => { for (let i = 0; i < 200 && !re.test(bar); i++) await new Promise((r) => setTimeout(r, 5)); assert.match(bar, re) }

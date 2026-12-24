@@ -1,8 +1,8 @@
 // ============================================================================
-//  设置视图「数据来源与价格」（右上角进入）：语言 → 额度提醒 → 状态栏额度 → 关怀 → 设备 → Provider → 价格
+//  设置视图「数据来源与价格」（右上角进入）：语言 → 额度提醒 → 关怀 → 设备 → Provider → 价格
 // ============================================================================
 import { L } from '../../shared/i18n.js'
-import { ALERT_AT, BAR_WHEN } from '../../shared/limits.js'
+import { ALERT_AT } from '../../shared/limits.js'
 import { dayLabel, esc, fmtTok, fmtUsd, hm, priceText, shortDate } from '../core/format.js'
 import { modelLabel } from '../core/model.js'
 import { errorText, feedbackLink, linkFailure, REFRESH, seg, syncRows } from './frame.js'
@@ -19,8 +19,7 @@ function alertSetting(S) {
   const a = S.alerts || {}
   const sent = S.alertTest && !S.alertTest.busy ? `<div role="status" class="small ${S.alertTest.ok ? 'good' : 'warn'}">${S.alertTest.ok ? L.alertSent : L.alertFailed}</div>` : ''
   return `<section id="alerts"><div class="setline"><div><b>${L.alertSetting}</b><div class="sub">${L.alertSub}</div></div>${seg(ALERT_AT.map((k) => [k, L.alertAt[k]]), a.at || '80', 'alertAt')}</div>
-    <div class="foot">${L.alertFoot}</div><button class="btn try" data-act="alertTry"${S.alertTest && S.alertTest.busy ? ' disabled' : ''}>${L.alertTry}</button>${sent}</section>
-    <section><div class="setline"><div><b>${L.barSetting}</b><div class="sub">${L.barSub}</div></div>${seg(BAR_WHEN.map((k) => [k, L.barWhen[k]]), a.bar || 'near', 'barWhen')}</div></section>`
+    <div class="foot">${L.alertFoot}</div><button class="btn try" data-act="alertTry"${S.alertTest && S.alertTest.busy ? ' disabled' : ''}>${L.alertTry}</button>${sent}</section>`
 }
 
 // 价格来源：官网 / 公开价格表 / 内置快照 / 手动；label 是网站名或日期
