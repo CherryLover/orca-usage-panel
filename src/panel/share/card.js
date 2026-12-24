@@ -23,6 +23,12 @@ function text(x, y, size, weight, body, { anchor = 'start', fill = '', spacing =
   return `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}"${fill ? ` fill="${fill}"` : ''}${spacing ? ` letter-spacing="${spacing}"` : ''}>${esc(body)}</text>`
 }
 
+// 费用那行：英文的等价物名字可能很长，放不下就缩小字号。导出时量不到字宽，按平均字宽略往宽里估
+function costLine(y, body) {
+  const em = [...body].reduce((n, c) => n + (c > '\u2e7f' ? 1 : 0.56), 0)
+  return text(LEFT, y, Math.min(22.5, Math.floor(((RIGHT - LEFT) / em) * 10) / 10), 600, body)
+}
+
 // ---- 这个周期的数字 ----
 export function shareData(R, keys, P, kind) {
   const last = R.days.length - 1
@@ -61,7 +67,7 @@ function dial(d) {
 
 function drawDay(R, d, money) {
   return text(LEFT, 52, 18.5, 500, dayWeek(R.days[d.to])) + (d.total ? text(RIGHT, 52, 18.5, 500, L.share.busiest(d.peak), { anchor: 'end' }) : '') + dial(d)
-    + text(LEFT - 2, 494, 58, 700, fmtTok(d.total), { spacing: -2.3 }) + text(LEFT, 519, 17, 400, L.token) + text(LEFT, 553, 22.5, 600, money)
+    + text(LEFT - 2, 494, 58, 700, fmtTok(d.total), { spacing: -2.3 }) + text(LEFT, 519, 17, 400, L.token) + costLine(553, money)
 }
 
 function drawWeek(R, d, money) {
@@ -74,7 +80,7 @@ function drawWeek(R, d, money) {
       + text(r2(x + w / 2), 394, 17, 600, L.week[weekday(dateAt(R, i))], { anchor: 'middle' }) + text(r2(x + w / 2), 420, 13, 400, v ? fmtTok(v) : L.share.rest, { anchor: 'middle' })
   }
   return text(LEFT, 52, 18.5, 500, L.share.week(`${dayLabel(dateAt(R, d.from))} – ${dayLabel(dateAt(R, d.to))}`)) + text(LEFT - 3, 122, 69, 700, fmtTok(d.total), { spacing: -2.8 }) + text(LEFT, 154, 17, 400, L.token)
-    + d.list.map(cup).join('') + text(LEFT, 505, 22.5, 600, money)
+    + d.list.map(cup).join('') + costLine(505, money)
 }
 
 function drawMonth(R, d, money) {
@@ -86,7 +92,7 @@ function drawMonth(R, d, money) {
     return d.at(i) ? area(disc(x, y, r2(7.4 + (row / 2 - 9.5) * size)), size === 1 ? HOT : '#2d7a5c') : `<circle cx="${x}" cy="${y}" r="7.4" fill="none" stroke="#2d7a5c" stroke-width="2"/>`
   }
   return text(LEFT, 64, 31.5, 700, L.share.worked(d.work)) + text(LEFT, 106, 31.5, 700, L.share.lived(d.rest), { fill: '#1f6b4e' })
-    + text(RIGHT, 80, 27, 700, fmtTok(d.total), { anchor: 'end' }) + text(RIGHT, 108, 17, 400, L.token, { anchor: 'end' }) + d.list.map(bubble).join('') + text(LEFT, 521, 22.5, 600, money)
+    + text(RIGHT, 80, 27, 700, fmtTok(d.total), { anchor: 'end' }) + text(RIGHT, 108, 17, 400, L.token, { anchor: 'end' }) + d.list.map(bubble).join('') + costLine(521, money)
 }
 
 // 记录从年中才开始时，只画有记录的这一段，格子大一些；至少画 MIN_WEEKS 周，再少格子就会盖住上下的字
@@ -101,7 +107,7 @@ function drawYear(R, d, money) {
   const cell = (c, x, y) => (c ? area(slab(r2(LEFT + x * step), r2(300 - 3.5 * step + y * step), r2(size), r2(size), r2(Math.min(2.5, size / 4))), c.i < 0 ? '#262350' : NIGHT[level(d.at(c.i), max)]) : '')
   const facts = d.total ? `${L.share.worked(d.work)} · ${L.share.best(dayLabel(R.days[d.best]))}` : ''
   return text(LEFT, 52, 18.5, 500, L.share.mine(d.year)) + text(LEFT - 3, 133, 79, 700, fmtTok(d.total), { spacing: -3.2 }) + text(LEFT, 165, 17, 400, L.token)
-    + shown.map((w, x) => w.map((c, y) => cell(c, x, y)).join('')).join('') + text(LEFT, 452, 18.5, 600, facts) + text(LEFT, 490, 22.5, 600, money)
+    + shown.map((w, x) => w.map((c, y) => cell(c, x, y)).join('')).join('') + text(LEFT, 452, 18.5, 600, facts) + costLine(490, money)
 }
 
 const DRAW = { 1: drawDay, 7: drawWeek, 30: drawMonth, year: drawYear }

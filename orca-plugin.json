@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "multi-machine-usage",
   "name": "Multi-Machine Usage",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "execution": "trusted-worker",
   "description": "See what your AI coding agents cost and how much of each limit is left: tokens, spending and limits for Claude Code, Codex, OpenCode and more, on this computer and your Orca remote machines. 看清 AI 花了多少、额度还剩多少，单机多设备都能用。",
   "author": {
@@ -11,6 +11,38 @@
   },
   "license": "MIT",
   "repository": "https://github.com/CherryLover/orca-usage-panel",
+  "icon": "images/store/icon.png",
+  "cover": {
+    "path": "images/store/cover.png",
+    "alt": "A 24-hour usage dial on lavender beside the plugin’s overview and remaining Claude limit"
+  },
+  "screenshots": [
+    {
+      "path": "images/store/shot-1.png",
+      "alt": "Overview: 38.9M tokens today, about $39.98, 98% above the daily average",
+      "caption": "Today’s tokens and estimated cost, and where they went."
+    },
+    {
+      "path": "images/store/shot-2.png",
+      "alt": "Limits: Claude has 48% left this week and resets Sunday 12:40",
+      "caption": "What’s left, when it resets, and where you’ll be by then at this pace."
+    },
+    {
+      "path": "images/store/shot-3.png",
+      "alt": "Activity: a 2026 calendar above usage by project",
+      "caption": "Click a day to see its hours, projects and sessions."
+    },
+    {
+      "path": "images/store/shot-4.png",
+      "alt": "Four share pictures: today, 7 days, 30 days and the year",
+      "caption": "Four pictures to share. Machines, projects and sessions never appear."
+    },
+    {
+      "path": "images/store/shot-5.png",
+      "alt": "Usage split between two computers, desktop and build-mini",
+      "caption": "Usage from all your computers in one total, colored by machine."
+    }
+  ],
   "engines": {
     "orca": ">=1.4.300"
   },

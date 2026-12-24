@@ -8,8 +8,7 @@ English | [简体中文](README.zh-CN.md)
 
 <!-- hero:start -->
 <p align="center">
-  <img src="images/panel.png" alt="Overview: today's tokens and cost by machine, what the cost would buy, and the token mix" width="380">
-  <img src="images/activity.png" alt="Activity: a calendar of the year, busiest hours, projects and sessions" width="380">
+  <img src="images/hero.png" alt="What your AI costs and what’s left: the usage panel with today’s tokens and cost by machine, and the remaining Claude limit" width="860">
 </p>
 <!-- hero:end -->
 
@@ -34,6 +33,8 @@ And around them:
 - **New versions**: when a newer release is out, one line under the tabs links to its notes. Updating is up to you, in Orca.
 
 <p align="center">
+  <img src="images/panel.png" alt="Overview: today's tokens and cost by machine, what the cost would buy, and the token mix" width="380">
+  <img src="images/activity.png" alt="Activity: a calendar of the year, busiest hours, projects and sessions" width="380">
   <img src="images/share.png" alt="Share: a picture of today's usage with an editable name and post text" width="380">
   <img src="images/settings.png" alt="Sources and prices: language, machines, providers and the price table" width="380">
 </p>

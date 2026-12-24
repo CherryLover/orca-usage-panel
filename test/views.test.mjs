@@ -219,6 +219,24 @@ test('今年的分享图：记录再少，格子也不盖住上面的总数和�
   }
 })
 
+test('分享图：等价物名字再长，费用那行也不超出右边；放得下的字号不变', () => {
+  const em = (s) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 1 : 0.54), 0) // 600 字重在 Inter / SF 里量到的平均字宽
+  for (const lang of ['zh', 'en']) for (const kind of ['1', '7', '30', 'year']) {
+    useLang(lang)
+    const R = report(every(40, 2e7))
+    const d = ask(R, (r, k, p) => shareData(r, k, p, kind))
+    const sizes = GOODS_PRICE.flatMap((p) => [p, p * 1.44, p * 1.65]).map((usd) => {
+      const [, size, body] = cardSvg(R, { ...d, usd, like: worth(usd) }, { cost: true }).match(/font-size="([\d.]+)"[^>]*>(\$[^<]*)</)
+      assert.ok(em(body) * size <= 476, `${lang} ${kind}：${body} 宽 ${Math.round(em(body) * size)}`)
+      assert.ok(size >= 16, `${body} 只剩 ${size}`)
+      return Number(size)
+    })
+    assert.equal(Math.max(...sizes), 22.5)
+    if (lang === 'zh') assert.equal(Math.min(...sizes), 22.5)
+  }
+  useLang('zh')
+})
+
 // ---------------------------------------------------------------- 额度 ----
 const win = (kind, used, minutes, left) => ({ kind, name: null, used, minutes, resetsAt: now + left * HOUR })
 const claude = (x = {}) => ({ provider: 'claude', status: 'ok', failure: null, updatedAt: now, windows: [win('weekly', 40, 10080, 84)], ...x })

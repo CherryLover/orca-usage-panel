@@ -91,7 +91,7 @@ test/                   units（解析、分页、费用）+ readers（dsh、Cla
                         + startup（启动时的读取状态、反馈链接）+ updates（新版本提醒、GitHub 入口）+ consent（远程默认关闭）+ build（提交的产物和源码一致）+ e2e（假宿主，真采集，真 sh 通道）
 .gstack/pregate.json     提交前检查：src/panel 挪走的旧文件由哪些测试接着守
 scripts/demo.mjs        虚构数据的演示页，README 截图用
-images/                 README 截图（演示数据，*.zh.png 是中文版）
+images/                 README 截图（演示数据，*.zh.png 是中文版）；hero*.png 是 README 主图；store/ 是官网插件页的图标、封面、截图，写在清单里，随版本 tag 生效（Orca 限制：封面和截图 ≤1 / 1.5 MB，说明 ≤120 字符，alt ≤160）
 ```
 
 ## 开发

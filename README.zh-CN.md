@@ -8,8 +8,7 @@
 
 <!-- hero:start -->
 <p align="center">
-  <img src="images/panel.zh.png" alt="概览：今天的 Token 和费用、按设备拆分、费用相当于什么、Token 构成" width="380">
-  <img src="images/activity.zh.png" alt="活动：一整年的日历、什么时候在用、项目和会话" width="380">
+  <img src="images/hero.zh.png" alt="AI 花了多少，额度还剩多少：用量面板里今天的 Token、按设备拆分的费用，和 Claude 的剩余额度" width="860">
 </p>
 <!-- hero:end -->
 
@@ -34,6 +33,8 @@
 - **新版本**：出了新版，页签下面会多一行，点开看更新了什么。要不要升级由你在 Orca 里决定。
 
 <p align="center">
+  <img src="images/panel.zh.png" alt="概览：今天的 Token 和费用、按设备拆分、费用相当于什么、Token 构成" width="380">
+  <img src="images/activity.zh.png" alt="活动：一整年的日历、什么时候在用、项目和会话" width="380">
   <img src="images/share.zh.png" alt="分享：今天用量的图，名字和文字都能改" width="380">
   <img src="images/settings.zh.png" alt="数据来源与价格：设备、provider、价格表" width="380">
 </p>
