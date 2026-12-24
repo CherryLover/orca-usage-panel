@@ -29,6 +29,7 @@ test('win32 远程传输：移除 PSReadLine、收到 NEED 后分片上传并原
   const got = await collectRemote(fake, { tz: 'Asia/Shanghai', platform: 'win32' })
   assert.deepEqual(got, payload)
   assert.ok(creates[0].includes('Remove-Module PSReadLine'))
+  assert.ok(creates[0].includes('.orca-remote'))
   assert.ok(!creates[0].includes('@@OUP'))
   assert.ok(sent.length >= 3)
   assert.ok(sent[0].text.includes('[IO.File]::WriteAllText'))

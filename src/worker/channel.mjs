@@ -46,15 +46,17 @@ function runScript(nonce, tz) {
 const pageScript = (nonce, k) => script(nonce, `"$N" "$F" page ${nonce} ${k}`)
 export const typed = (sh) => `printf %s ${Buffer.from(sh).toString('base64')} | base64 -d | sh`
 
+const WIN_FIND_NODE = `$n=(Get-ChildItem (Join-Path $HOME '.orca-remote\\runtimes\\*\\node.exe'),(Join-Path $HOME '.orca-remote\\runtimes\\*\\bin\\node.exe') -ErrorAction SilentlyContinue|Select-Object -Last 1).FullName;if(-not $n){$n=(Get-Command node -ErrorAction SilentlyContinue).Source}`
+
 function winRunCmd(nonce, tz) {
   const h = loadCollector().hash
   const safeTz = tz.replace(/[^\w/+-]/g, '')
-  return `Remove-Module PSReadLine -ErrorAction SilentlyContinue;$d=Join-Path $HOME '.cache\\orca-usage-panel';$f=Join-Path $d 'collector-${h}.cjs';$n=(Get-Command node -ErrorAction SilentlyContinue).Source;if(-not $n){Write-Output ('@@'+'OUP ${nonce} ERROR no-node')}elseif(Test-Path $f){& $n $f run ${nonce} '${safeTz}'}else{New-Item -ItemType Directory -Force -Path $d|Out-Null;Write-Output ('@@'+'OUP ${nonce} NEED')}`
+  return `Remove-Module PSReadLine -ErrorAction SilentlyContinue;$d=Join-Path $HOME '.cache\\orca-usage-panel';$f=Join-Path $d 'collector-${h}.cjs';${WIN_FIND_NODE};if(-not $n){Write-Output ('@@'+'OUP ${nonce} ERROR no-node')}elseif(Test-Path $f){& $n $f run ${nonce} '${safeTz}'}else{New-Item -ItemType Directory -Force -Path $d|Out-Null;Write-Output ('@@'+'OUP ${nonce} NEED')}`
 }
 
 function winPageCmd(nonce, k) {
   const h = loadCollector().hash
-  return `$d=Join-Path $HOME '.cache\\orca-usage-panel';$f=Join-Path $d 'collector-${h}.cjs';$n=(Get-Command node -ErrorAction SilentlyContinue).Source;if(-not $n){Write-Output ('@@'+'OUP ${nonce} ERROR no-node')}else{& $n $f page ${nonce} ${k}}`
+  return `$d=Join-Path $HOME '.cache\\orca-usage-panel';$f=Join-Path $d 'collector-${h}.cjs';${WIN_FIND_NODE};if(-not $n){Write-Output ('@@'+'OUP ${nonce} ERROR no-node')}else{& $n $f page ${nonce} ${k}}`
 }
 
 // ---- 在终端输出里找第 k 页；没打印完返回 null ----
