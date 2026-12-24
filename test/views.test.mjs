@@ -199,6 +199,26 @@ test('分享图：没有机器、项目、会话名；费用能去掉；名字�
   }
 })
 
+test('今年的分享图：记录再少，格子也不盖住上面的总数和下面的字', () => {
+  // 首条记录在这一年的第几天，今天就在它之后第几天
+  const card = (today, back) => {
+    const at = Date.parse(today + 'T12:00:00Z')
+    const d = (n) => new Date(at - n * 24 * HOUR).toISOString().slice(0, 10)
+    const cells = Array.from({ length: back + 1 }, (_, n) => [d(n), 12, 'claude', 'm', 1e6, 0, 0, 0, 0])
+    const summary = { machine: {}, orca: { catalog: {} }, providers: { claude: { status: 'ok' } }, bots: [], cells, projects: [], sessions: [] }
+    const R = buildReport({ machines: [{ id: 'local', kind: 'local', status: 'ok', summary }], price: () => PRICE, tz: 'UTC', now: at })
+    return ask(R, (r, k, p) => cardSvg(r, shareData(r, k, p, 'year'), { cost: true }))
+  }
+  for (const [today, back] of [['2026-12-31', 0], ['2026-12-24', 4], ['2026-05-20', 2], ['2026-05-30', 2], ['2026-09-10', 3], ['2027-01-01', 0], ['2027-01-03', 20], ['2026-12-31', 364]]) {
+    const svg = card(today, back)
+    const cells = [...svg.matchAll(/<path d="M([\d.-]+) ([\d.-]+)[^"]*" fill/g)].map((m) => m.slice(1).map(Number))
+    const ys = cells.map((c) => c[1])
+    const step = Math.min(...ys.filter((y) => y > Math.min(...ys))) - Math.min(...ys) // 一格多高
+    assert.ok(ys.length > 50, `${today} 画了格子`)
+    assert.ok(Math.min(...ys) > 180 && Math.max(...ys) + step < 432, `${today} 往前 ${back} 天：格子在 ${Math.min(...ys)}–${Math.max(...ys) + step}`)
+  }
+})
+
 // ---------------------------------------------------------------- 额度 ----
 const win = (kind, used, minutes, left) => ({ kind, name: null, used, minutes, resetsAt: now + left * HOUR })
 const claude = (x = {}) => ({ provider: 'claude', status: 'ok', failure: null, updatedAt: now, windows: [win('weekly', 40, 10080, 84)], ...x })

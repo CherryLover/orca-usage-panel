@@ -109,17 +109,27 @@ export function buildReport({ machines: found, price, tz, now = Date.now(), excl
   }
 }
 
+// 这次没采到、但历史里有用量的（原始记录全被清掉了）也要在，不然它的用量会跟着消失；更新日期取最后有用量的那天
+function withHistory(m) {
+  const kept = {}
+  for (const [day, , id] of m.rows.cells) {
+    if (m.summary.providers?.[id]) continue
+    kept[id] = { status: 'ok', last: Math.max(kept[id]?.last || 0, Date.parse(day + 'T12:00:00Z')) }
+  }
+  return { ...m.summary.providers, ...kept }
+}
+
 function providerList(withData, excluded) {
   const map = {}
   for (const m of withData) {
-    for (const [id, info] of Object.entries(m.summary.providers || {})) {
+    for (const [id, info] of Object.entries(withHistory(m))) {
       const p = map[id] || (map[id] = { id, name: providerName(id), machines: [], orcaSessions: 0, last: null, status: info.status, models: new Set(), included: !excluded[`p:${id}`] })
       p.machines.push(m.id)
       p.orcaSessions += info.orcaSessions || 0
       p.last = Math.max(p.last || 0, info.last || 0) || null
       if (info.status === 'ok') p.status = 'ok'
     }
-    for (const c of m.rows.cells) if (map[c[2]]) map[c[2]].models.add(c[3])
+    for (const c of m.rows.cells) map[c[2]].models.add(c[3])
   }
   return Object.values(map).map((p) => ({ ...p, models: [...p.models] }))
 }

@@ -1793,12 +1793,13 @@ function drawMonth(R, d, money) {
     + text(RIGHT, 80, 27, 700, fmtTok(d.total), { anchor: 'end' }) + text(RIGHT, 108, 17, 400, L.token, { anchor: 'end' }) + d.list.map(bubble).join('') + text(LEFT, 521, 22.5, 600, money)
 }
 
-// 记录从年中才开始时，只画有记录的这一段，格子大一些
+// 记录从年中才开始时，只画有记录的这一段，格子大一些；至少画 MIN_WEEKS 周，再少格子就会盖住上下的字
+const MIN_WEEKS = 16
 const NIGHT = ['#2f2c60', '#4a4a92', '#7a6fd0', '#ffb978', '#ffe5a3']
 function drawYear(R, d, money) {
   const weeks = yearWeeks(R, d.year)
   const start = weeks.findIndex((w) => w.some((c) => c && c.i === d.first))
-  const shown = weeks.slice(start > 20 ? start : 0)
+  const shown = weeks.slice(start > 20 ? Math.min(start, weeks.length - MIN_WEEKS) : 0)
   const step = (RIGHT - LEFT) / shown.length, gap = Math.min(4, step * 0.18), size = step - gap
   const max = Math.max(1, ...d.list.map(d.at))
   const cell = (c, x, y) => (c ? area(slab(r2(LEFT + x * step), r2(300 - 3.5 * step + y * step), r2(size), r2(size), r2(Math.min(2.5, size / 4))), c.i < 0 ? '#262350' : NIGHT[level(d.at(c.i), max)]) : '')

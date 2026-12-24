@@ -122,5 +122,5 @@ images/                 README 截图（演示数据，*.zh.png 是中文版）
 - 不带游标的 terminal read 最多返回 ~500 行，必须按游标读
 - 历史体积：一台真实机器 90 天约 36 KB（一年约 150 KB / 台）；全随机的极端数据一年 1.2 MB / 台。Orca 给每个插件 5 MB
 - OpenCode 新表（session_v2）没有真实数据核对过，照 OpenCode 源码和虚构数据做的；旧表用真实的库逐天核对过
-- 剪贴板命令、dsh 和 OpenCode 读取只在 macOS 上实测过，Windows 和 Linux 没试过
+- Windows 只在 Windows Server 2022 + Orca 1.4.321 上用虚构记录试过：四种来源的读取、剪贴板、保存图片、额度命令能调通；远程设备和真实额度没试过。Linux 的剪贴板、dsh、OpenCode 都没试过
 - 关怀里的「忙到很晚」按运行 Orca 的这台电脑的时区算

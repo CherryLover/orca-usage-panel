@@ -6,7 +6,7 @@
 //  - 价格存在 orca.storage：prices.fetched（拉到的表）/ prices.manual（手动改的）
 // ============================================================================
 import { SOURCES, parseAnthropic, parseDeepSeek, parseGoogle, parseLiteLLM, parseModelsDev, parseOpenAI } from './price-sources.mjs'
-import { SNAPSHOT, SNAPSHOT_DATE } from './price-snapshot.mjs'
+import { SNAPSHOT, checkedOn } from './price-snapshot.mjs'
 
 const ORDER = ['anthropic', 'openai', 'google', 'deepseek', 'litellm', 'modelsdev']
 const DAY = 24 * 3600 * 1000
@@ -44,7 +44,7 @@ export function createPriceBook(store, { fetch = globalThis.fetch, now = Date.no
       if (hit && hit.p.in !== null) return { ...hit.p, src: key, label: SOURCES[key].label, via: hit.exact ? null : hit.id, exact: hit.exact }
     }
     const snap = match(SNAPSHOT, m)
-    if (snap) return { ...snap.p, src: 'snapshot', label: SNAPSHOT_DATE, via: snap.exact ? null : snap.id, exact: snap.exact }
+    if (snap) return { ...snap.p, src: 'snapshot', label: checkedOn(snap.id), via: snap.exact ? null : snap.id, exact: snap.exact }
     return null
   }
 

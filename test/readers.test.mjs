@@ -195,11 +195,13 @@ test('DeepSeek 价格页：取高峰价，旧名按 Flash 计费；和内置快�
 
 test('内置快照：MiniMax 和 OpenCode 免费模型的缺失价格', async () => {
   const price = await createPriceBook({ get: async () => undefined, set: async () => {} }).resolver()
-  for (const [model, want] of [['MiniMax-M4', [0.8, 3.1, 0.05]], ['MiniMax-M3.1-Flash', [0.15, 0.6, 0.015]], ['opencode/deepseek-v4.1-flash-free', [0, 0, 0]]]) {
+  for (const [model, want] of [['MiniMax-M4', [0.8, 3.1, 0.05]], ['MiniMax-M3.1-Flash', [0.15, 0.6, 0.015]], ['MiniMax-M4-Highspeed', [1.6, 6.2, 0.1]], ['opencode/minimax-m3.1-flash-free', [0, 0, 0]], ['opencode/deepseek-v4.1-flash-free', [0, 0, 0]]]) {
     const p = price(model)
     assert.equal(p.src, 'snapshot', model)
     assert.deepEqual([p.in, p.out, p.cr], want, model)
+    assert.equal(p.exact, true, model)
   }
+  assert.deepEqual(['claude-opus-5', 'deepseek-flash', 'MiniMax-M4'].map((m) => price(m).label), ['2026-12-20', '2026-12-23', '2026-12-24'], '日期是各自核对的那天')
 })
 
 test('升级后多出来的价格来源马上拉一次，官方价压过第三方转售价；拉失败的不反复重试', async () => {

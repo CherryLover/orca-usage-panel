@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict'
 import { userInfo } from 'node:os'
 import { test } from 'node:test'
+import { comboKeys } from '../src/panel/core/model.js'
+import { mainView } from '../src/panel/views/main.js'
 import { createHistory, groupsOf, mergeMonth, rowsOf } from '../src/worker/history.mjs'
 import { start } from '../src/worker/index.mjs'
 import { mergeQuota } from '../src/worker/quota-history.mjs'
@@ -164,4 +166,21 @@ test('额度历史：同一周期合并取最大，抖动不算新周期，5 小
   for (let i = 2; i < 20; i++) h = mergeQuota(h, 'local', q(1, T + i * W, T + i * W - 1000))
   assert.equal(h.local.claude.weekly.length, 12)
   assert.deepEqual(Object.keys(mergeQuota(h, 'env:a', null)), ['local', 'env:a'])
+})
+
+test('报表：某个工具的原始记录全没了，存着的历史照样列出来、照样能筛选', () => {
+  const summary = { machine: {}, orca: { catalog: {} }, bots: [], sessions: [], cells: [], projects: [], providers: { codex: { status: 'ok', orcaSessions: 2 } } }
+  const rows = { cells: [['2026-03-01', 9, 'claude', 'm1', 10, 5, 0, 0, 0], ['2026-03-03', 9, 'claude', 'm1', 10, 5, 0, 0, 0], ['2026-03-03', 9, 'codex', 'm2', 1, 1, 0, 0, 0]], projects: [['2026-03-01', 'claude', 'demo', 'm1', 10, 5, 0, 0, 0]] }
+  const make = (excluded = {}) => buildReport({ machines: [{ id: 'local', name: 'demo-pc', kind: 'local', status: 'ok', summary, rows }], price: () => null, tz: 'UTC', now: Date.parse('2026-03-05T12:00:00Z'), excluded })
+  const R = make()
+  const c = R.providers.find((p) => p.id === 'claude')
+  assert.deepEqual([c.name, c.status, c.machines, c.models, c.included, c.orcaSessions], ['Claude', 'ok', ['local'], ['m1'], true, 0])
+  assert.equal(new Date(c.last).toISOString().slice(0, 10), '2026-03-03', '更新日期是最后有用量的那天')
+  const S = { tab: 'overview', care: true, range: 'all', unit: 'tok', offDev: {}, offSrc: {}, srcOpen: true, sync: { machines: [] } }
+  assert.deepEqual(comboKeys(R, S).sort(), ['local|claude', 'local|codex'])
+  assert.match(mainView(R, S), /data-v="claude"/)
+  assert.doesNotMatch(mainView(R, S), /还没算进来/)
+  const off = make({ 'p:claude': true })
+  assert.equal(off.providers.find((p) => p.id === 'claude').included, false)
+  assert.deepEqual(comboKeys(off, S), ['local|codex'])
 })
