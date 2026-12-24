@@ -72,6 +72,13 @@
         "icon": "bar-chart-3",
         "tooltip": "Multi-Machine Usage",
         "command": "toggleSidebar"
+      },
+      {
+        "id": "limit",
+        "text": "Limit",
+        "icon": "gauge",
+        "tooltip": "Multi-Machine Usage: the limit with the least left",
+        "command": "toggleSidebar"
       }
     ],
     "events": [
@@ -86,6 +93,9 @@
     },
     {
       "kind": "agent:read"
+    },
+    {
+      "kind": "notifications:show"
     }
   ]
 }

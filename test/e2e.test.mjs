@@ -37,7 +37,7 @@ function fakeOrca() {
   const calls = {
     'storage.get': async ({ key }) => ({ value: store[key] ?? null }),
     'storage.set': async ({ key, value }) => { store[key] = JSON.parse(JSON.stringify(value)); return { ok: true } },
-    'statusBar.update': async (p) => { calls.last = p; return { ok: true } }
+    'statusBar.update': async (p) => { if (p.id === 'today') calls.last = p; return { ok: true } }
   }
   return {
     calls, handlers, posts,

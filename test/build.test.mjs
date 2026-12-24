@@ -22,10 +22,10 @@ test('采集脚本是明文，不再有编码过的 src/worker/payload.mjs', () 
   assert.ok(!/[A-Za-z0-9+/=]{200}/.test(read('src/worker/collector.cjs')))
 })
 
-test('orca-plugin.json 指向的入口都在，只要两项权限', () => {
+test('orca-plugin.json 指向的入口都在，只要三项权限', () => {
   const m = JSON.parse(read('orca-plugin.json'))
   for (const f of [m.main, ...m.contributes.panels.map((p) => p.entry)]) assert.ok(existsSync(join(root, f)), f)
-  assert.deepEqual(m.capabilities.map((c) => c.kind), ['storage:own', 'agent:read'])
+  assert.deepEqual(m.capabilities.map((c) => c.kind), ['storage:own', 'agent:read', 'notifications:show'])
 })
 
 test('scripts/demo.mjs 能生成演示页', () => {

@@ -23,6 +23,7 @@ const S = {
   sync: { syncing: false, machines: [], syncedAt: null }, showStrip: false, historyError: false,
   editing: null, priceDiff: null, priceStatus: null,
   reading: false, about: {}, update: null, linkFailed: '', // reading：插件刚启动，这一轮还没读完
+  alerts: { at: '80', bar: 'near', told: [], news: false }, alertTest: null,
   care: true, share: null, shareName: '', // share 不为空就是分享弹层开着
   lang: 'auto' // auto 跟随 Orca；worker 存着正本（状态栏也要用），本地记一份免得打开时闪一下
 }
@@ -74,6 +75,7 @@ async function load() {
     S.unit = res.unit || S.unit
     S.lang = res.lang || S.lang
     S.care = res.care !== false
+    S.alerts = res.alerts || S.alerts
     S.historyError = !!res.historyError
     if (!S.share) S.shareName = res.shareName || ''
     // 往返期间若已有更新的同步进度或手动刷新，别用旧快照把 syncing 覆写回去
@@ -99,6 +101,15 @@ const ACTIONS = {
   unit: (v) => { S.unit = v; request('unit.set', { unit: v }) },
   lang: (v) => { S.lang = v; request('lang.set', { lang: v }) },
   care: (v) => { S.care = v === 'on'; request('care.set', { on: S.care }) },
+  alertAt: (v) => { S.alerts = { ...S.alerts, at: v }; request('alerts.set', { at: v }) },
+  barWhen: (v) => { S.alerts = { ...S.alerts, bar: v }; request('barLimit.set', { when: v }) },
+  alertTry: async () => {
+    S.alertTest = { busy: true }
+    render()
+    S.alertTest = await request('alerts.test').catch(() => ({ ok: false }))
+  },
+  newsOk: () => { S.alerts = { ...S.alerts, news: false }; request('news.seen') },
+  newsSettings: () => { ACTIONS.newsOk(); ACTIONS.view('settings') },
   tab: (v) => { S.tab = v; window.scrollTo(0, 0) },
   range: (v) => { S.range = v; S.day = null; S.more = false; S.calOpen = false },
   // 选某一天：月历、年历、趋势的柱子都走这里；点今天，或者再点一下已经选中的那天，就回到今天
@@ -122,7 +133,7 @@ const ACTIONS = {
   backAll: () => { S.offDev = {}; S.offSrc = {} },
   srcOpen: () => { S.srcOpen = !S.srcOpen },
   more: () => { S.more = !S.more },
-  view: (v) => { S.view = v; S.editing = null; if (v === 'settings') loadPriceStatus(); window.scrollTo(0, 0) },
+  view: (v) => { S.view = v; S.editing = null; S.alertTest = null; if (v === 'settings') loadPriceStatus(); window.scrollTo(0, 0) },
   // ---- 分享 ----
   share: () => { S.share = newShare(S) },
   shareClose: () => { S.share = null },

@@ -22,11 +22,11 @@
   --h0: #282a30; --h1: #343b66; --h2: #4a57a3; --h3: #6b7ade; --h4: #a3adff; --deep: #17181b;
   --cr: #434e94; --cw: #6676d6; --in: #9ea9ff; --out: #e3e6ff; --past: #8b919c;
   --warn: #e8b339;
-  --good: #7fc99a;
+  --good: #7fc99a; --bad: #ff8a80;
   --link: #8fb8ff;
   --radius: var(--orca-radius, 8px);
 }
-html.light { --h0: #eceef2; --h1: #d3d9f6; --h2: #aab5ee; --h3: #7181de; --h4: #3e4fc4; --deep: #ffffff; --cr: #333e8c; --cw: #5b6cd0; --in: #95a1f0; --out: #c9d0fa; --past: #8a90a0; --warn: #a6760a; --good: #2f8a55; --link: #2f63c4; --off: #b8bbc2; }
+html.light { --h0: #eceef2; --h1: #d3d9f6; --h2: #aab5ee; --h3: #7181de; --h4: #3e4fc4; --deep: #ffffff; --cr: #333e8c; --cw: #5b6cd0; --in: #95a1f0; --out: #c9d0fa; --past: #8a90a0; --warn: #a6760a; --good: #2f8a55; --bad: #c2352b; --link: #2f63c4; --off: #b8bbc2; }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--fg); }
 h2 { margin: 0; font-size: 13px; font-weight: 600; }
@@ -258,6 +258,23 @@ i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: no
 .prow > span:first-child { text-align: left; white-space: nowrap; }
 .none { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .none > .mut { grid-column: 1 / -1; }
+
+/* ---- 额度提醒 ---- */
+.alerts { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--soft); }
+.alerts > span { display: flex; align-items: flex-start; gap: 7px; min-width: 0; }
+.alerts svg, .told svg { flex: none; margin-top: 2px; }
+.alerts .more { flex: none; }
+.told { display: flex; gap: 7px; font-size: 12px; color: var(--soft); }
+.low { color: var(--warn); }
+.done { color: var(--bad); }
+.lead-quota .row-b:first-child b.done { font-size: 20px; margin: 0; }
+.setline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.setline > div:first-child { flex: 1 1 170px; }
+.try { align-self: flex-start; }
+.news { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--accent); font-size: 12px; }
+.news b { font-size: 13px; font-weight: 600; }
+.news span { color: var(--soft); }
+.news .actions { margin-top: 4px; }
 
 /* ---- 悬停详情 ---- */
 .tip { position: fixed; z-index: 40; min-width: 120px; max-width: 220px; padding: 8px 10px; border-radius: 8px; background: var(--orca-popover, #0f1012); color: var(--orca-popover-foreground, var(--fg)); border: 1px solid var(--line2); box-shadow: 0 6px 18px rgba(0,0,0,.45); pointer-events: none; display: flex; flex-direction: column; gap: 2px; font-size: 11px; }
@@ -589,7 +606,11 @@ const zh = {
     weekly: '本周', fableWeekly: '本周 Fable ', monthly: '本月', bucket: '分项额度',
     resets: (when) => `${when} 重置`,
     at: (weekday, time) => `周${weekday} ${time}`,
-    over: '照现在的速度，重置前会用完',
+    runsOut: (when) => `照现在的速度，${when}左右用完`,
+    hourAt: (weekday, h) => `周${weekday} ${h} 点`, hourToday: (h) => `今天 ${h} 点`, hourOn: (date, h) => `${date} ${h} 点`,
+    usedUp: (name) => `${name}用完了`,
+    told: (when) => `${when} 提醒过`, toldFull: (when) => `${when} 提醒过，重置后再告诉你`, toldReset: (when) => `重置了，${when} 通知过`, paused: '等 Orca 更新读数后再判断要不要提醒',
+    alertsOn: (pct) => `用到 ${pct}%、用完和重置时通知你`, alertsFull: '用完和重置时通知你', alertsOff: '额度提醒已关', change: '修改',
     pace: (pct) => `照现在的速度，重置时大约用到 ${pct}%`,
     legend: '竖线是时间过到哪了，斜纹是预计还会用的部分',
     here: '这一段这台机器用了',
@@ -661,6 +682,17 @@ const zh = {
   },
 
   // ---- 设置里新增的 ----
+  alertSetting: '额度提醒',
+  alertSub: '用到多少时发一条系统通知。用完和重置时也会说',
+  alertAt: { 80: '80%', 90: '90%', 100: '用完时', off: '关' },
+  alertFoot: '通知由 Orca 发出。在系统设置里关掉了 Orca 的通知就不会弹；配对了 Orca 手机端的，手机也会收到。',
+  alertTry: '发一条试试',
+  alertSent: '发出去了。没看到的话，看看系统设置里 Orca 的通知有没有打开。',
+  alertFailed: 'Orca 没有发出这条通知，看看系统设置里 Orca 的通知有没有打开。',
+  barSetting: '状态栏额度',
+  barSub: '所有设备里剩得最少的那一个。今天的用量一直在',
+  barWhen: { near: '快用完时', always: '一直显示', off: '不显示' },
+  news: { title: '新功能：额度快用完时通知你', body: '默认用到 80% 提醒一次，用完和重置时也说一声。这就是更新时多要的「显示桌面通知」权限，不会用来发别的。', ok: '知道了', settings: '改设置' },
   careSetting: '关怀',
   careSettingSub: '歇着、熬夜、用多了的时候说一句，一天最多一句',
   careOn: '开',
@@ -670,8 +702,37 @@ const zh = {
 
   // ---- 状态栏 ----
   barToday: (v) => `今日 ${v}`,
-  barTip: (tok, usd) => `今天 ${tok} · ≈${usd}`,
-  barStale: '（连不上，显示上次数据）'
+  barTip: (tok, usd) => `今天 ${tok}，约 ${usd}`,
+  barLimits: (list) => `额度：${list.join('，')}`,
+  barStale: '（连不上，显示上次数据）',
+
+  // ---- 额度的通知和状态栏。通知标题前 Orca 会固定加上插件编号，常常显示不全，所以正文自己要把话说完整 ----
+  limits: {
+    weekly: '本周的额度', monthly: '本月的额度', fableWeekly: '本周的 Fable 额度', bucket: '的分项额度', hours: (n) => `的 ${n} 小时额度`, named: (n) => `的 ${n} 额度`, inNamed: (n) => `${n} `,
+    of: (name, what) => `${name} ${what}`,
+    left: (name, when, pct) => `${name} ${when}还剩 ${pct}%`,
+    ownLeft: (when, pct) => `${when}还剩 ${pct}%。`,
+    usedUp: (what, reset) => `${what}用完了${reset && `，${reset} 重置`}`,
+    wasReset: (what) => `${what}重置了，可以接着用。`,
+    near: (left, out, sure, reset) => (out ? `${left}。照现在的速度，${out}左右用完，${reset} 才重置。` : sure ? `${left}，照现在的速度够用到${reset} 重置。` : `${left}${reset && `，${reset} 重置`}。`),
+    nearShort: (name, when, pct, out, sure) => `${name} ${when}还剩 ${pct}%${out ? `，${out}左右用完` : sure ? '，够用到重置' : ''}。`,
+    stop: (line) => `${line}。`,
+    gap: '',
+    title: { near: (name) => `${name} 快用完了`, full: (name) => `${name} 用完了`, reset: (name) => `${name} 重置了` },
+    titles: { near: (n) => `${n} 个额度快用完了`, full: (n) => `${n} 个额度用完了`, reset: (n) => `${n} 个额度重置了`, mixed: (n) => `${n} 个额度有变化` },
+    test: { title: '额度提醒', body: '这是一条试发的通知。额度快用完时，会像这样告诉你。' },
+    weekday: (day) => `周${day}`,
+    barHours: (n) => ` ${n} 小时`,
+    barLeft: (who, pct) => `${who}${who.endsWith('时') ? '' : ' '}剩 ${pct}%`,
+    barDone: (who, reset) => `${who}${who.endsWith('时') ? '' : ' '}用完${reset ? `，${reset}${/\d$/.test(reset) ? ' ' : ''}重置` : '了'}`,
+    barAgo: (h) => `（${h} 小时前）`,
+    tipLeft: (left, reset) => `${left}${reset && `，${reset} 重置`}`,
+    tipOut: (when) => `照现在的速度${when}左右用完`,
+    tipPace: (pct) => `照现在的速度重置时大约用到 ${pct}%`,
+    tipOwn: (when, pct) => `${when}剩 ${pct}%`,
+    tipOld: (name, pct, h) => `${name} ${h} 小时前读到还剩 ${pct}%，可能已经变了`,
+    tipWait: '等 Orca 更新'
+  }
 }
 
 const en = {
@@ -912,7 +973,11 @@ const en = {
     weekly: 'this week', fableWeekly: 'for Fable this week', monthly: 'this month', bucket: 'in this limit',
     resets: (when) => `Resets ${when}`,
     at: (weekday, time) => `${weekday} ${time}`,
-    over: 'At this pace it runs out before the reset',
+    runsOut: (when) => `At this pace it runs out around ${when}`,
+    hourAt: (weekday, h) => `${weekday} ${h}:00`, hourToday: (h) => `${h}:00 today`, hourOn: (date, h) => `${date} ${h}:00`,
+    usedUp: (name) => (name.startsWith('in the ') ? `${name.slice(7)} used up` : `Used up ${name}`),
+    told: (when) => `Notified at ${when}`, toldFull: (when) => `Notified at ${when}. You’ll hear again after the reset.`, toldReset: (when) => `Reset. Notified at ${when}.`, paused: 'Waiting for a fresh reading before notifying',
+    alertsOn: (pct) => `You’re notified at ${pct}% used, when it’s used up and after a reset`, alertsFull: 'You’re notified when a limit is used up and after a reset', alertsOff: 'Limit alerts are off', change: 'Change',
     pace: (pct) => `At this pace you’ll reach about ${pct}% by the reset`,
     legend: 'Vertical line: time passed. Stripes: expected use.',
     here: 'Used on this machine in this window',
@@ -978,6 +1043,17 @@ const en = {
     }
   },
 
+  alertSetting: 'Limit alerts',
+  alertSub: 'A system notification at this much used. Also when it’s used up and after a reset.',
+  alertAt: { 80: '80%', 90: '90%', 100: 'Used up', off: 'Off' },
+  alertFoot: 'Orca sends the notifications. They won’t show if Orca is turned off in your system’s notification settings. If you paired the Orca mobile app, your phone gets them too.',
+  alertTry: 'Send a test',
+  alertSent: 'Sent. If you didn’t see it, check that notifications for Orca are on in your system settings.',
+  alertFailed: 'Orca didn’t show the notification. Check that notifications for Orca are on in your system settings.',
+  barSetting: 'Limit in the status bar',
+  barSub: 'The one with the least left on any machine. Today’s total always shows.',
+  barWhen: { near: 'When low', always: 'Always', off: 'Never' },
+  news: { title: 'New: a notification when a limit runs low', body: 'By default once at 80% used, then when it’s used up and after a reset. This is why the update asked to show desktop notifications. It’s used for nothing else.', ok: 'Got it', settings: 'Settings' },
   careSetting: 'Kind words',
   careSettingSub: 'A short note when you rest, stay up late or work a lot. One a day at most.',
   careOn: 'On',
@@ -986,8 +1062,36 @@ const en = {
   historyFailed: 'The history couldn’t be saved. Days whose original records are cleaned up may be lost.',
 
   barToday: (v) => `Today ${v}`,
-  barTip: (tok, usd) => `Today ${tok} · ≈${usd}`,
-  barStale: '(can’t connect, showing last data)'
+  barTip: (tok, usd) => `Today ${tok}, about ${usd}`,
+  barLimits: (list) => `Limits: ${list.join(', ')}`,
+  barStale: '(can’t connect, showing last data)',
+
+  limits: {
+    weekly: 'weekly limit', monthly: 'monthly limit', fableWeekly: 'weekly Fable limit', bucket: 'limit', hours: (n) => `${n}-hour limit`, named: (n) => `${n} limit`, inNamed: (n) => `in the ${n} limit`,
+    of: (name, what) => `${name}’s ${what}`,
+    left: (name, when, pct) => `${name} has ${pct}% left ${when}`,
+    ownLeft: (when, pct) => `${pct}% is left ${when}.`,
+    usedUp: (what, reset) => `${what} is used up${reset && ` and resets ${/^\d/.test(reset) ? 'at ' : ''}${reset}`}`,
+    wasReset: (what) => `${what} has reset. You can keep going.`,
+    near: (left, out, sure, reset) => (out ? `${left}. At this pace it runs out around ${out}. It resets ${reset}.` : sure ? `${left}. At this pace it lasts until the reset, ${reset}.` : `${left}.${reset && ` It resets ${reset}.`}`),
+    nearShort: (name, when, pct, out, sure) => `${name}: ${pct}% left ${when}${out ? `, runs out around ${out}` : sure ? ', lasts until the reset' : ''}.`,
+    stop: (line) => `${line}.`,
+    gap: ' ',
+    title: { near: (name) => `${name} is running low`, full: (name) => `${name} is used up`, reset: (name) => `${name} has reset` },
+    titles: { near: (n) => `${n} limits are running low`, full: (n) => `${n} limits are used up`, reset: (n) => `${n} limits have reset`, mixed: (n) => `${n} limits have changed` },
+    test: { title: 'Limit alerts', body: 'This is a test. When a limit runs low, you’ll be told like this.' },
+    weekday: (day) => day,
+    barHours: (n) => ` ${n}h`,
+    barLeft: (who, pct) => `${who} ${pct}% left`,
+    barDone: (who, reset) => `${who} used up${reset && `, resets ${reset}`}`,
+    barAgo: (h) => ` (${h}h ago)`,
+    tipLeft: (left, reset) => `${left}${reset && `, resets ${reset}`}`,
+    tipOut: (when) => `Runs out around ${when} at this pace`,
+    tipPace: (pct) => `At this pace about ${pct}% by the reset`,
+    tipOwn: (when, pct) => `${pct}% left ${when}`,
+    tipOld: (name, pct, h) => `${name} had ${pct}% left ${s(h, 'hour')} ago and may have changed`,
+    tipWait: 'Waiting for Orca'
+  }
 }
 
 const WORDS = { zh, en }
@@ -1018,6 +1122,80 @@ function costOf(v, p) {
 }
 
 const totalOf = (v) => v[0] + v[1] + v[2] + v[3] + v[4]
+
+// ---- src/shared/limits.js
+// ============================================================================
+//  额度的公共算法：面板、状态栏、提醒三处用同一套，免得说法对不上
+//    窗口 w = { kind, name, used, minutes, resetsAt }，used 是用掉的百分比
+//    只算，不存也不说话；怎么说在 i18n 的 quota / limits 两组
+// ============================================================================
+const HOUR = 3600_000
+const DAY = 24 * HOUR
+const STALE_MS = 2 * HOUR // 比这还旧的读数不下结论
+const ENOUGH = 0.1 // 时间过了这么多才推「照现在的速度」
+const FAR = 6 * DAY // 离得比这远，只说周几会分不清是哪一周
+
+const ALERT_AT = ['80', '90', '100', 'off']
+const BAR_WHEN = ['near', 'always', 'off']
+const warnAt = (at) => (at === '90' ? 90 : 80) // 从多少开始标黄
+
+const MAIN_FIRST = ['weekly', 'monthly', 'bucket', 'fableWeekly', 'session']
+const byMain = (a, b) => MAIN_FIRST.indexOf(a.kind) - MAIN_FIRST.indexOf(b.kind)
+const windowKey = (w) => (w.name ? `${w.kind}:${w.name}` : w.kind)
+const isShort = (w) => (w.minutes ? w.minutes * 60_000 < DAY : w.kind === 'session')
+const leftOf = (w) => Math.round(100 - Math.min(100, Math.max(0, w.used)))
+
+// 这一期过了几成；不知道窗口多长或什么时候重置就没有
+function elapsed(w, now) {
+  if (!w.minutes || !w.resetsAt) return null
+  const share = 1 - (w.resetsAt - now) / (w.minutes * 60_000)
+  return share >= 0 && share <= 1 ? share : null
+}
+
+// 照现在的速度，重置时用到百分之多少；推不准或已经用完就没有
+function pace(w, now) {
+  const share = elapsed(w, now)
+  return share >= ENOUGH && w.used > 0 && w.used < 100 ? w.used / share : null
+}
+
+// 照现在的速度，什么时候用完；撑得到重置就没有
+function runsOut(w, now) {
+  const goal = pace(w, now)
+  if (!(goal > 100)) return null
+  return now + (100 - w.used) / (w.used / (elapsed(w, now) * w.minutes * 60_000))
+}
+
+// ---- 时间的写法：今天只说钟点，一周内说周几，再远说日期 ----
+const two = (n) => String(n).padStart(2, '0')
+const clock = (d) => `${two(d.getHours())}:${two(d.getMinutes())}`
+const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString()
+
+function whenOf(W, ms, now) {
+  const d = new Date(ms)
+  if (sameDay(ms, now)) return clock(d)
+  return Math.abs(ms - now) < FAR ? W.quota.at(W.week[d.getDay()], clock(d)) : W.dateTime(d.getMonth() + 1, d.getDate(), clock(d))
+}
+
+// 推出来的时间只说到小时
+function hourOf(W, ms, now) {
+  const d = new Date(Math.round(ms / HOUR) * HOUR)
+  if (sameDay(d, now)) return W.quota.hourToday(d.getHours())
+  return d - now < FAR ? W.quota.hourAt(W.week[d.getDay()], d.getHours()) : W.quota.hourOn(W.date(d.getMonth() + 1, d.getDate()), d.getHours())
+}
+
+// 状态栏里要短：今天说钟点，不然只说哪天
+function dayOf(W, ms, now) {
+  const d = new Date(ms)
+  if (sameDay(ms, now)) return clock(d)
+  return Math.abs(ms - now) < FAR ? W.limits.weekday(W.week[d.getDay()]) : W.date(d.getMonth() + 1, d.getDate())
+}
+
+// 计入的机器和来源现在读到的额度，一个窗口一条。已经过了重置时间、还没读到新数字的不算
+function readingsOf(machines, excluded, now) {
+  return machines.filter((m) => m.summary && m.summary.quota && !excluded[`m:${m.id}`]).flatMap((m) => m.summary.quota.items
+    .filter((x) => x.status === 'ok' && x.updatedAt && !excluded[`p:${x.provider}`])
+    .flatMap((x) => x.windows.filter((w) => !(w.resetsAt && w.resetsAt <= now)).map((w) => ({ mid: m.id, p: x.provider, k: windowKey(w), w, at: x.updatedAt, stale: now - x.updatedAt > STALE_MS }))))
+}
 
 // ---- src/panel/core/format.js
 // ============================================================================
@@ -1913,6 +2091,7 @@ function syncStrip(R, S) {
 
 const LINK = 'https://orca.dev/plugins/cherrylover/orca-usage-panel'
 const NAME_MAX = 24
+const TAG = '#VibeCoding' // 预填在文案末尾，用户能删能改
 const X_MAX = 280
 const KINDS = ['1', '7', '30', 'year']
 
@@ -1952,7 +2131,7 @@ function lineAt(lines, line) {
 
 function shareText(R, d, share) {
   const lines = linesOf(R, d, share)
-  return `${lines[lineAt(lines, share.line)]}\n\n${LINK}`
+  return `${lines[lineAt(lines, share.line)]}\n\n${TAG}\n${LINK}`
 }
 
 // 「换一句」：从正显示的这句往后走一句，跳过的不会让人连着看到同一句
@@ -1971,7 +2150,7 @@ function shareDialog(R, S, keys, P) {
     <div class="card${h.kind === 'year' ? ' night' : ''}" data-key="card-${h.kind}">${cardSvg(R, d, { cost: h.cost })}<input id="sharename" data-input="shareName" value="${esc(S.shareName)}" maxlength="${NAME_MAX}" placeholder="${L.share.namePlaceholder}" aria-label="${L.share.name}" title="${L.share.name}" spellcheck="false" autocomplete="off"></div>
     <div class="show"><span class="mut">${L.share.show}</span><label><input type="checkbox" data-act="shareCost" ${h.cost ? 'checked' : ''}> ${L.cost}</label></div>
     <div class="group"><div class="row-b"><label class="mut" for="xtext">${L.share.text}</label>${d.total ? `<button class="more" data-act="shareLine">${L.share.another}</button>` : ''}</div>
-      <textarea id="xtext" data-input="shareText" rows="6">${esc(text)}</textarea><span id="xleft" class="num mut${xLeft(text) < 0 ? ' warn' : ''}">${leftText(text)}</span></div>
+      <textarea id="xtext" data-input="shareText" rows="7">${esc(text)}</textarea><span id="xleft" class="num mut${xLeft(text) < 0 ? ' warn' : ''}">${leftText(text)}</span></div>
     <div class="send"><button class="x" data-act="shareX" ${h.busy || xLeft(text) < 0 ? 'disabled' : ''}>${h.busy ? L.share.busy : L.share.toX}</button><button class="save" data-act="shareSave" ${h.busy ? 'disabled' : ''}>${L.share.save}</button></div>
     ${h.sent ? `<div role="status" class="small ${h.sent.ok ? 'good' : 'warn'}">${h.sent.text}</div>` : ''}
   </div></div>`
@@ -2408,15 +2587,10 @@ function activityTab(R, S, keys, P) {
 //    预测只在这一期过了一成以上才说；过去几期只有插件自己记到的，没记到就不显示
 // ============================================================================
 
-const HOUR = 3600_000
-const DAY = 24 * HOUR
-const STALE_HOURS = 2
-const ENOUGH = 0.1 // 时间过了这么多才预测
+const BELL = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9M10 20h4"/></svg>'
 const PAST = 4
 const COUNTED = ['session', 'weekly', 'monthly'] // 这几个窗口管所有模型，才能和用量对上
 
-const MAIN_FIRST = ['weekly', 'monthly', 'bucket', 'fableWeekly', 'session']
-const rank = (w) => MAIN_FIRST.indexOf(w.kind)
 const clamp = (v) => Math.min(100, Math.max(0, v))
 
 function windowName(w) {
@@ -2424,32 +2598,38 @@ function windowName(w) {
   return w.kind === 'session' ? L.quota.hours(Math.round((w.minutes || 300) / 60)) : L.quota[w.kind]
 }
 
-const clock = (ms, now) => (Math.abs(ms - now) < DAY && new Date(ms).getDate() === new Date(now).getDate() ? hm(ms) : L.quota.at(L.week[new Date(ms).getDay()], hm(ms)))
 const dateOf = (ms) => { const d = new Date(ms); return L.date(d.getMonth() + 1, d.getDate()) }
 
-// 这一期过了几成；不知道窗口多长或什么时候重置就没有
-function elapsed(w, now) {
-  if (!w.minutes || !w.resetsAt) return null
-  const share = 1 - (w.resetsAt - now) / (w.minutes * 60_000)
-  return share >= 0 && share <= 1 ? share : null
+// 这一期提醒过没有：worker 记着，按设备、种类和重置时间对上
+function toldLine(S, m, p, w, now, stale) {
+  const a = S.alerts || {}
+  if (stale) return a.at && a.at !== 'off' ? L.quota.paused : ''
+  const t = (a.told || []).find((x) => x.p === p && x.k === windowKey(w) && x.m.includes(m.id) && (x.reset && w.resetsAt ? Math.abs(x.reset - w.resetsAt) < HOUR : !x.reset === !w.resetsAt))
+  if (!t) return ''
+  if (w.used >= 100) return t.full ? L.quota.toldFull(whenOf(L, t.full, now)) : ''
+  return t.near ? L.quota.told(whenOf(L, t.near, now)) : t.again ? L.quota.toldReset(whenOf(L, t.again, now)) : ''
 }
 
-function windowBlock(R, key, color, w, now, lead) {
+// ctx = { R, S, m, p, now, stale }；旧读数不标黄、不预测
+function windowBlock({ R, S, m, p, now, stale }, w, lead) {
   const gone = w.resetsAt && w.resetsAt <= now
   if (gone) return `<div class="quota"><div class="row-b"><span>${windowName(w)}</span></div><div class="mut">${L.quota.expired(Math.round(w.used))}</div></div>`
-  const passed = elapsed(w, now)
-  const goal = lead && passed >= ENOUGH && w.used > 0 ? w.used / passed : null
-  const here = COUNTED.includes(w.kind) && w.minutes && w.resetsAt ? usedBetween(R, key, w.resetsAt - w.minutes * 60_000, now + HOUR) : null
-  const left = L.quota.left(windowName(w), `<b class="num">${Math.round(100 - clamp(w.used))}%</b>`)
-  return `<div class="quota${lead ? ' lead-quota' : ''}"><div class="row-b"><span>${left}</span><span class="num mut">${w.resetsAt ? L.quota.resets(clock(w.resetsAt, now)) : ''}</span></div>
-    <div class="gauge"><div class="track">${goal ? `<div class="pace" style="width:${clamp(goal).toFixed(1)}%"></div>` : ''}<div class="fill" style="width:${clamp(w.used).toFixed(1)}%;background:${color}"></div></div>${lead && passed !== null ? `<div class="now" style="left:${(passed * 100).toFixed(1)}%"></div>` : ''}</div>
-    ${goal ? `<div>${goal > 100 ? L.quota.over : L.quota.pace(Math.round(goal))}</div><div class="mut">${L.quota.legend}</div>` : ''}
+  const passed = elapsed(w, now), full = w.used >= 100
+  const goal = lead && !stale ? pace(w, now) : null, out = goal && runsOut(w, now)
+  const here = COUNTED.includes(w.kind) && w.minutes && w.resetsAt ? usedBetween(R, `${m.id}|${p}`, w.resetsAt - w.minutes * 60_000, now + HOUR) : null
+  const low = !stale && w.used >= warnAt((S.alerts || {}).at)
+  const left = full ? `<b class="done">${L.quota.usedUp(windowName(w).trim())}</b>` : L.quota.left(windowName(w), `<b class="num${low ? ' low' : ''}">${leftOf(w)}%</b>`)
+  const told = toldLine(S, m, p, w, now, stale && lead)
+  return `<div class="quota${lead ? ' lead-quota' : ''}"><div class="row-b"><span>${left}</span><span class="num mut">${w.resetsAt ? L.quota.resets(whenOf(L, w.resetsAt, now)) : ''}</span></div>
+    <div class="gauge"><div class="track">${goal ? `<div class="pace" style="width:${clamp(goal).toFixed(1)}%"></div>` : ''}<div class="fill" style="width:${clamp(w.used).toFixed(1)}%;background:${full ? 'var(--bad)' : m.color}"></div></div>${lead && passed !== null ? `<div class="now" style="left:${(passed * 100).toFixed(1)}%"></div>` : ''}</div>
+    ${goal ? `<div>${out ? L.quota.runsOut(hourOf(L, out, now)) : L.quota.pace(Math.round(goal))}</div><div class="mut">${L.quota.legend}</div>` : ''}
+    ${told ? `<div class="told">${BELL}<span>${told}</span></div>` : ''}
     ${here && here.tok ? `<div class="row-b"><span class="mut">${L.quota.here}</span><span class="num pair"><b>${fmtTok(here.tok)}</b><span class="soft">${fmtUsd(here.usd)}</span></span></div>` : ''}</div>`
 }
 
 // 过去几期：weekly 优先；一期里最后一次读到离重置还早，就说清楚是哪天读到的
 function pastBlock(R, key, past, main, now) {
-  const list = ((past && past[main.name ? `${main.kind}:${main.name}` : main.kind]) || []).filter((x) => x[0] <= now).slice(-PAST).reverse()
+  const list = ((past && past[windowKey(main)]) || []).filter((x) => x[0] <= now).slice(-PAST).reverse()
   if (!list.length) return `<div class="past mut">${L.quota.pastSoon}</div>`
   const span = main.minutes * 60_000
   const line = ([reset, used, at]) => {
@@ -2464,13 +2644,14 @@ function pastBlock(R, key, past, main, now) {
 const providerLabel = (R, id) => esc((R.providers.find((p) => p.id === id) || {}).name || id.replace(/(^|-)(\w)/g, (_, a, b) => (a ? ' ' : '') + b.toUpperCase()))
 const machineTag = (m) => `<span class="mut tag"><i class="dot" style="background:${m.color}"></i>${esc(m.name)}</span>`
 
-function card(R, m, item, past, now) {
-  const windows = [...item.windows].sort((a, b) => rank(a) - rank(b))
+function card(R, S, m, item, past, now) {
+  const windows = [...item.windows].sort(byMain)
   const key = `${m.id}|${item.provider}`
-  const old = Math.floor((now - item.updatedAt) / HOUR)
+  const age = now - item.updatedAt, stale = age > STALE_MS
+  const ctx = { R, S, m, p: item.provider, now, stale }
   return `<section class="roomy-gap"><div class="row-b"><h2 class="large">${providerLabel(R, item.provider)}</h2>${machineTag(m)}</div>
-    ${old >= STALE_HOURS ? `<div class="warn small">${L.quota.old(old)}</div>` : ''}
-    ${windows.map((w, i) => windowBlock(R, key, m.color, w, now, i === 0)).join('')}
+    ${stale ? `<div class="warn small">${L.quota.old(Math.floor(age / HOUR))}</div>` : ''}
+    ${windows.map((w, i) => windowBlock(ctx, w, i === 0)).join('')}
     ${windows[0].minutes * 60_000 >= DAY ? pastBlock(R, key, past[item.provider], windows[0], now) : ''}</section>`
 }
 
@@ -2488,6 +2669,12 @@ function noneList(R, rows) {
   return `<section class="tight">${headRow(L.quota.none, L.quota.noneNote)}${rows.map(line).join('')}</section>`
 }
 
+// 会不会通知、到多少通知；点「修改」去设置
+function alertsRow(S) {
+  const at = (S.alerts || {}).at || '80'
+  return `<div class="alerts"><span>${BELL}<span>${at === 'off' ? L.quota.alertsOff : at === '100' ? L.quota.alertsFull : L.quota.alertsOn(at)}</span></span><button class="more" data-act="view" data-v="settings">${L.quota.change}</button></div>`
+}
+
 function quotaTab(R, S) {
   const now = R.generatedAt
   const last = R.days.length - 1
@@ -2501,12 +2688,12 @@ function quotaTab(R, S) {
   })).filter((x) => x.tok > 0)
   if (!shown.length && !none.length && S.reading) return readingPage()
   if (!shown.length && !none.length) return `<section class="blank"><span>${L.quota.empty}</span></section>`
-  return `${all.length > 1 && shown.length ? `<div class="foot pad line">${L.quota.note}</div>` : ''}${shown.map(({ q, m, item }) => card(R, m, item, q.past, now)).join('')}${noneList(R, none)}`
+  return `${shown.length ? alertsRow(S) : ''}${all.length > 1 && shown.length ? `<div class="foot pad line">${L.quota.note}</div>` : ''}${shown.map(({ q, m, item }) => card(R, S, m, item, q.past, now)).join('')}${noneList(R, none)}`
 }
 
 // ---- src/panel/views/settings.js
 // ============================================================================
-//  设置视图「数据来源与价格」（右上角进入）：语言 → 关怀 → 设备 → Provider → 价格
+//  设置视图「数据来源与价格」（右上角进入）：语言 → 额度提醒 → 状态栏额度 → 关怀 → 设备 → Provider → 价格
 // ============================================================================
 
 const FIELDS = ['in', 'out', 'cr', 'cw5', 'cw1h']
@@ -2516,6 +2703,14 @@ function language(S) {
 }
 
 const careSwitch = (S) => `<section><div class="row-b"><div><b>${L.careSetting}</b><div class="sub">${L.careSettingSub}</div></div>${seg([['on', L.careOn], ['off', L.careOff]], S.care ? 'on' : 'off', 'care')}</div></section>`
+
+function alertSetting(S) {
+  const a = S.alerts || {}
+  const sent = S.alertTest && !S.alertTest.busy ? `<div role="status" class="small ${S.alertTest.ok ? 'good' : 'warn'}">${S.alertTest.ok ? L.alertSent : L.alertFailed}</div>` : ''
+  return `<section id="alerts"><div class="setline"><div><b>${L.alertSetting}</b><div class="sub">${L.alertSub}</div></div>${seg(ALERT_AT.map((k) => [k, L.alertAt[k]]), a.at || '80', 'alertAt')}</div>
+    <div class="foot">${L.alertFoot}</div><button class="btn try" data-act="alertTry"${S.alertTest && S.alertTest.busy ? ' disabled' : ''}>${L.alertTry}</button>${sent}</section>
+    <section><div class="setline"><div><b>${L.barSetting}</b><div class="sub">${L.barSub}</div></div>${seg(BAR_WHEN.map((k) => [k, L.barWhen[k]]), a.bar || 'near', 'barWhen')}</div></section>`
+}
 
 // 价格来源：官网 / 公开价格表 / 内置快照 / 手动；label 是网站名或日期
 const PUBLIC = ['litellm', 'modelsdev']
@@ -2605,7 +2800,7 @@ function prices(R, S) {
 function settingsView(R, S) {
   return `<header class="top"><div class="back"><button class="icon" data-act="view" data-v="main" aria-label="${L.back}">‹</button><div><div class="title">${L.settings}</div><div class="sub">${L.settingsSub}</div></div></div><div class="tools">${feedbackLink()}</div></header>
     ${linkFailure(S)}
-    ${S.sync.syncing ? `<div class="strip">${syncRows(R, S)}</div>` : ''}${language(S)}${careSwitch(S)}${devices(R, S)}${providers(R)}${prices(R, S)}`
+    ${S.sync.syncing ? `<div class="strip">${syncRows(R, S)}</div>` : ''}${language(S)}${alertSetting(S)}${careSwitch(S)}${devices(R, S)}${providers(R)}${prices(R, S)}`
 }
 
 // ---- src/panel/views/main.js
@@ -2635,11 +2830,13 @@ function lostNote(R, S) {
     .map(([id, x]) => `<div class="warn">${esc(m.name)} · ${L[LOST[x.lost.why] || 'lostBroken'](esc(known.get(id)), x.lost.n)}</div>`)).join('')
 }
 
+const newsBlock = (S) => (S.alerts && S.alerts.news ? `<div class="news"><b>${L.news.title}</b><span>${L.news.body}</span><div class="actions"><button class="btn primary" data-act="newsOk">${L.news.ok}</button><button class="btn" data-act="newsSettings">${L.news.settings}</button></div></div>` : '')
+
 function mainView(R, S) {
   const keys = comboKeys(R, S)
   const P = period(R, S)
   const body = { overview: overviewTab, activity: activityTab, quota: quotaTab }[S.tab](R, S, keys, P)
-  return `<div class="stick">${header(R, S)}${tabBar(S)}${linkFailure(S)}</div>${updateRow(S)}${syncStrip(R, S)}${S.tab === 'quota' ? '' : filterBar(R, S, P, keys)}
+  return `<div class="stick">${header(R, S)}${tabBar(S)}${linkFailure(S)}</div>${newsBlock(S)}${updateRow(S)}${syncStrip(R, S)}${S.tab === 'quota' ? '' : filterBar(R, S, P, keys)}
     <div class="rise" data-key="${S.tab}">${body}</div>
     <div class="foot pad">${S.historyError ? `<div class="warn">${L.historyFailed}</div>` : ''}${S.tab === 'quota' ? '' : lostNote(R, S) + unreadNote(R, S)}${L.mainFoot}<div>${feedbackLink()}</div></div>${S.share ? shareDialog(R, S, keys, P) : ''}`
 }
@@ -2661,6 +2858,7 @@ const S = {
   sync: { syncing: false, machines: [], syncedAt: null }, showStrip: false, historyError: false,
   editing: null, priceDiff: null, priceStatus: null,
   reading: false, about: {}, update: null, linkFailed: '', // reading：插件刚启动，这一轮还没读完
+  alerts: { at: '80', bar: 'near', told: [], news: false }, alertTest: null,
   care: true, share: null, shareName: '', // share 不为空就是分享弹层开着
   lang: 'auto' // auto 跟随 Orca；worker 存着正本（状态栏也要用），本地记一份免得打开时闪一下
 }
@@ -2712,6 +2910,7 @@ async function load() {
     S.unit = res.unit || S.unit
     S.lang = res.lang || S.lang
     S.care = res.care !== false
+    S.alerts = res.alerts || S.alerts
     S.historyError = !!res.historyError
     if (!S.share) S.shareName = res.shareName || ''
     // 往返期间若已有更新的同步进度或手动刷新，别用旧快照把 syncing 覆写回去
@@ -2737,6 +2936,15 @@ const ACTIONS = {
   unit: (v) => { S.unit = v; request('unit.set', { unit: v }) },
   lang: (v) => { S.lang = v; request('lang.set', { lang: v }) },
   care: (v) => { S.care = v === 'on'; request('care.set', { on: S.care }) },
+  alertAt: (v) => { S.alerts = { ...S.alerts, at: v }; request('alerts.set', { at: v }) },
+  barWhen: (v) => { S.alerts = { ...S.alerts, bar: v }; request('barLimit.set', { when: v }) },
+  alertTry: async () => {
+    S.alertTest = { busy: true }
+    render()
+    S.alertTest = await request('alerts.test').catch(() => ({ ok: false }))
+  },
+  newsOk: () => { S.alerts = { ...S.alerts, news: false }; request('news.seen') },
+  newsSettings: () => { ACTIONS.newsOk(); ACTIONS.view('settings') },
   tab: (v) => { S.tab = v; window.scrollTo(0, 0) },
   range: (v) => { S.range = v; S.day = null; S.more = false; S.calOpen = false },
   // 选某一天：月历、年历、趋势的柱子都走这里；点今天，或者再点一下已经选中的那天，就回到今天
@@ -2760,7 +2968,7 @@ const ACTIONS = {
   backAll: () => { S.offDev = {}; S.offSrc = {} },
   srcOpen: () => { S.srcOpen = !S.srcOpen },
   more: () => { S.more = !S.more },
-  view: (v) => { S.view = v; S.editing = null; if (v === 'settings') loadPriceStatus(); window.scrollTo(0, 0) },
+  view: (v) => { S.view = v; S.editing = null; S.alertTest = null; if (v === 'settings') loadPriceStatus(); window.scrollTo(0, 0) },
   // ---- 分享 ----
   share: () => { S.share = newShare(S) },
   shareClose: () => { S.share = null },

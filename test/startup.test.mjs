@@ -24,7 +24,7 @@ function setup({ stored = {}, collectLocal = async () => summary(0, 0), broken =
     log() {}, events: { on() {} },
     panels: { handle: (n, fn) => { handlers[n] = fn }, post: (e, p) => { posts.push(e); events.push([e, p]); onPost && onPost(e, p) } },
     host: { call: async (m, p = {}) => {
-      if (m === 'statusBar.update') { onStatusBar && await onStatusBar(p); bars.push(p.text) }
+      if (m === 'statusBar.update' && p.id === 'today') { onStatusBar && await onStatusBar(p); bars.push(p.text) }
       if (m === 'storage.get') { if (broken && p.key === 'machines') throw new Error('storage down'); return { value: store[p.key] ?? null } }
       if (m === 'storage.set') store[p.key] = structuredClone(p.value)
       return {}

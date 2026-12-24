@@ -34,11 +34,13 @@ function lostNote(R, S) {
     .map(([id, x]) => `<div class="warn">${esc(m.name)} · ${L[LOST[x.lost.why] || 'lostBroken'](esc(known.get(id)), x.lost.n)}</div>`)).join('')
 }
 
+const newsBlock = (S) => (S.alerts && S.alerts.news ? `<div class="news"><b>${L.news.title}</b><span>${L.news.body}</span><div class="actions"><button class="btn primary" data-act="newsOk">${L.news.ok}</button><button class="btn" data-act="newsSettings">${L.news.settings}</button></div></div>` : '')
+
 export function mainView(R, S) {
   const keys = comboKeys(R, S)
   const P = period(R, S)
   const body = { overview: overviewTab, activity: activityTab, quota: quotaTab }[S.tab](R, S, keys, P)
-  return `<div class="stick">${header(R, S)}${tabBar(S)}${linkFailure(S)}</div>${updateRow(S)}${syncStrip(R, S)}${S.tab === 'quota' ? '' : filterBar(R, S, P, keys)}
+  return `<div class="stick">${header(R, S)}${tabBar(S)}${linkFailure(S)}</div>${newsBlock(S)}${updateRow(S)}${syncStrip(R, S)}${S.tab === 'quota' ? '' : filterBar(R, S, P, keys)}
     <div class="rise" data-key="${S.tab}">${body}</div>
     <div class="foot pad">${S.historyError ? `<div class="warn">${L.historyFailed}</div>` : ''}${S.tab === 'quota' ? '' : lostNote(R, S) + unreadNote(R, S)}${L.mainFoot}<div>${feedbackLink()}</div></div>${S.share ? shareDialog(R, S, keys, P) : ''}`
 }

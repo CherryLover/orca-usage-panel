@@ -275,7 +275,11 @@ const zh = {
     weekly: '本周', fableWeekly: '本周 Fable ', monthly: '本月', bucket: '分项额度',
     resets: (when) => `${when} 重置`,
     at: (weekday, time) => `周${weekday} ${time}`,
-    over: '照现在的速度，重置前会用完',
+    runsOut: (when) => `照现在的速度，${when}左右用完`,
+    hourAt: (weekday, h) => `周${weekday} ${h} 点`, hourToday: (h) => `今天 ${h} 点`, hourOn: (date, h) => `${date} ${h} 点`,
+    usedUp: (name) => `${name}用完了`,
+    told: (when) => `${when} 提醒过`, toldFull: (when) => `${when} 提醒过，重置后再告诉你`, toldReset: (when) => `重置了，${when} 通知过`, paused: '等 Orca 更新读数后再判断要不要提醒',
+    alertsOn: (pct) => `用到 ${pct}%、用完和重置时通知你`, alertsFull: '用完和重置时通知你', alertsOff: '额度提醒已关', change: '修改',
     pace: (pct) => `照现在的速度，重置时大约用到 ${pct}%`,
     legend: '竖线是时间过到哪了，斜纹是预计还会用的部分',
     here: '这一段这台机器用了',
@@ -347,6 +351,17 @@ const zh = {
   },
 
   // ---- 设置里新增的 ----
+  alertSetting: '额度提醒',
+  alertSub: '用到多少时发一条系统通知。用完和重置时也会说',
+  alertAt: { 80: '80%', 90: '90%', 100: '用完时', off: '关' },
+  alertFoot: '通知由 Orca 发出。在系统设置里关掉了 Orca 的通知就不会弹；配对了 Orca 手机端的，手机也会收到。',
+  alertTry: '发一条试试',
+  alertSent: '发出去了。没看到的话，看看系统设置里 Orca 的通知有没有打开。',
+  alertFailed: 'Orca 没有发出这条通知，看看系统设置里 Orca 的通知有没有打开。',
+  barSetting: '状态栏额度',
+  barSub: '所有设备里剩得最少的那一个。今天的用量一直在',
+  barWhen: { near: '快用完时', always: '一直显示', off: '不显示' },
+  news: { title: '新功能：额度快用完时通知你', body: '默认用到 80% 提醒一次，用完和重置时也说一声。这就是更新时多要的「显示桌面通知」权限，不会用来发别的。', ok: '知道了', settings: '改设置' },
   careSetting: '关怀',
   careSettingSub: '歇着、熬夜、用多了的时候说一句，一天最多一句',
   careOn: '开',
@@ -356,8 +371,37 @@ const zh = {
 
   // ---- 状态栏 ----
   barToday: (v) => `今日 ${v}`,
-  barTip: (tok, usd) => `今天 ${tok} · ≈${usd}`,
-  barStale: '（连不上，显示上次数据）'
+  barTip: (tok, usd) => `今天 ${tok}，约 ${usd}`,
+  barLimits: (list) => `额度：${list.join('，')}`,
+  barStale: '（连不上，显示上次数据）',
+
+  // ---- 额度的通知和状态栏。通知标题前 Orca 会固定加上插件编号，常常显示不全，所以正文自己要把话说完整 ----
+  limits: {
+    weekly: '本周的额度', monthly: '本月的额度', fableWeekly: '本周的 Fable 额度', bucket: '的分项额度', hours: (n) => `的 ${n} 小时额度`, named: (n) => `的 ${n} 额度`, inNamed: (n) => `${n} `,
+    of: (name, what) => `${name} ${what}`,
+    left: (name, when, pct) => `${name} ${when}还剩 ${pct}%`,
+    ownLeft: (when, pct) => `${when}还剩 ${pct}%。`,
+    usedUp: (what, reset) => `${what}用完了${reset && `，${reset} 重置`}`,
+    wasReset: (what) => `${what}重置了，可以接着用。`,
+    near: (left, out, sure, reset) => (out ? `${left}。照现在的速度，${out}左右用完，${reset} 才重置。` : sure ? `${left}，照现在的速度够用到${reset} 重置。` : `${left}${reset && `，${reset} 重置`}。`),
+    nearShort: (name, when, pct, out, sure) => `${name} ${when}还剩 ${pct}%${out ? `，${out}左右用完` : sure ? '，够用到重置' : ''}。`,
+    stop: (line) => `${line}。`,
+    gap: '',
+    title: { near: (name) => `${name} 快用完了`, full: (name) => `${name} 用完了`, reset: (name) => `${name} 重置了` },
+    titles: { near: (n) => `${n} 个额度快用完了`, full: (n) => `${n} 个额度用完了`, reset: (n) => `${n} 个额度重置了`, mixed: (n) => `${n} 个额度有变化` },
+    test: { title: '额度提醒', body: '这是一条试发的通知。额度快用完时，会像这样告诉你。' },
+    weekday: (day) => `周${day}`,
+    barHours: (n) => ` ${n} 小时`,
+    barLeft: (who, pct) => `${who}${who.endsWith('时') ? '' : ' '}剩 ${pct}%`,
+    barDone: (who, reset) => `${who}${who.endsWith('时') ? '' : ' '}用完${reset ? `，${reset}${/\d$/.test(reset) ? ' ' : ''}重置` : '了'}`,
+    barAgo: (h) => `（${h} 小时前）`,
+    tipLeft: (left, reset) => `${left}${reset && `，${reset} 重置`}`,
+    tipOut: (when) => `照现在的速度${when}左右用完`,
+    tipPace: (pct) => `照现在的速度重置时大约用到 ${pct}%`,
+    tipOwn: (when, pct) => `${when}剩 ${pct}%`,
+    tipOld: (name, pct, h) => `${name} ${h} 小时前读到还剩 ${pct}%，可能已经变了`,
+    tipWait: '等 Orca 更新'
+  }
 }
 
 const en = {
@@ -598,7 +642,11 @@ const en = {
     weekly: 'this week', fableWeekly: 'for Fable this week', monthly: 'this month', bucket: 'in this limit',
     resets: (when) => `Resets ${when}`,
     at: (weekday, time) => `${weekday} ${time}`,
-    over: 'At this pace it runs out before the reset',
+    runsOut: (when) => `At this pace it runs out around ${when}`,
+    hourAt: (weekday, h) => `${weekday} ${h}:00`, hourToday: (h) => `${h}:00 today`, hourOn: (date, h) => `${date} ${h}:00`,
+    usedUp: (name) => (name.startsWith('in the ') ? `${name.slice(7)} used up` : `Used up ${name}`),
+    told: (when) => `Notified at ${when}`, toldFull: (when) => `Notified at ${when}. You’ll hear again after the reset.`, toldReset: (when) => `Reset. Notified at ${when}.`, paused: 'Waiting for a fresh reading before notifying',
+    alertsOn: (pct) => `You’re notified at ${pct}% used, when it’s used up and after a reset`, alertsFull: 'You’re notified when a limit is used up and after a reset', alertsOff: 'Limit alerts are off', change: 'Change',
     pace: (pct) => `At this pace you’ll reach about ${pct}% by the reset`,
     legend: 'Vertical line: time passed. Stripes: expected use.',
     here: 'Used on this machine in this window',
@@ -664,6 +712,17 @@ const en = {
     }
   },
 
+  alertSetting: 'Limit alerts',
+  alertSub: 'A system notification at this much used. Also when it’s used up and after a reset.',
+  alertAt: { 80: '80%', 90: '90%', 100: 'Used up', off: 'Off' },
+  alertFoot: 'Orca sends the notifications. They won’t show if Orca is turned off in your system’s notification settings. If you paired the Orca mobile app, your phone gets them too.',
+  alertTry: 'Send a test',
+  alertSent: 'Sent. If you didn’t see it, check that notifications for Orca are on in your system settings.',
+  alertFailed: 'Orca didn’t show the notification. Check that notifications for Orca are on in your system settings.',
+  barSetting: 'Limit in the status bar',
+  barSub: 'The one with the least left on any machine. Today’s total always shows.',
+  barWhen: { near: 'When low', always: 'Always', off: 'Never' },
+  news: { title: 'New: a notification when a limit runs low', body: 'By default once at 80% used, then when it’s used up and after a reset. This is why the update asked to show desktop notifications. It’s used for nothing else.', ok: 'Got it', settings: 'Settings' },
   careSetting: 'Kind words',
   careSettingSub: 'A short note when you rest, stay up late or work a lot. One a day at most.',
   careOn: 'On',
@@ -672,8 +731,36 @@ const en = {
   historyFailed: 'The history couldn’t be saved. Days whose original records are cleaned up may be lost.',
 
   barToday: (v) => `Today ${v}`,
-  barTip: (tok, usd) => `Today ${tok} · ≈${usd}`,
-  barStale: '(can’t connect, showing last data)'
+  barTip: (tok, usd) => `Today ${tok}, about ${usd}`,
+  barLimits: (list) => `Limits: ${list.join(', ')}`,
+  barStale: '(can’t connect, showing last data)',
+
+  limits: {
+    weekly: 'weekly limit', monthly: 'monthly limit', fableWeekly: 'weekly Fable limit', bucket: 'limit', hours: (n) => `${n}-hour limit`, named: (n) => `${n} limit`, inNamed: (n) => `in the ${n} limit`,
+    of: (name, what) => `${name}’s ${what}`,
+    left: (name, when, pct) => `${name} has ${pct}% left ${when}`,
+    ownLeft: (when, pct) => `${pct}% is left ${when}.`,
+    usedUp: (what, reset) => `${what} is used up${reset && ` and resets ${/^\d/.test(reset) ? 'at ' : ''}${reset}`}`,
+    wasReset: (what) => `${what} has reset. You can keep going.`,
+    near: (left, out, sure, reset) => (out ? `${left}. At this pace it runs out around ${out}. It resets ${reset}.` : sure ? `${left}. At this pace it lasts until the reset, ${reset}.` : `${left}.${reset && ` It resets ${reset}.`}`),
+    nearShort: (name, when, pct, out, sure) => `${name}: ${pct}% left ${when}${out ? `, runs out around ${out}` : sure ? ', lasts until the reset' : ''}.`,
+    stop: (line) => `${line}.`,
+    gap: ' ',
+    title: { near: (name) => `${name} is running low`, full: (name) => `${name} is used up`, reset: (name) => `${name} has reset` },
+    titles: { near: (n) => `${n} limits are running low`, full: (n) => `${n} limits are used up`, reset: (n) => `${n} limits have reset`, mixed: (n) => `${n} limits have changed` },
+    test: { title: 'Limit alerts', body: 'This is a test. When a limit runs low, you’ll be told like this.' },
+    weekday: (day) => day,
+    barHours: (n) => ` ${n}h`,
+    barLeft: (who, pct) => `${who} ${pct}% left`,
+    barDone: (who, reset) => `${who} used up${reset && `, resets ${reset}`}`,
+    barAgo: (h) => ` (${h}h ago)`,
+    tipLeft: (left, reset) => `${left}${reset && `, resets ${reset}`}`,
+    tipOut: (when) => `Runs out around ${when} at this pace`,
+    tipPace: (pct) => `At this pace about ${pct}% by the reset`,
+    tipOwn: (when, pct) => `${pct}% left ${when}`,
+    tipOld: (name, pct, h) => `${name} had ${pct}% left ${s(h, 'hour')} ago and may have changed`,
+    tipWait: 'Waiting for Orca'
+  }
 }
 
 export const WORDS = { zh, en }

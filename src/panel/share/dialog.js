@@ -9,6 +9,7 @@ import { cardSvg, dateAt, shareData } from './card.js'
 
 export const LINK = 'https://orca.dev/plugins/cherrylover/orca-usage-panel'
 export const NAME_MAX = 24
+export const TAG = '#VibeCoding' // 预填在文案末尾，用户能删能改
 const X_MAX = 280
 const KINDS = ['1', '7', '30', 'year']
 
@@ -48,7 +49,7 @@ function lineAt(lines, line) {
 
 export function shareText(R, d, share) {
   const lines = linesOf(R, d, share)
-  return `${lines[lineAt(lines, share.line)]}\n\n${LINK}`
+  return `${lines[lineAt(lines, share.line)]}\n\n${TAG}\n${LINK}`
 }
 
 // 「换一句」：从正显示的这句往后走一句，跳过的不会让人连着看到同一句
@@ -67,7 +68,7 @@ export function shareDialog(R, S, keys, P) {
     <div class="card${h.kind === 'year' ? ' night' : ''}" data-key="card-${h.kind}">${cardSvg(R, d, { cost: h.cost })}<input id="sharename" data-input="shareName" value="${esc(S.shareName)}" maxlength="${NAME_MAX}" placeholder="${L.share.namePlaceholder}" aria-label="${L.share.name}" title="${L.share.name}" spellcheck="false" autocomplete="off"></div>
     <div class="show"><span class="mut">${L.share.show}</span><label><input type="checkbox" data-act="shareCost" ${h.cost ? 'checked' : ''}> ${L.cost}</label></div>
     <div class="group"><div class="row-b"><label class="mut" for="xtext">${L.share.text}</label>${d.total ? `<button class="more" data-act="shareLine">${L.share.another}</button>` : ''}</div>
-      <textarea id="xtext" data-input="shareText" rows="6">${esc(text)}</textarea><span id="xleft" class="num mut${xLeft(text) < 0 ? ' warn' : ''}">${leftText(text)}</span></div>
+      <textarea id="xtext" data-input="shareText" rows="7">${esc(text)}</textarea><span id="xleft" class="num mut${xLeft(text) < 0 ? ' warn' : ''}">${leftText(text)}</span></div>
     <div class="send"><button class="x" data-act="shareX" ${h.busy || xLeft(text) < 0 ? 'disabled' : ''}>${h.busy ? L.share.busy : L.share.toX}</button><button class="save" data-act="shareSave" ${h.busy ? 'disabled' : ''}>${L.share.save}</button></div>
     ${h.sent ? `<div role="status" class="small ${h.sent.ok ? 'good' : 'warn'}">${h.sent.text}</div>` : ''}
   </div></div>`

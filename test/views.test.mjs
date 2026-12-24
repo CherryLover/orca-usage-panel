@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { baseline, care, GOODS_PRICE, headline, worth } from '../src/panel/core/insight.js'
 import { comboKeys, period, yearWeeks } from '../src/panel/core/model.js'
 import { cardSvg, shareData } from '../src/panel/share/card.js'
-import { LINK, NAME_MAX, newShare, nextLine, shareText, xLeft, xLen } from '../src/panel/share/dialog.js'
+import { LINK, NAME_MAX, newShare, nextLine, shareText, TAG, xLeft, xLen } from '../src/panel/share/dialog.js'
 import { goodArt } from '../src/panel/share/goods.js'
 import { mainView } from '../src/panel/views/main.js'
 import { useLang, WORDS } from '../src/shared/i18n.js'
@@ -100,8 +100,9 @@ test('年历：平年、闰年、跨周都排对；选中一天有两处能清�
 
 // ---------------------------------------------------------------- 分享 ----
 const KINDS = ['1', '7', '30', 'year']
+const TAIL = `\n\n${TAG}\n${LINK}` // 标签和链接也占 280 的预算
 const dataOf = (R, kind, S) => ask(R, (r, k, p) => shareData(r, k, p, kind), S)
-const lineOf = (R, kind, line, { cost = true, S } = {}) => shareText(R, dataOf(R, kind, S), { ...newShare(base, kind), cost, line }).replace(`\n\n${LINK}`, '')
+const lineOf = (R, kind, line, { cost = true, S } = {}) => shareText(R, dataOf(R, kind, S), { ...newShare(base, kind), cost, line }).replace(TAIL, '')
 const allOf = (R, kind, opt) => [...new Set([0, 1, 2, 3, 4, 5].map((i) => lineOf(R, kind, i, opt)))]
 
 test('分享文案：每个周期 6 句；中英文、最长的数字都不超过 X 的长度；关掉费用就一点钱都不提', () => {
@@ -117,7 +118,7 @@ test('分享文案：每个周期 6 句；中英文、最长的数字都不超�
       for (const [use, S] of cases) for (const cost of [true, false]) {
         const R = report(use)
         for (const text of allOf(R, kind, { cost, S })) {
-          assert.ok(xLeft(`${text}\n\n${LINK}`) >= 0, `${lang} ${kind}: ${text}`)
+          assert.ok(xLeft(text + TAIL) >= 0, `${lang} ${kind}: ${text}`)
           assert.doesNotMatch(text, /undefined|NaN|null|false|true|PRIVATE|\bAI\b/)
           assert.doesNotMatch(text, /[，。：,:]\s*[，。,.]| {2}|[，,：:]\n|^\s|\s$/, `标点残缺：${text}`)
           assert.match(text, /[。？.?]$/)
@@ -126,6 +127,21 @@ test('分享文案：每个周期 6 句；中英文、最长的数字都不超�
       }
     }
   }
+})
+
+test('分享文案：末尾带一个标签，不 @ 任何人；改过的文字照样能换句', () => {
+  for (const lang of ['zh', 'en']) {
+    useLang(lang)
+    const R = report(every(9, 1e6)), d = dataOf(R, '1')
+    const share = { ...newShare(base, '1'), line: 0 }
+    const text = shareText(R, d, share)
+    assert.equal(text.match(/#\S+/g).join(), '#VibeCoding')
+    assert.doesNotMatch(text, /@/)
+    const next = nextLine(R, d, { ...share, text: text.replace(TAG, '') })
+    assert.equal(next.text, null)
+    assert.ok(shareText(R, d, next).endsWith(TAIL) && shareText(R, d, next) !== text)
+  }
+  useLang('zh')
 })
 
 test('分享文案：照数据换说法，不合适的跳过', () => {

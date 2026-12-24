@@ -31,7 +31,8 @@ And around them:
 - **Share**: a picture of today, 7 days, 30 days or the year. It shows usage, the cost if you want it, and a name you can edit or clear. It never shows machines, projects or sessions. **Share on X** copies the picture and opens X with the text filled in; you paste the picture and post it yourself. You can also save the picture.
 - **Costs** are estimates from API list prices, not a bill.
 - **English and Chinese**: the panel follows Orca's language (Chinese in Chinese, English for everything else), or pick one in settings. The plugin name, sidebar tab and command name live in the plugin manifest, which holds one language, so they stay in English.
-- **Status bar**: `Today 572M`; hover for the split by machine.
+- **Limit alerts**: a system notification when a limit reaches 80% used (or 90%, your choice), when it's used up, and after it resets. Each is said once per period. Turn them off in settings.
+- **Status bar**: `Today 572M`; hover for the split by machine and what's left of each limit. When a limit runs low, a second item shows the one with the least left on any machine, such as `Codex 18% left`. In settings you can keep it always on or hide it.
 - **New versions**: when a newer release is out, one line under the tabs links to its notes. Updating is up to you, in Orca.
 
 <p align="center">
@@ -59,6 +60,7 @@ Limits come from Orca, so they appear for whichever accounts Orca can read a lim
 
 - **Your records are only read, never changed**, and nothing is sent to third parties.
 - **Remote machines are off by default.** The plugin connects to one only after you tick it.
+- **Notifications are only about limits.** They're made on your computer and shown by Orca. If you paired the Orca mobile app, Orca also passes them to your phone.
 - **It makes two kinds of network request itself**: public price lists once a day, and a check for a new version every 6 hours. Neither carries your usage, machine names or account.
 - **Account emails and IDs are dropped where they are read**, never stored or sent back. No credentials are read.
 - **Share pictures** never show machines, projects or sessions, and nothing is posted unless you post it.
@@ -83,7 +85,7 @@ Or from the command line:
 orca plugin install https://github.com/CherryLover/orca-usage-panel --json
 ```
 
-The plugin runs its own code, so Orca asks you to approve its access first: running Node code, its own storage, and agent status events.
+The plugin runs its own code, so Orca asks you to approve its access first: running Node code, its own storage, agent status events, and showing desktop notifications (for limit alerts only).
 
 After installing, only this computer is counted. To add paired remote machines, click the gear in the panel and tick them one by one under **Machines**. Untick one and the plugin stops connecting to it. If you upgrade from 0.1.0 or 0.1.1, you need to tick them again.
 
@@ -124,8 +126,10 @@ Prices are fetched once a day. **Refresh prices** in settings lists what changed
 - **Antigravity.** Its conversation database is undocumented. The usage fields (input, cache read, output, thinking) were worked out from the data, and generations carry no timestamp, so their hour is estimated from the order of steps.
 - **Remote collection.** The plugin API reaches only the local Orca, so remote machines are read through Orca's own `orca` command line (`--environment`).
 - **Limits belong to accounts.** Machines signed in to the same account report the same limit, so don't add them up. Orca refreshes these numbers on its own schedule; the panel says so when a reading is more than 2 hours old.
+- **When alerts are sent.** The plugin reads limits every 15 minutes, so an alert can come a little late. Readings more than 2 hours old are ignored. 5-hour limits are only mentioned when they're used up and after they reset. The same limit seen on several machines is mentioned once: the plugin doesn't read accounts, so it matches the provider, the kind of limit and the reset time. Between 23:00 and 08:00 an alert waits until morning unless you used an agent in the last half hour. After installing, limits that are already past the mark are noted without an alert.
+- **If no notification shows up**, press **Send a test** in settings and check that Orca is allowed to notify you in your system settings. Orca puts the plugin's id in front of the title, and clicking a notification doesn't open the panel; plugins can't change either.
 - **Copying the picture** uses a command that comes with the system (see below). On Linux it needs `wl-copy` or `xclip`. If copying fails, the panel says so and you can save the picture instead.
-- **Where data goes.** A remote machine's usage summary, including session titles, project folder names and limit percentages, travels over Orca's own connection to the Orca host and is kept in the plugin's storage. Nothing is sent to third parties. The plugin makes only two kinds of network request itself: the price lists above, once a day, and a check for a new version, every 6 hours, at `https://api.github.com/repos/CherryLover/orca-usage-panel/releases/latest`. That request carries no usage, machine or account information, and the plugin never downloads or installs an update. Opening X happens only when you click **Share on X**, and only the text you see goes into the link. The GitHub button and the new-version line open this repository in your browser. **Feedback** opens a new GitHub issue in your browser with only the plugin version, Orca version and system type filled in; nothing is posted until you submit it there.
+- **Where data goes.** A remote machine's usage summary, including session titles, project folder names and limit percentages, travels over Orca's own connection to the Orca host and is kept in the plugin's storage. Nothing is sent to third parties. The plugin makes only two kinds of network request itself: the price lists above, once a day, and a check for a new version, every 6 hours, at `https://api.github.com/repos/CherryLover/orca-usage-panel/releases/latest`. That request carries no usage, machine or account information, and the plugin never downloads or installs an update. Opening X happens only when you click **Share on X**, and only the text you see goes into the link. The text ends with `#VibeCoding`, which you can delete. The GitHub button and the new-version line open this repository in your browser. **Feedback** opens a new GitHub issue in your browser with only the plugin version, Orca version and system type filled in; nothing is posted until you submit it there.
 
 ## Files read and written
 
@@ -203,7 +207,8 @@ The computer's user name is read as the default name on share pictures. It stays
 | `history.<machine>.<YYYY-MM>` | Daily numbers by hour, provider, model and project |
 | `machines` | The latest summary of each machine, including session titles and limits |
 | `quota` | The last 12 periods of each limit: reset time, highest percentage seen, time of the reading |
-| `remotes`, `excluded`, `unit`, `lang`, `locale`, `care`, `shareName` | Your choices |
+| `alerts` | Which limits you were told about in the current period, on which machines, and when |
+| `remotes`, `excluded`, `unit`, `lang`, `locale`, `care`, `shareName`, `alertAt`, `barWhen`, `news` | Your choices, and whether you closed the note about a new feature |
 | `prices.*` | Price lists and your own prices |
 | `update` | When the plugin last checked for a new version, and the latest version it found |
 
