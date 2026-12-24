@@ -4,12 +4,13 @@
 //  面板自己放不了：Orca 不给插件面板任何浏览器权限，navigator.clipboard 写图片会被拒。
 //  所以面板把 PNG 分片交给 worker（一次请求最多 64 KB），worker 写一个临时文件，
 //  交给系统自带的命令，用完就删。没有可用命令、命令失败，一律如实返回 copied: false
-//    macOS    osascript        Windows  powershell        Linux  wl-copy，没有再试 xclip
+//    macOS    osascript        Windows  powershell        Linux  wl-copy，没有再试 xclip（桌面在哪见 linux-display.mjs）
 // ============================================================================
 import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { linuxDisplays } from './linux-display.mjs'
 
 const TIMEOUT_MS = 8000
 const MAX_BYTES = 8 * 1024 * 1024
@@ -18,7 +19,10 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47])
 const COMMANDS = {
   darwin: (file) => [['osascript', ['-e', 'on run argv', '-e', 'set the clipboard to (read (POSIX file (item 1 of argv)) as «class PNGf»)', '-e', 'end run', file]]],
   win32: (file) => [['powershell', ['-NoProfile', '-STA', '-Command', 'Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $i=[System.Drawing.Image]::FromFile($env:OUP_IMAGE); [System.Windows.Forms.Clipboard]::SetImage($i); $i.Dispose()'], { OUP_IMAGE: file }]],
-  linux: (file) => [['sh', ['-c', 'wl-copy --type image/png < "$1"', 'sh', file]], ['xclip', ['-selection', 'clipboard', '-t', 'image/png', '-i', file]]]
+  linux: (file, { wayland, x11 }) => [
+    ...wayland.map((env) => ['sh', ['-c', 'wl-copy --type image/png < "$1"', 'sh', file], env]),
+    ...x11.map((env) => ['xclip', ['-selection', 'clipboard', '-t', 'image/png', '-i', file], env])
+  ]
 }
 
 // 退出码为 0 才算成功；xclip 会留在后台占着剪贴板，所以不接它的输出
@@ -30,12 +34,12 @@ function run([cmd, args, env]) {
   })
 }
 
-export async function copyImage(png, { platform = process.platform, exec = run } = {}) {
+export async function copyImage(png, { platform = process.platform, exec = run, displays = linuxDisplays } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'oup-share-'))
   const file = join(dir, 'usage.png')
   try {
     writeFileSync(file, png)
-    for (const command of (COMMANDS[platform] || (() => []))(file)) if (await exec(command)) return true
+    for (const command of (COMMANDS[platform] || (() => []))(file, platform === 'linux' && displays())) if (await exec(command)) return true
     return false
   } finally { rmSync(dir, { recursive: true, force: true }) }
 }

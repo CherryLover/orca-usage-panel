@@ -267,6 +267,13 @@ var import_node_fs3 = require("node:fs");
 var import_node_os2 = require("node:os");
 var import_node_path3 = require("node:path");
 var inApp = (dir2) => import_node_path3.posix.join(dir2, "Applications", "Orca.app", "Contents", "Resources", "bin", "orca");
+var NAME = { win32: "orca.exe", linux: "orca-ide" };
+var onLinux = (home) => [
+  "/usr/bin/orca-ide",
+  ...["Orca", "orca-ide", "orca"].map((d) => `/opt/${d}/resources/bin/orca-ide`),
+  import_node_path3.posix.join(home, ".local", "bin", "orca-ide")
+];
+var safeOnLinux = (c) => import_node_path3.posix.isAbsolute(c) && (import_node_path3.posix.basename(c) !== "orca" || c.endsWith("/cli/bin/orca"));
 function orcaCli({
   env = process.env,
   platform = process.platform,
@@ -275,21 +282,23 @@ function orcaCli({
   home = (0, import_node_os2.homedir)(),
   exists = import_node_fs3.existsSync
 } = {}) {
-  const p = platform === "win32" ? import_node_path3.win32 : import_node_path3.posix;
-  const bin = platform === "win32" ? "orca.exe" : "orca";
+  const win = platform === "win32", linux = platform === "linux";
+  const p = win ? import_node_path3.win32 : import_node_path3.posix;
+  const bin = NAME[platform] || "orca";
   const candidates = [
     env.ORCA_CLI,
     env.ORCA_CLI_COMMAND,
     resourcesPath && p.join(resourcesPath, "bin", bin),
-    platform === "win32" && execPath && p.join(p.dirname(execPath), "resources", "bin", bin),
-    platform === "win32" && env.LOCALAPPDATA && p.join(env.LOCALAPPDATA, "Programs", "orca", "resources", "bin", bin),
-    platform === "win32" && p.join(home, "AppData", "Local", "Programs", "orca", "resources", "bin", bin),
-    platform !== "win32" && inApp("/"),
-    platform !== "win32" && inApp(home),
-    p.join(home, ".orca", "cli", "bin", bin)
+    win && execPath && p.join(p.dirname(execPath), "resources", "bin", bin),
+    win && env.LOCALAPPDATA && p.join(env.LOCALAPPDATA, "Programs", "orca", "resources", "bin", bin),
+    win && p.join(home, "AppData", "Local", "Programs", "orca", "resources", "bin", bin),
+    ...linux ? onLinux(home) : win ? [] : [inApp("/"), inApp(home)],
+    p.join(home, ".orca", "cli", "bin", bin),
     // 只装了远程运行时的机器
-  ].filter(Boolean);
-  return candidates.find((c) => exists(c)) || "orca";
+    linux && p.join(home, ".orca", "cli", "bin", "orca")
+    // 旧一些的远程运行时只放这个名字
+  ].filter((c) => c && (!linux || safeOnLinux(c)));
+  return candidates.find((c) => exists(c)) || (linux ? bin : "orca");
 }
 function cliRun(args, { cli = orcaCli(), timeout = 6e4 } = {}) {
   const env = { ...process.env };

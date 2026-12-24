@@ -133,6 +133,7 @@ Prices are fetched once a day. **Refresh prices** in settings lists what changed
 - **When alerts are sent.** The plugin reads limits every 15 minutes, so an alert can come a little late. Readings more than 2 hours old are ignored. 5-hour limits are only mentioned when they're used up and after they reset. The same limit seen on several machines is mentioned once: the plugin doesn't read accounts, so it matches the provider, the kind of limit and the reset time. Between 23:00 and 08:00 an alert waits until morning unless you used an agent in the last half hour. After installing, limits that are already past the mark are noted without an alert.
 - **If no notification shows up**, press **Send a test** in settings and check that Orca is allowed to notify you in your system settings. Orca puts the plugin's id in front of the title, and clicking a notification doesn't open the panel; plugins can't change either.
 - **Copying the picture** uses a command that comes with the system (see below). On Linux it needs `wl-copy` or `xclip`. If copying fails, the panel says so and you can save the picture instead.
+- **Linux.** Tried on Ubuntu 24.04 (arm64, X11) with made-up records: counting, the panel, notifications, copying and saving the picture. Other distributions, a full Wayland desktop, real limits and remote machines have not been tried. There the plugin runs Orca's command as `orca-ide`, never plain `orca`, which is usually the GNOME screen reader.
 - **Where data goes.** A remote machine's usage summary, including session titles, project folder names and limit percentages, travels over Orca's own connection to the Orca host and is kept in the plugin's storage. Nothing is sent to third parties. The plugin makes only two kinds of network request itself: the price lists above, once a day, and a check for a new version, every 6 hours, at `https://api.github.com/repos/CherryLover/orca-usage-panel/releases/latest`. That request carries no usage, machine or account information, and the plugin never downloads or installs an update. Opening X happens only when you click **Share on X**, and only the text you see goes into the link. The text ends with `#VibeCoding`, which you can delete. The GitHub button and the new-version line open this repository in your browser. **Feedback** opens a new GitHub issue in your browser with only the plugin version, Orca version and system type filled in; nothing is posted until you submit it there.
 
 ## Files read and written
@@ -192,7 +193,7 @@ To tell you when a tool is left out of the numbers, the plugin lists these folde
 | `~/.jcode/sessions/` | Jcode |
 | `~/.rovodev/sessions/` | Rovo Dev |
 
-**Commands run**
+**Commands run** (on a Linux desktop, `orca` below is `orca-ide`)
 
 | Command | Where | What is kept |
 | --- | --- | --- |
@@ -200,7 +201,7 @@ To tell you when a tool is left out of the numbers, the plugin lists these folde
 | `orca status --json` | This computer | Orca's version, filled in when you click **Feedback** |
 | `orca account list --json` | This computer and remote machines you turned on | For each provider: name, status, failure code, time of the reading, and for each limit window its name, the group of models it covers, percentage used, length and reset time. The output also contains account emails and IDs. They are dropped on that machine: never sent back, stored or logged. No refresh option is used and no credentials are read. |
 | `zstd -dcq` | This computer and remote machines you turned on, only when their Node can't unpack compressed sessions itself: it is older than 22.15, or its built-in zstd fails the plugin's self-check (seen on 22.18 and 24.11; fine from 24.22.1) | Nothing; it unpacks to memory, and no unpacked copy is written |
-| `osascript` (macOS), `powershell` (Windows), `wl-copy` or `xclip` (Linux) | This computer, only when you click **Share on X** | Nothing; it puts the picture on the clipboard, replacing what was there |
+| `osascript` (macOS), `powershell` (Windows), `wl-copy` or `xclip` (Linux) | This computer, only when you click **Share on X** | Nothing; it puts the picture on the clipboard, replacing what was there. On Linux the plugin first looks up your desktop session: file names, owners and times in `/tmp/.X11-unix`, `$XDG_RUNTIME_DIR` and `/tmp`, without opening the files |
 
 The computer's user name is read as the default name on share pictures. It stays on this computer unless you share a picture that shows it.
 

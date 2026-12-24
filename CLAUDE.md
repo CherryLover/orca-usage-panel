@@ -47,7 +47,7 @@ worker (Orca 主机, Node 24)
   ├─ quota-history.mjs  每个额度窗口按期记最高百分比，留 12 期
   ├─ alerts.mjs     额度提醒：读数 → 归到某一期 → 说过没有 → 夜里等不等 → 合成一条通知
   ├─ open-panel.mjs 点「今日」：用 `orca plugin open` 切到我们的面板（插件接口里没有这个，也不为它多要权限）
-  ├─ clipboard.mjs  分享图：面板分片送来 PNG → 临时文件 → 系统自带命令放进剪贴板
+  ├─ clipboard.mjs  分享图：面板分片送来 PNG → 临时文件 → 系统自带命令放进剪贴板（Linux 先由 linux-display.mjs 找到桌面）
   ├─ prices.mjs     手动 > 官网(Anthropic/OpenAI/Google/DeepSeek/xAI) > LiteLLM/models.dev > 内置快照
   ├─ updates.mjs    每 6 小时问一次 GitHub 有没有新的正式版；只提醒，不下载；地址自己拼，不用返回里的
   └─ report.mjs     各机摘要 + 价格 → 面板数据集
@@ -66,7 +66,7 @@ scripts/build.mjs       采集端打包成 src/worker/collector.cjs（明文，�
 src/collect/            在每台机器上跑；只用 Node 内置模块
   main.mjs              入口：问 Orca → 读取器 → 按文件缓存增量读 → 去重 → 天×小时×provider×模型，另有天×项目
   unread.mjs            哪些工具有会话文件但还不会读（只 stat，不打开）
-  orca-cli.mjs          找到并调用 Orca 自己的 CLI（worker 也用它）
+  orca-cli.mjs          找到并调用 Orca 自己的 CLI（worker 也用它）。Linux 桌面版叫 orca-ide，绝不退到裸 orca（GNOME 读屏软件）；叫 orca 的只信远程运行时的 …/cli/bin/orca
   quota.mjs             跑 `orca account list`，按白名单挑额度数字
   orca-db.mjs           Orca 数据目录：会话记录（provider/模型/会话名/账号目录/原生 id）、模型目录、Bot 链
   cli.mjs               远程入口：run / page，带 nonce 的分页标记
@@ -90,6 +90,7 @@ src/worker/
   alerts.mjs            额度提醒的规则、措辞和发送（storage: alerts、alertAt）
   open-panel.mjs        点「今日」打开面板
   clipboard.mjs         图片进系统剪贴板（osascript / powershell / wl-copy、xclip）
+  linux-display.mjs     Orca 不传 DISPLAY 等变量，按套接字和属主补上
   storage.mjs           插件存储：单 key 限 256 KB，超过 16 KB 就 gzip、还大就分片，两组轮换保证写断了也不丢
   updates.mjs           新版本提醒（storage: update）；跟着 15 分钟的同步节拍问，到没到点自己看
   rpc.mjs               面板应答：限 1 万个对象，超了转 JSON 或分片（面板 request() 拼回）
@@ -203,5 +204,5 @@ images/                 README 截图（演示数据，*.zh.png 是中文版）�
 - 不带游标的 terminal read 最多返回 ~500 行，必须按游标读
 - 历史体积：一台真实机器 90 天约 36 KB（一年约 150 KB / 台）；全随机的极端数据一年 1.2 MB / 台。Orca 给每个插件 5 MB
 - OpenCode 新表（session_v2）没有真实数据核对过，照 OpenCode 源码和虚构数据做的；旧表用真实的库逐天核对过
-- Windows 只在 Windows Server 2022 + Orca 1.4.321 上用虚构记录试过：四种来源的读取、剪贴板、保存图片、额度命令能调通；远程设备和真实额度没试过。Linux 的剪贴板、dsh、OpenCode 都没试过
+- Windows 只在 Windows Server 2022 + Orca 1.4.321 上用虚构记录试过：四种来源的读取、剪贴板、保存图片、额度命令能调通；远程设备和真实额度没试过。Linux 只在 Ubuntu 24.04 arm64 + X11 + Orca 1.4.321 上用虚构记录试过：四种来源的读取、三个页面、通知、剪贴板、保存图片；真实的 GNOME / KDE 桌面（要 XAUTHORITY 的 X 只用 Xvfb 试过复制）、完整的 Wayland 会话、rpm / AppImage、真实额度和远程设备没试过
 - 关怀里的「忙到很晚」按运行 Orca 的这台电脑的时区算
