@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Multi-Machine Usage：Orca 用量面板</title>
 <meta name="description" content="装在 Orca 侧边栏里的用量面板。Token、按标价估算的费用、Claude 和 Codex 的剩余额度，打开就能看到。">
 <meta name="theme-color" content="#c9cffb">
@@ -27,183 +27,77 @@
 <meta property="og:image:alt" content="淡紫底色上的 24 小时用量圆盘、插件的概览页和 Claude 剩余额度">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="../fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="../styles.css?v=03d7239a">
+<script src="../app.js?v=a907fd91" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
-
-<header class="lavender">
-<div class="top">
-<div class="brand"><svg viewBox="4 4 292 292" width="34" height="34" aria-hidden="true"><path d="M153.5 100.1 L155.4 72.6 A77.6 77.6 0 0 1 184.0 80.3 L171.9 105.1 A50 50 0 0 0 153.5 100.1 Z" fill="#28306e"/><path d="M178.0 108.5 L187.2 94.8 A66.6 66.6 0 0 1 205.2 112.8 L191.5 122.0 A50 50 0 0 0 178.0 108.5 Z" fill="#28306e"/><path d="M194.9 128.1 L209.8 120.8 A66.6 66.6 0 0 1 216.4 145.4 L199.9 146.5 A50 50 0 0 0 194.9 128.1 Z" fill="#28306e"/><path d="M199.9 153.5 L227.4 155.4 A77.6 77.6 0 0 1 219.7 184.0 L194.9 171.9 A50 50 0 0 0 199.9 153.5 Z" fill="#28306e"/><path d="M191.5 178.0 L229.6 203.7 A96.0 96.0 0 0 1 203.7 229.6 L178.0 191.5 A50 50 0 0 0 191.5 178.0 Z" fill="#28306e"/><path d="M171.9 194.9 L201.0 254.5 A116.2 116.2 0 0 1 158.1 266.0 L153.5 199.9 A50 50 0 0 0 171.9 194.9 Z" fill="#28306e"/><path d="M146.5 199.9 L142.8 253.1 A103.4 103.4 0 0 1 104.7 242.9 L128.1 194.9 A50 50 0 0 0 146.5 199.9 Z" fill="#28306e"/><path d="M122.0 191.5 L75.7 260.1 A132.8 132.8 0 0 1 39.9 224.3 L108.5 178.0 A50 50 0 0 0 122.0 191.5 Z" fill="#28306e"/><path d="M105.1 171.9 L59.6 194.1 A100.6 100.6 0 0 1 49.6 157.0 L100.1 153.5 A50 50 0 0 0 105.1 171.9 Z" fill="#28306e"/><path d="M100.1 146.5 L26.7 141.4 A123.6 123.6 0 0 1 38.9 95.8 L105.1 128.1 A50 50 0 0 0 100.1 146.5 Z" fill="#28306e"/><path d="M108.5 122.0 L32.3 70.6 A142.0 142.0 0 0 1 70.6 32.3 L122.0 108.5 A50 50 0 0 0 108.5 122.0 Z" fill="#e2574c"/><path d="M128.1 105.1 L103.9 55.4 A105.2 105.2 0 0 1 142.7 45.1 L146.5 100.1 A50 50 0 0 0 128.1 105.1 Z" fill="#28306e"/></svg><span>Multi-Machine Usage</span></div>
-<nav aria-label="语言"><a class="link" href="../" lang="en" hreflang="en">English</a></nav>
-</div>
-</header>
-
 <main id="main">
-<section class="hero lavender">
-<div class="wrap pair">
-<div class="copy">
-<h1>AI 花了多少，<br>额度还剩多少</h1>
-<p class="lead">装在 Orca 侧边栏里的用量面板。Token、按标价估算的费用、Claude 和 Codex 的剩余额度，打开就能看到。</p>
-<div class="buttons"><a class="button main" href="https://orca.dev/plugins/cherrylover/orca-usage-panel">在 Orca 里安装</a><a class="button" href="https://github.com/CherryLover/orca-usage-panel">GitHub</a></div>
-<p class="small">免费开源，中英文界面，需要 Orca 1.4.300 或更新的版本。页面上的数字都是示意数据。</p>
+
+<section class="hero" id="top">
+<div class="top"><div class="brand"><svg viewBox="4 4 292 292" width="34" height="34" aria-hidden="true"><path d="M153.5 100.1L155.4 72.6A77.6 77.6 0 0 1 184.0 80.3L171.9 105.1A50 50 0 0 0 153.5 100.1Z" fill="#28306e"/><path d="M178.0 108.5L187.2 94.8A66.6 66.6 0 0 1 205.2 112.8L191.5 122.0A50 50 0 0 0 178.0 108.5Z" fill="#28306e"/><path d="M194.9 128.1L209.8 120.8A66.6 66.6 0 0 1 216.4 145.4L199.9 146.5A50 50 0 0 0 194.9 128.1Z" fill="#28306e"/><path d="M199.9 153.5L227.4 155.4A77.6 77.6 0 0 1 219.7 184.0L194.9 171.9A50 50 0 0 0 199.9 153.5Z" fill="#28306e"/><path d="M191.5 178.0L229.6 203.7A96.0 96.0 0 0 1 203.7 229.6L178.0 191.5A50 50 0 0 0 191.5 178.0Z" fill="#28306e"/><path d="M171.9 194.9L201.0 254.5A116.2 116.2 0 0 1 158.1 266.0L153.5 199.9A50 50 0 0 0 171.9 194.9Z" fill="#28306e"/><path d="M146.5 199.9L142.8 253.1A103.4 103.4 0 0 1 104.7 242.9L128.1 194.9A50 50 0 0 0 146.5 199.9Z" fill="#28306e"/><path d="M122.0 191.5L75.7 260.1A132.8 132.8 0 0 1 39.9 224.3L108.5 178.0A50 50 0 0 0 122.0 191.5Z" fill="#28306e"/><path d="M105.1 171.9L59.6 194.1A100.6 100.6 0 0 1 49.6 157.0L100.1 153.5A50 50 0 0 0 105.1 171.9Z" fill="#28306e"/><path d="M100.1 146.5L26.7 141.4A123.6 123.6 0 0 1 38.9 95.8L105.1 128.1A50 50 0 0 0 100.1 146.5Z" fill="#28306e"/><path d="M108.5 122.0L32.3 70.6A142.0 142.0 0 0 1 70.6 32.3L122.0 108.5A50 50 0 0 0 108.5 122.0Z" fill="#e2574c"/><path d="M128.1 105.1L103.9 55.4A105.2 105.2 0 0 1 142.7 45.1L146.5 100.1A50 50 0 0 0 128.1 105.1Z" fill="#28306e"/></svg><span>Multi-Machine Usage</span></div><nav><a class="link" id="other" href="../" lang="en">English</a></nav></div>
+<div class="wrap hero-in">
+<div class="copy"><h1>AI 花了多少，<br>额度还剩多少</h1><p class="lead">装在 Orca 侧边栏里的用量面板。Token、按标价估算的费用、Claude 和 Codex 的剩余额度，打开就能看到。</p><div class="buttons"><a class="button main" href="https://orca.dev/plugins/cherrylover/orca-usage-panel">在 Orca 里安装</a><a class="button" href="https://github.com/CherryLover/orca-usage-panel">GitHub</a></div><p class="small">免费开源，需要 Orca 1.4.300 或更新的版本。页面上的数字都是示意数据。</p></div>
+<div class="dial" id="dial"><svg viewBox="0 0 300 300" role="img" aria-label="一天 24 小时的用量圆盘：共 38.9M Token，约 39.98 美元，14 点最忙"><circle cx="150" cy="150" r="150" fill="#dfe3ff"/><circle cx="150" cy="150" r="61" fill="#c9cffb"/><g class="bars"><path data-h="9" class="" d="M192.6 195.0L203.6 206.7A78.1 78.1 0 0 1 190.9 216.5L182.5 202.8A62 62 0 0 0 192.6 195.0Z"/><path data-h="10" class="" d="M179.5 204.5L194.6 232.4A93.7 93.7 0 0 1 176.8 239.8L167.7 209.4A62 62 0 0 0 179.5 204.5Z"/><path data-h="11" class="" d="M164.4 210.3L174.7 253.9A106.8 106.8 0 0 1 153.0 256.7L151.7 212.0A62 62 0 0 0 164.4 210.3Z"/><path data-h="12" class="" d="M148.3 212.0L146.8 263.4A113.5 113.5 0 0 1 123.7 260.4L135.6 210.3A62 62 0 0 0 148.3 212.0Z"/><path data-h="13" class="" d="M132.3 209.4L117.1 260.5A115.3 115.3 0 0 1 95.2 251.4L120.5 204.5A62 62 0 0 0 132.3 209.4Z"/><path data-h="14" class="hot" d="M117.5 202.8L73.5 274.4A146.0 146.0 0 0 1 49.7 256.1L107.4 195.0A62 62 0 0 0 117.5 202.8Z"/><path data-h="15" class="" d="M105.0 192.6L91.4 205.4A80.6 80.6 0 0 1 81.3 192.2L97.2 182.5A62 62 0 0 0 105.0 192.6Z"/><path data-h="16" class="" d="M95.5 179.5L25.9 217.1A141.1 141.1 0 0 1 14.8 190.3L90.6 167.7A62 62 0 0 0 95.5 179.5Z"/><path data-h="17" class="" d="M89.7 164.4L35.9 177.2A117.3 117.3 0 0 1 32.7 153.3L88.0 151.7A62 62 0 0 0 89.7 164.4Z"/><path data-h="18" class="" d="M88.0 148.3L43.3 147.0A106.7 106.7 0 0 1 46.2 125.3L89.7 135.6A62 62 0 0 0 88.0 148.3Z"/><path data-h="19" class="" d="M90.6 132.3L59.2 122.9A94.7 94.7 0 0 1 66.7 105.0L95.5 120.5A62 62 0 0 0 90.6 132.3Z"/><path data-h="20" class="" d="M97.2 117.5L58.4 93.6A107.5 107.5 0 0 1 71.9 76.1L105.0 107.4A62 62 0 0 0 97.2 117.5Z"/><path data-h="21" class="" d="M107.4 105.0L80.7 76.8A100.8 100.8 0 0 1 97.2 64.1L117.5 97.2A62 62 0 0 0 107.4 105.0Z"/><path data-h="22" class="" d="M120.5 95.5L112.4 80.4A79.1 79.1 0 0 1 127.4 74.2L132.3 90.6A62 62 0 0 0 120.5 95.5Z"/><path data-h="23" class="" d="M135.6 89.7L124.8 44.4A108.6 108.6 0 0 1 147.0 41.5L148.3 88.0A62 62 0 0 0 135.6 89.7Z"/></g><path class="hand" d="M150 88V6"/></svg>
+<div class="hub" aria-hidden="true"><span id="hubwhen">这一天</span><b id="hubtok">38.9M</b><span id="hubusd">$39.98</span></div></div>
 </div>
-<div class="stage">
-<svg class="dial" viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="150" fill="#dfe3ff"/><circle cx="150" cy="150" r="61" fill="#c9cffb"/><path d="M192.6 195.0 L203.8 206.9 A78.3 78.3 0 0 1 191.0 216.7 L182.5 202.8 A62 62 0 0 0 192.6 195.0 Z" fill="#28306e"/><path d="M179.5 204.5 L194.3 231.9 A93.1 93.1 0 0 1 176.6 239.3 L167.7 209.4 A62 62 0 0 0 179.5 204.5 Z" fill="#28306e"/><path d="M164.4 210.3 L174.8 254.1 A107.0 107.0 0 0 1 153.0 257.0 L151.7 212.0 A62 62 0 0 0 164.4 210.3 Z" fill="#28306e"/><path d="M148.3 212.0 L146.8 263.4 A113.4 113.4 0 0 1 123.7 260.4 L135.6 210.3 A62 62 0 0 0 148.3 212.0 Z" fill="#28306e"/><path d="M132.3 209.4 L117.1 260.3 A115.1 115.1 0 0 1 95.2 251.3 L120.5 204.5 A62 62 0 0 0 132.3 209.4 Z" fill="#28306e"/><path d="M117.5 202.8 L73.5 274.4 A146.0 146.0 0 0 1 49.7 256.1 L107.4 195.0 A62 62 0 0 0 117.5 202.8 Z" fill="#e2574c"/><path d="M105.0 192.6 L91.3 205.5 A80.8 80.8 0 0 1 81.2 192.3 L97.2 182.5 A62 62 0 0 0 105.0 192.6 Z" fill="#28306e"/><path d="M95.5 179.5 L25.9 217.1 A141.1 141.1 0 0 1 14.7 190.3 L90.6 167.7 A62 62 0 0 0 95.5 179.5 Z" fill="#28306e"/><path d="M89.7 164.4 L35.6 177.2 A117.6 117.6 0 0 1 32.5 153.3 L88.0 151.7 A62 62 0 0 0 89.7 164.4 Z" fill="#28306e"/><path d="M88.0 148.3 L43.0 147.0 A107.0 107.0 0 0 1 45.9 125.2 L89.7 135.6 A62 62 0 0 0 88.0 148.3 Z" fill="#28306e"/><path d="M90.6 132.3 L59.4 123.0 A94.5 94.5 0 0 1 66.8 105.0 L95.5 120.5 A62 62 0 0 0 90.6 132.3 Z" fill="#28306e"/><path d="M97.2 117.5 L58.8 93.9 A107.0 107.0 0 0 1 72.2 76.5 L105.0 107.4 A62 62 0 0 0 97.2 117.5 Z" fill="#28306e"/><path d="M107.4 105.0 L81.6 77.7 A99.6 99.6 0 0 1 97.8 65.2 L117.5 97.2 A62 62 0 0 0 107.4 105.0 Z" fill="#28306e"/><path d="M120.5 95.5 L112.8 81.2 A78.3 78.3 0 0 1 127.6 75.0 L132.3 90.6 A62 62 0 0 0 120.5 95.5 Z" fill="#28306e"/><path d="M135.6 89.7 L125.0 44.9 A108.0 108.0 0 0 1 147.0 42.0 L148.3 88.0 A62 62 0 0 0 135.6 89.7 Z" fill="#28306e"/></svg>
-<div class="shots">
-<div class="panel"><img src="../img/ov.zh.webp" width="1320" height="1338" alt="概览页：今天用了 38.9M Token，约 39.98 美元，下面按两台设备拆分" fetchpriority="high"></div>
-<div class="panel"><img src="../img/lim.zh.webp" width="1320" height="1194" alt="Claude 本周还剩 48%，周日 12:40 重置，照现在的速度大约用到 82%"></div>
-</div>
-</div>
+<p class="small dial-hint">把鼠标移到柱子上，或者点一下，看那个小时用了多少</p>
+</section>
+
+<section class="demo" id="demo">
+<div class="wrap demo-in">
+<div class="copy"><h2>别看截图，<wbr>直接点</h2><p>这是插件 0.3.3 真正的面板，装的是示意数据。页签、日期、日历都能点，图上能看到每一格的数字。</p><p class="ask-title">不知道点哪里，从这几个问题开始：</p>
+<div class="asks"><button type="button" data-ask="0">今天的钱花在哪了？</button><button type="button" data-ask="1">哪个项目用得最多？</button><button type="button" data-ask="2">额度撑得到重置吗？</button><button type="button" data-ask="3">11 月 19 日那天忙什么？</button><button type="button" data-ask="4">做一张分享图</button></div></div>
+<div class="screen" id="screen" data-src="../demo/panel.zh.html?v=b1d667b4" data-title="可以操作的用量面板，数据是示意的"><img src="../img/ov.zh.webp" width="1320" height="1338" alt="用量面板的概览页" loading="lazy"><span class="opening">正在打开面板…</span></div>
 </div>
 </section>
 
-<section class="band">
-<div class="wrap pair center">
-<div class="copy">
-<h2>用得多的，不一定花得多</h2>
-<p>图里这一天，缓存读占了 Token 的九成，费用只占不到两成。面板把数量和费用并排放，钱花在哪一眼就能分清。</p>
-<p>往下还有按小时、按天的趋势，和每个模型各用了多少。时间可以选今天、7 天、30 天、全部，或者某一天。</p>
-</div>
-<div class="shots">
-<div class="panel"><img src="../img/mix.zh.webp" width="1320" height="684" alt="Token 构成：缓存读占数量的 90%，占费用的 19%" loading="lazy"></div>
-<div class="panel"><img src="../img/trend.zh.webp" width="1320" height="648" alt="按小时的趋势，14 点最高" loading="lazy"></div>
-</div>
-</div>
+<section class="mix" id="mix">
+<div class="wrap"><h2>用得多的，<br>不一定花得多</h2>
+<div class="mix-in"><div class="mix-stage"><div class="mix-box"><img src="../img/mix.zh.webp" width="1320" height="684" alt="同一天的 Token 构成：缓存读占数量的 90%，占费用的 19%；输出占数量的 2%，占费用的 42%" loading="lazy" class="still"><canvas id="grid" role="img" aria-label="同一天的 Token 构成：缓存读占数量的 90%，占费用的 19%；输出占数量的 2%，占费用的 42%"></canvas></div>
+<ul class="keys" aria-hidden="true"><li><i class="k0"></i>缓存读</li><li><i class="k1"></i>缓存写</li><li><i class="k2"></i>新输入</li><li><i class="k3"></i>输出</li><li class="more"><i class="k4"></i>没有缓存要多付的</li></ul></div>
+<ol class="steps"><li><b class="big">38.9M Token</b><h3>把这一天的 Token 分成 100 格</h3><p>缓存读占了 90 格。真正新写进去的输入和模型的输出，加起来只有 4 格。</p></li><li><b class="big">$39.98</b><h3>换成钱，再分成 100 格</h3><p>同一天，缓存读只剩 19 格，输出却从 2 格涨到 42 格。面板把数量和费用并排放，就是为了这个。</p></li><li><b class="big">约 $182</b><h3>要是没有缓存呢</h3><p>同样的活，大约要多付 142 美元。面板会替你算出缓存省了多少。</p></li></ol></div></div>
 </section>
 
-<section class="band peach">
-<div class="wrap flip">
-<div class="copy">
-<h2>这周的额度，够不够用到重置</h2>
-<p>每个额度都写着还剩多少、什么时候重置，还有照现在的速度，到重置时大约会用到多少。</p>
-<p>每一期结束后，插件会留下记录。哪一周用满了，回头能查到。</p>
-</div>
-<div class="panel"><img src="../img/lim.zh.webp" width="1320" height="1194" alt="Claude 本周还剩 48%，周日 12:40 重置，照现在的速度大约用到 82%" loading="lazy"></div>
-</div>
+<section class="limit" id="limit">
+<div class="wrap"><h2>这周的额度，<wbr>够不够用到重置</h2>
+<div class="left"><b id="left">48%</b><span>本周还剩<br><em>Claude · 周日 12:40 重置</em></span></div>
+<div class="gauge" role="img" aria-label="已用 52%，时间过了 64%，照这个速度，重置时大约用到 82%"><i class="used"></i><i class="soon"></i><i class="now"></i><span class="g1">已用 52%</span><span class="g2">时间过了 64%</span><span class="g3">照这个速度，重置时大约用到 82%</span></div>
+<div class="limit-foot"><p>额度用掉多少，要跟时间过了多少一起看。竖线是时间，斜纹是预计还会用掉的部分：这一周够用。</p><div><h3>每一期结束后留下记录，哪周用满了回头能查到</h3><ul class="past"><li><span>11/29 – 12/06</span><i style="--v:61%"></i><b>61%</b></li><li><span>12/06 – 12/13</span><i style="--v:56%"></i><b>56%</b></li><li><span>12/13 – 12/20</span><i style="--v:100%"></i><b>用满</b></li></ul></div></div></div>
 </section>
 
-<section class="band mint">
-<div class="wrap stack">
-<div class="pair end">
-<h2>哪天用得最多，用在了哪个项目</h2>
-<p>一整年画成一张日历。点一天，时段、项目和会话就只看那一天。旧记录被工具清理掉以后，每天的数字还在。</p>
-</div>
-<div class="activity">
-<div class="shots">
-<div class="panel"><img src="../img/cal.zh.webp" width="1320" height="825" alt="2026 年的活动日历，142 天有用量" loading="lazy"></div>
-<div class="panel"><img src="../img/hrs.zh.webp" width="1320" height="681" alt="一周里每个小时的用量，14 点到 17 点最多" loading="lazy"></div>
-</div>
-<div class="panel"><img src="../img/proj.zh.webp" width="1320" height="1092" alt="四个项目近 30 天的用量和费用" loading="lazy"></div>
-</div>
-</div>
+<section class="year" id="year">
+<div class="wrap"><div class="year-head"><h2>哪天最忙，<wbr>忙的是什么</h2><p>记录从装上那天往后一直留着。原始记录被工具清理掉以后，每天的数字还在。</p></div>
+<div class="cal-box"><div class="months" style="--w:28" aria-hidden="true"><span style="grid-column:1">6月</span><span style="grid-column:3">7月</span><span style="grid-column:7">8月</span><span style="grid-column:12">9月</span><span style="grid-column:16">10月</span><span style="grid-column:20">11月</span><span style="grid-column:25">12月</span></div><div class="cal" id="cal" style="--w:28" tabindex="0" role="slider" aria-label="每天用量日历，从 6 月到 12 月" aria-valuemin="1" aria-valuemax="191"><i class="l2" data-i="0" style="grid-row:3"></i><i class="l1" data-i="1"></i><i class="l0" data-i="2"></i><i class="l2" data-i="3"></i><i class="l0" data-i="4"></i><i class="l1" data-i="5"></i><i class="l2" data-i="6"></i><i class="l2" data-i="7"></i><i class="l1" data-i="8"></i><i class="l0" data-i="9"></i><i class="l1" data-i="10"></i><i class="l1" data-i="11"></i><i class="l2" data-i="12"></i><i class="l0" data-i="13"></i><i class="l2" data-i="14"></i><i class="l0" data-i="15"></i><i class="l0" data-i="16"></i><i class="l1" data-i="17"></i><i class="l2" data-i="18"></i><i class="l0" data-i="19"></i><i class="l1" data-i="20"></i><i class="l1" data-i="21"></i><i class="l1" data-i="22"></i><i class="l0" data-i="23"></i><i class="l1" data-i="24"></i><i class="l2" data-i="25"></i><i class="l0" data-i="26"></i><i class="l2" data-i="27"></i><i class="l1" data-i="28"></i><i class="l0" data-i="29"></i><i class="l0" data-i="30"></i><i class="l1" data-i="31"></i><i class="l0" data-i="32"></i><i class="l0" data-i="33"></i><i class="l1" data-i="34"></i><i class="l1" data-i="35"></i><i class="l1" data-i="36"></i><i class="l2" data-i="37"></i><i class="l0" data-i="38"></i><i class="l2" data-i="39"></i><i class="l0" data-i="40"></i><i class="l2" data-i="41"></i><i class="l2" data-i="42"></i><i class="l1" data-i="43"></i><i class="l1" data-i="44"></i><i class="l1" data-i="45"></i><i class="l2" data-i="46"></i><i class="l1" data-i="47"></i><i class="l1" data-i="48"></i><i class="l1" data-i="49"></i><i class="l0" data-i="50"></i><i class="l1" data-i="51"></i><i class="l1" data-i="52"></i><i class="l0" data-i="53"></i><i class="l1" data-i="54"></i><i class="l2" data-i="55"></i><i class="l0" data-i="56"></i><i class="l0" data-i="57"></i><i class="l0" data-i="58"></i><i class="l3" data-i="59"></i><i class="l1" data-i="60"></i><i class="l2" data-i="61"></i><i class="l1" data-i="62"></i><i class="l0" data-i="63"></i><i class="l2" data-i="64"></i><i class="l2" data-i="65"></i><i class="l1" data-i="66"></i><i class="l0" data-i="67"></i><i class="l0" data-i="68"></i><i class="l1" data-i="69"></i><i class="l1" data-i="70"></i><i class="l0" data-i="71"></i><i class="l2" data-i="72"></i><i class="l0" data-i="73"></i><i class="l0" data-i="74"></i><i class="l2" data-i="75"></i><i class="l0" data-i="76"></i><i class="l0" data-i="77"></i><i class="l0" data-i="78"></i><i class="l2" data-i="79"></i><i class="l2" data-i="80"></i><i class="l0" data-i="81"></i><i class="l0" data-i="82"></i><i class="l4" data-i="83"></i><i class="l2" data-i="84"></i><i class="l1" data-i="85"></i><i class="l1" data-i="86"></i><i class="l1" data-i="87"></i><i class="l0" data-i="88"></i><i class="l1" data-i="89"></i><i class="l2" data-i="90"></i><i class="l0" data-i="91"></i><i class="l1" data-i="92"></i><i class="l3" data-i="93"></i><i class="l0" data-i="94"></i><i class="l0" data-i="95"></i><i class="l2" data-i="96"></i><i class="l0" data-i="97"></i><i class="l1" data-i="98"></i><i class="l1" data-i="99"></i><i class="l1" data-i="100"></i><i class="l1" data-i="101"></i><i class="l0" data-i="102"></i><i class="l0" data-i="103"></i><i class="l0" data-i="104"></i><i class="l1" data-i="105"></i><i class="l0" data-i="106"></i><i class="l0" data-i="107"></i><i class="l1" data-i="108"></i><i class="l1" data-i="109"></i><i class="l2" data-i="110"></i><i class="l1" data-i="111"></i><i class="l2" data-i="112"></i><i class="l2" data-i="113"></i><i class="l0" data-i="114"></i><i class="l0" data-i="115"></i><i class="l2" data-i="116"></i><i class="l0" data-i="117"></i><i class="l2" data-i="118"></i><i class="l1" data-i="119"></i><i class="l1" data-i="120"></i><i class="l1" data-i="121"></i><i class="l0" data-i="122"></i><i class="l0" data-i="123"></i><i class="l1" data-i="124"></i><i class="l1" data-i="125"></i><i class="l2" data-i="126"></i><i class="l0" data-i="127"></i><i class="l1" data-i="128"></i><i class="l2" data-i="129"></i><i class="l4" data-i="130"></i><i class="l4" data-i="131"></i><i class="l4" data-i="132"></i><i class="l4" data-i="133"></i><i class="l2" data-i="134"></i><i class="l1" data-i="135"></i><i class="l3" data-i="136"></i><i class="l1" data-i="137"></i><i class="l0" data-i="138"></i><i class="l4" data-i="139"></i><i class="l3" data-i="140"></i><i class="l2" data-i="141"></i><i class="l1" data-i="142"></i><i class="l2" data-i="143"></i><i class="l3" data-i="144"></i><i class="l3" data-i="145"></i><i class="l4" data-i="146"></i><i class="l2" data-i="147"></i><i class="l1" data-i="148"></i><i class="l4" data-i="149"></i><i class="l2" data-i="150"></i><i class="l1" data-i="151"></i><i class="l2" data-i="152"></i><i class="l3" data-i="153"></i><i class="l2" data-i="154"></i><i class="l4 hot" data-i="155"></i><i class="l2" data-i="156"></i><i class="l2" data-i="157"></i><i class="l3" data-i="158"></i><i class="l3" data-i="159"></i><i class="l1" data-i="160"></i><i class="l4" data-i="161"></i><i class="l4" data-i="162"></i><i class="l3" data-i="163"></i><i class="l4" data-i="164"></i><i class="l2" data-i="165"></i><i class="l1" data-i="166"></i><i class="l3" data-i="167"></i><i class="l2" data-i="168"></i><i class="l1" data-i="169"></i><i class="l4" data-i="170"></i><i class="l3" data-i="171"></i><i class="l3" data-i="172"></i><i class="l0" data-i="173"></i><i class="l4" data-i="174"></i><i class="l3" data-i="175"></i><i class="l4" data-i="176"></i><i class="l4" data-i="177"></i><i class="l4" data-i="178"></i><i class="l3" data-i="179"></i><i class="l1" data-i="180"></i><i class="l2" data-i="181"></i><i class="l2" data-i="182"></i><i class="l1" data-i="183"></i><i class="l4" data-i="184"></i><i class="l1" data-i="185"></i><i class="l3" data-i="186"></i><i class="l3" data-i="187"></i><i class="l1" data-i="188"></i><i class="l3" data-i="189"></i><i class="l4" data-i="190"></i></div></div>
+<div class="day"><span class="count"><b id="active">142</b> 天有用量</span><div id="day" aria-live="polite"><b>11 月 19 日</b><span>41.4M · $39.61</span><span>用得最多的项目是 checkout-api</span></div><span class="small hint">点一天看看</span></div></div>
 </section>
 
-<section class="band night">
-<div class="wrap stack">
-<div class="pair end">
-<h2>晒用量，不晒项目</h2>
-<p>今天、7 天、30 天、今年各有一张图。图上只有用量、费用和你写的名字，费用可以不显示。设备、项目和会话名不会出现在图上。</p>
-</div>
-<div class="cards">
-<img src="../img/card0.zh.webp" width="720" height="900" alt="今天的分享图：38.9M Token，24 小时圆盘" loading="lazy">
-<img src="../img/card1.zh.webp" width="720" height="900" alt="7 天的分享图：166M Token，七个杯子" loading="lazy">
-<img src="../img/card2.zh.webp" width="720" height="900" alt="30 天的分享图：29 天在干活，1 天在生活" loading="lazy">
-<img src="../img/card3.zh.webp" width="720" height="900" alt="今年的分享图：2.15B Token" loading="lazy">
-</div>
-</div>
+<section class="machines" id="machines">
+<div class="wrap"><div class="machines-head"><h2>几台电脑，<br>合成一个数</h2><p>在设置里勾选 Orca 里配对的远程设备，用量就会合进来，用颜色区分。远程设备默认不读，勾了哪台才读哪台。只有一台电脑也照样用。</p></div>
+<div class="merge on" id="merge"><div class="sum"><span>今天一共</span><b id="sumtok">38.9M</b><b class="usd" id="sumusd">$39.98</b></div>
+<div class="track"><i class="a"></i><i class="b"></i></div>
+<div class="who"><span><i class="dot a"></i><b>desktop</b> 本机<em>11.3M</em></span>
+<label><input type="checkbox" id="remote" checked><span class="switch"></span><i class="dot b"></i><b>build-mini</b> 远程环境<em data-on="27.5M" data-off="没勾选，不读" id="remoteval">27.5M</em></label></div></div></div>
 </section>
 
-<section class="band amber">
-<div class="wrap stack">
-<div class="pair end">
-<h2>电脑不止一台，也能合在一起看</h2>
-<p>在设置里勾选 Orca 里配对的远程设备，用量就会合进同一个面板，用颜色区分。只有一台电脑也照样用。</p>
-</div>
-<div class="panel"><img src="../img/bars.zh.webp" width="1320" height="240" alt="desktop 用了 11.3M，build-mini 用了 27.5M" loading="lazy"></div>
-</div>
+<section class="share" id="share" data-k="0">
+<div class="wrap share-in"><div class="deck" id="deck"><img data-c="0" src="../img/card0.zh.webp" width="720" height="900" alt="今天的分享图：38.9M Token，24 小时圆盘" loading="lazy"><img data-c="1" src="../img/card1.zh.webp" width="720" height="900" alt="7 天的分享图：166M Token，七个杯子" loading="lazy"><img data-c="2" src="../img/card2.zh.webp" width="720" height="900" alt="30 天的分享图：29 天在干活，1 天在生活" loading="lazy"><img data-c="3" src="../img/card3.zh.webp" width="720" height="900" alt="今年的分享图：2.15B Token" loading="lazy"></div>
+<div class="copy"><h2>晒用量，<wbr>不晒项目</h2><div class="kinds" role="group"><button type="button" data-k="0" aria-pressed="true">今天</button><button type="button" data-k="1" aria-pressed="false">7 天</button><button type="button" data-k="2" aria-pressed="false">30 天</button><button type="button" data-k="3" aria-pressed="false">今年</button></div><p class="cap" id="cap" aria-live="polite">一天的 24 小时，最忙的那个标红</p><p>图上只有用量、费用和你写的名字，费用可以不显示。设备、项目和会话名不会出现在图上。文案也写好了，点一下就能发到 X。</p></div></div>
 </section>
 
-<section class="band">
-<div class="wrap pair">
-<div class="copy">
-<h2>这些工具都算进来</h2>
-<p>不管是在 Orca 里用的，还是在终端里单独用的，只要这台电脑上有记录就会算。其他工具留有记录但还不支持的，面板会写明还没算进来，不会当成 0。</p>
-</div>
-<ul class="tools">
-<li>Claude Code</li>
-<li>Codex</li>
-<li>OpenCode</li>
-<li>DeepSeek Harness</li>
-<li>Pi</li>
-<li>Antigravity</li>
-</ul>
-</div>
-</section>
+<section class="tools"><div class="wrap"><h2>这些工具都算进来</h2><ul><li>Claude Code</li><li>Codex</li><li>OpenCode</li><li>DeepSeek Harness</li><li>Pi</li><li>Antigravity</li></ul><p>在 Orca 里用的，在终端里单独用的，只要这台电脑上有记录就会算。留有记录但还不支持的工具，面板会写明还没算进来，不会当成 0。</p></div></section>
 
-<section class="band lavender-light">
-<div class="wrap stack">
-<h2 class="promises-title">记录留在你的电脑上</h2>
-<div class="promises">
-<div class="copy">
-<h3>不改你的记录</h3>
-<p>各个工具的会话记录只读不改。统计结果存在插件自己的存储里，不会发给第三方。</p>
-</div>
-<div class="copy">
-<h3>自己只联网做两件事</h3>
-<p>每天拉一次公开的模型价格，每 6 小时到 GitHub 看一次有没有新版本。请求里没有你的用量、设备和账号信息。</p>
-</div>
-<div class="copy">
-<h3>远程设备默认不读</h3>
-<p>你勾选了哪台才读哪台，结果走 Orca 自己的连接传回来。取消勾选就不再连接。</p>
-</div>
-</div>
-</div>
-</section>
+<section class="private"><div class="wrap private-in"><h2>记录留在<br>你的电脑上</h2><dl><div><dt>不改你的记录</dt><dd>各个工具的会话记录只读不改。统计结果存在插件自己的存储里，不会发给第三方。</dd></div><div><dt>自己只联网做两件事</dt><dd>每天拉一次公开的模型价格，每 6 小时到 GitHub 看一次有没有新版本。请求里没有你的用量、设备和账号信息。</dd></div><div><dt>代码全部公开</dt><dd>README 里列出了读写的每个位置，MIT 许可证。</dd></div></dl></div></section>
 
-<section class="band">
-<div class="wrap pair">
-<h2>常见问题</h2>
-<div>
-<details open>
-<summary><span>这是我的账单吗？</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="#17181b" stroke-width="2" stroke-linecap="round"/></svg></summary>
-<p>不是。费用按各家公开的 API 标价估算。如果你用的是包月订阅，它表示这些用量按标价大约值多少钱。</p>
-</details>
-<details>
-<summary><span>只有一台电脑，有必要装吗？</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="#17181b" stroke-width="2" stroke-linecap="round"/></svg></summary>
-<p>有。费用、额度、活动日历和分享图在一台电脑上都能用。多设备合并是有几台电脑时才用得上的。</p>
-</details>
-<details>
-<summary><span>安装时 Orca 为什么说它有完整权限？</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="#17181b" stroke-width="2" stroke-linecap="round"/></svg></summary>
-<p>插件要读各个工具存在你电脑上的记录，所以会运行自己的 Node 代码，Orca 对这类插件都会这样提示。代码全部公开，README 里列出了读写的每个位置。</p>
-</details>
-<details>
-<summary><span>Windows 和 Linux 能用吗？</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="#17181b" stroke-width="2" stroke-linecap="round"/></svg></summary>
-<p>macOS 是日常在用的。Windows 用示意数据测过读取、复制和保存图片，远程设备和真实额度还没测过。Linux 还没测过，遇到问题欢迎提 issue。</p>
-</details>
-<details>
-<summary><span>能看到哪些额度？</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="#17181b" stroke-width="2" stroke-linecap="round"/></svg></summary>
-<p>Orca 能读到的都会显示，比如 Claude 和 Codex。没有额度的来源会写明原因。</p>
-</details>
-</div>
-</div>
-</section>
+<section class="more"><div class="wrap more-in"><div><h2 class="mid">常见问题</h2><details open><summary><span>这是我的账单吗？</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><p>不是。费用按各家公开的 API 标价估算。如果你用的是包月订阅，它表示这些用量按标价大约值多少钱。</p></details><details><summary><span>只有一台电脑，有必要装吗？</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><p>有。费用、额度、活动日历和分享图在一台电脑上都能用。</p></details><details><summary><span>安装时 Orca 为什么说它有完整权限？</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><p>插件要读各个工具存在你电脑上的记录，所以会运行自己的 Node 代码，Orca 对这类插件都会这样提示。</p></details><details><summary><span>Windows 和 Linux 能用吗？</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><p>macOS 是日常在用的。Windows 用示意数据测过读取、复制和保存图片，远程设备和真实额度还没测过。Linux 还没测过，遇到问题欢迎提 issue。</p></details><details><summary><span>能看到哪些额度？</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><p>Orca 能读到的都会显示，比如 Claude 和 Codex。没有额度的来源会写明原因。</p></details></div>
+<div><h2 class="mid">最近更新</h2><ul class="vers"><li><b>0.3.3</b><span>12 月 24 日</span><p>英文分享图里的长文字不再超出图片。</p></li><li><b>0.3.2</b><span>12 月 24 日</span><p>修好 Windows 上读不到额度和远程设备的问题。原始记录被删掉的工具，历史用量照样显示。</p></li><li><b>0.3.1</b><span>12 月 24 日</span><p>支持 OpenCode。有新版本时会提醒，只提醒，不自动安装。</p></li></ul><a class="link" href="https://github.com/CherryLover/orca-usage-panel/releases">全部版本</a>
+<h3 class="thanks-h">有他们帮忙</h3><ul class="thanks"><li><a href="https://github.com/Hansen1018">Hansen1018</a><span>OpenCode 支持，补上几个模型的价格</span></li><li><a href="https://github.com/DeronQi">DeronQi</a><span>修好 Windows 上找不到 Orca 命令的问题</span></li></ul></div></div></section>
 
-<section class="band closing lavender">
-<svg class="dial" viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="150" fill="#dfe3ff"/><circle cx="150" cy="150" r="61" fill="#c9cffb"/><path d="M192.6 195.0 L203.8 206.9 A78.3 78.3 0 0 1 191.0 216.7 L182.5 202.8 A62 62 0 0 0 192.6 195.0 Z" fill="#28306e"/><path d="M179.5 204.5 L194.3 231.9 A93.1 93.1 0 0 1 176.6 239.3 L167.7 209.4 A62 62 0 0 0 179.5 204.5 Z" fill="#28306e"/><path d="M164.4 210.3 L174.8 254.1 A107.0 107.0 0 0 1 153.0 257.0 L151.7 212.0 A62 62 0 0 0 164.4 210.3 Z" fill="#28306e"/><path d="M148.3 212.0 L146.8 263.4 A113.4 113.4 0 0 1 123.7 260.4 L135.6 210.3 A62 62 0 0 0 148.3 212.0 Z" fill="#28306e"/><path d="M132.3 209.4 L117.1 260.3 A115.1 115.1 0 0 1 95.2 251.3 L120.5 204.5 A62 62 0 0 0 132.3 209.4 Z" fill="#28306e"/><path d="M117.5 202.8 L73.5 274.4 A146.0 146.0 0 0 1 49.7 256.1 L107.4 195.0 A62 62 0 0 0 117.5 202.8 Z" fill="#e2574c"/><path d="M105.0 192.6 L91.3 205.5 A80.8 80.8 0 0 1 81.2 192.3 L97.2 182.5 A62 62 0 0 0 105.0 192.6 Z" fill="#28306e"/><path d="M95.5 179.5 L25.9 217.1 A141.1 141.1 0 0 1 14.7 190.3 L90.6 167.7 A62 62 0 0 0 95.5 179.5 Z" fill="#28306e"/><path d="M89.7 164.4 L35.6 177.2 A117.6 117.6 0 0 1 32.5 153.3 L88.0 151.7 A62 62 0 0 0 89.7 164.4 Z" fill="#28306e"/><path d="M88.0 148.3 L43.0 147.0 A107.0 107.0 0 0 1 45.9 125.2 L89.7 135.6 A62 62 0 0 0 88.0 148.3 Z" fill="#28306e"/><path d="M90.6 132.3 L59.4 123.0 A94.5 94.5 0 0 1 66.8 105.0 L95.5 120.5 A62 62 0 0 0 90.6 132.3 Z" fill="#28306e"/><path d="M97.2 117.5 L58.8 93.9 A107.0 107.0 0 0 1 72.2 76.5 L105.0 107.4 A62 62 0 0 0 97.2 117.5 Z" fill="#28306e"/><path d="M107.4 105.0 L81.6 77.7 A99.6 99.6 0 0 1 97.8 65.2 L117.5 97.2 A62 62 0 0 0 107.4 105.0 Z" fill="#28306e"/><path d="M120.5 95.5 L112.8 81.2 A78.3 78.3 0 0 1 127.6 75.0 L132.3 90.6 A62 62 0 0 0 120.5 95.5 Z" fill="#28306e"/><path d="M135.6 89.7 L125.0 44.9 A108.0 108.0 0 0 1 147.0 42.0 L148.3 88.0 A62 62 0 0 0 135.6 89.7 Z" fill="#28306e"/></svg>
-<div class="wrap copy">
-<h2>装上看看，今天已经花了多少</h2>
-<div class="buttons"><a class="button main" href="https://orca.dev/plugins/cherrylover/orca-usage-panel">在 Orca 里安装</a><a class="button" href="https://github.com/CherryLover/orca-usage-panel">GitHub</a></div>
-<p class="small">在插件页点 Open in Orca，会直接跳到 Orca 里安装。</p>
-</div>
-</section>
+<section class="closing" id="install"><div class="wrap"><h2>三步装好，<wbr>看看今天花了多少</h2>
+<ol class="install"><li><div class="shot s0"><img src="../img/step1.webp" width="680" height="290" alt="Orca 官网插件页上的 Open in Orca 按钮" loading="lazy"></div><h3>在插件页点 Open in Orca</h3><p>会直接跳到 Orca 里的这个插件。</p></li><li><div class="shot s1"><img src="../img/step2.webp" width="1200" height="423" alt="Orca 官网写明的权限：完整访问，会存自己的数据，会收到 agent 状态变化" loading="lazy"></div><h3>看一眼权限，点安装</h3><p>Orca 会先写明它能做什么，由你决定装不装。</p></li><li><div class="shot s2"><img src="../img/ov.zh.webp" width="1320" height="1338" alt="用量面板的概览页" loading="lazy"></div><h3>打开右侧边栏的「用量」</h3><p>只统计这台电脑，要加远程设备再去设置里勾选。</p></li></ol>
+<div class="buttons"><a class="button main" href="https://orca.dev/plugins/cherrylover/orca-usage-panel">在 Orca 里安装</a><a class="button" href="https://github.com/CherryLover/orca-usage-panel">GitHub</a></div></div></section>
 </main>
-
-<footer>
-<div class="wrap">
-<span>Multi-Machine Usage，MIT 许可证。独立开发，不是 Orca 官方插件。</span>
-<div class="links"><a class="link" href="https://github.com/CherryLover/orca-usage-panel/releases">版本记录</a><a class="link" href="https://github.com/CherryLover/orca-usage-panel/issues">反馈问题</a></div>
-</div>
-</footer>
+<footer><div class="wrap"><span>Multi-Machine Usage，MIT 许可证。独立开发，不是 Orca 官方插件。</span><div class="links"><a class="link" href="https://github.com/CherryLover/orca-usage-panel/releases">版本记录</a><a class="link" href="https://github.com/CherryLover/orca-usage-panel/issues">反馈问题</a></div></div></footer>
+<script type="application/json" id="data">{"hours":[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[290282,0.31],[1127235,1.16],[2251144,2.3],[2975309,3.06],[3193795,3.34],[7929401,7.98],[389915,0.53],[7024317,7.3],[3441429,3.67],[2247717,2.16],[1202796,1.36],[2330984,2.44],[1691811,1.58],[329907,0.32],[2437698,2.47]],"days":[["2026-06-17",16136781,14.79,"docs-site"],["2026-06-18",6063762,6.4,"checkout-api"],["2026-06-19",0,0,null],["2026-06-20",16663644,16.81,"checkout-api"],["2026-06-21",0,0,null],["2026-06-22",971428,1.75,"checkout-api"],["2026-06-23",16162098,16.45,"checkout-api"],["2026-06-24",14515784,14.14,"docs-site"],["2026-06-25",583573,1.05,"checkout-api"],["2026-06-26",0,0,null],["2026-06-27",5006766,5.13,"checkout-api"],["2026-06-28",4618185,5.16,"checkout-api"],["2026-06-29",15091004,15.21,"checkout-api"],["2026-06-30",0,0,null],["2026-07-01",11151477,10.09,"docs-site"],["2026-07-02",0,0,null],["2026-07-03",0,0,null],["2026-07-04",4192102,5.32,"checkout-api"],["2026-07-05",11326968,11.38,"checkout-api"],["2026-07-06",0,0,null],["2026-07-07",7787167,6.53,"checkout-api"],["2026-07-08",7791331,6.97,"checkout-api"],["2026-07-09",7713732,6.49,"docs-site"],["2026-07-10",0,0,null],["2026-07-11",1779880,1.13,"docs-site"],["2026-07-12",14122153,14.01,"docs-site"],["2026-07-13",0,0,null],["2026-07-14",14752240,15.06,"checkout-api"],["2026-07-15",1414795,2.55,"docs-site"],["2026-07-16",0,0,null],["2026-07-17",0,0,null],["2026-07-18",2089585,2.01,"mobile-app"],["2026-07-19",0,0,null],["2026-07-20",0,0,null],["2026-07-21",9419264,8.67,"checkout-api"],["2026-07-22",8773018,8.97,"checkout-api"],["2026-07-23",1383561,1.59,"checkout-api"],["2026-07-24",13982496,11.81,"checkout-api"],["2026-07-25",0,0,null],["2026-07-26",10997338,9.29,"checkout-api"],["2026-07-27",0,0,null],["2026-07-28",12245366,12.13,"checkout-api"],["2026-07-29",13507997,13.36,"checkout-api"],["2026-07-30",7745790,7.26,"mobile-app"],["2026-07-31",2622918,1.52,"docs-site"],["2026-08-01",1494951,1.79,"infra"],["2026-08-02",17205693,16.1,"checkout-api"],["2026-08-03",978314,1.76,"infra"],["2026-08-04",1105145,0.66,"checkout-api"],["2026-08-05",6825847,8.12,"checkout-api"],["2026-08-06",0,0,null],["2026-08-07",8199756,8.13,"checkout-api"],["2026-08-08",3755933,5.29,"checkout-api"],["2026-08-09",0,0,null],["2026-08-10",938765,0.45,"checkout-api"],["2026-08-11",12169664,11.27,"docs-site"],["2026-08-12",0,0,null],["2026-08-13",0,0,null],["2026-08-14",0,0,null],["2026-08-15",21114425,20.7,"checkout-api"],["2026-08-16",8020753,7.7,"checkout-api"],["2026-08-17",14194854,14.37,"checkout-api"],["2026-08-18",8716369,7.83,"checkout-api"],["2026-08-19",0,0,null],["2026-08-20",10857355,10.62,"checkout-api"],["2026-08-21",11421114,10.33,"mobile-app"],["2026-08-22",3573609,4.63,"checkout-api"],["2026-08-23",0,0,null],["2026-08-24",0,0,null],["2026-08-25",4804975,4.97,"checkout-api"],["2026-08-26",1234407,2.22,"checkout-api"],["2026-08-27",0,0,null],["2026-08-28",20591678,19.26,"checkout-api"],["2026-08-29",0,0,null],["2026-08-30",0,0,null],["2026-08-31",11120178,11.76,"checkout-api"],["2026-09-01",0,0,null],["2026-09-02",0,0,null],["2026-09-03",0,0,null],["2026-09-04",14328075,13.29,"checkout-api"],["2026-09-05",19223924,17.75,"docs-site"],["2026-09-06",0,0,null],["2026-09-07",0,0,null],["2026-09-08",32316417,30.82,"checkout-api"],["2026-09-09",11262691,9.85,"checkout-api"],["2026-09-10",7569353,6.61,"checkout-api"],["2026-09-11",6247276,6.87,"checkout-api"],["2026-09-12",4328748,5.97,"checkout-api"],["2026-09-13",0,0,null],["2026-09-14",4481356,4.8,"checkout-api"],["2026-09-15",18785305,17.27,"checkout-api"],["2026-09-16",0,0,null],["2026-09-17",5565880,7.43,"checkout-api"],["2026-09-18",21361983,20.35,"checkout-api"],["2026-09-19",0,0,null],["2026-09-20",0,0,null],["2026-09-21",14164119,12.96,"checkout-api"],["2026-09-22",0,0,null],["2026-09-23",2613392,2.51,"checkout-api"],["2026-09-24",4038385,3.88,"checkout-api"],["2026-09-25",3336161,4.4,"checkout-api"],["2026-09-26",5573113,4.62,"checkout-api"],["2026-09-27",0,0,null],["2026-09-28",0,0,null],["2026-09-29",0,0,null],["2026-09-30",5805077,6.93,"checkout-api"],["2026-10-01",0,0,null],["2026-10-02",0,0,null],["2026-10-03",7420399,5.84,"mobile-app"],["2026-10-04",8372583,8.41,"checkout-api"],["2026-10-05",17921432,17.44,"checkout-api"],["2026-10-06",6826662,7.53,"checkout-api"],["2026-10-07",16262892,14.49,"checkout-api"],["2026-10-08",20324131,19.71,"checkout-api"],["2026-10-09",0,0,null],["2026-10-10",0,0,null],["2026-10-11",11229483,9.88,"checkout-api"],["2026-10-12",0,0,null],["2026-10-13",14455231,13.63,"docs-site"],["2026-10-14",4976695,6.31,"checkout-api"],["2026-10-15",3775534,4.36,"checkout-api"],["2026-10-16",3041547,1.8,"checkout-api"],["2026-10-17",0,0,null],["2026-10-18",0,0,null],["2026-10-19",1959086,2.73,"docs-site"],["2026-10-20",588543,1.06,"checkout-api"],["2026-10-21",15351197,14.45,"checkout-api"],["2026-10-22",0,0,null],["2026-10-23",1924523,1.3,null],["2026-10-24",12131884,12.16,"docs-site"],["2026-10-25",38305516,37.89,"checkout-api"],["2026-10-26",35806363,35.06,"checkout-api"],["2026-10-27",32372244,32.24,"checkout-api"],["2026-10-28",36275309,34.69,"checkout-api"],["2026-10-29",12005473,13.9,"checkout-api"],["2026-10-30",8310136,10.47,"checkout-api"],["2026-10-31",30795732,30.35,"checkout-api"],["2026-11-01",2533865,3.03,"checkout-api"],["2026-11-02",0,0,null],["2026-11-03",35857599,33.62,"checkout-api"],["2026-11-04",27691816,28.1,"checkout-api"],["2026-11-05",14172998,14.86,"checkout-api"],["2026-11-06",9820502,8.69,"checkout-api"],["2026-11-07",12985586,10.7,"checkout-api"],["2026-11-08",26884410,29.01,"checkout-api"],["2026-11-09",29328390,27.52,"checkout-api"],["2026-11-10",40782938,40.91,"checkout-api"],["2026-11-11",11576763,12.68,"checkout-api"],["2026-11-12",7823097,9.04,"checkout-api"],["2026-11-13",35862305,36.34,"checkout-api"],["2026-11-14",18536048,17.09,"checkout-api"],["2026-11-15",1466356,0.7,"checkout-api"],["2026-11-16",12626997,12.46,"checkout-api"],["2026-11-17",29278621,29.86,"checkout-api"],["2026-11-18",17286920,17.45,"checkout-api"],["2026-11-19",41363012,39.61,"checkout-api"],["2026-11-20",15477300,14.79,"checkout-api"],["2026-11-21",12174471,13.9,"mobile-app"],["2026-11-22",30031024,27.94,"checkout-api"],["2026-11-23",23935327,21.28,"docs-site"],["2026-11-24",9862021,11.41,"checkout-api"],["2026-11-25",41328830,40.93,"checkout-api"],["2026-11-26",38571308,38.67,"checkout-api"],["2026-11-27",23951356,24.67,"checkout-api"],["2026-11-28",38041516,37.02,"checkout-api"],["2026-11-29",17468452,16.36,"checkout-api"],["2026-11-30",8888233,10.43,"checkout-api"],["2026-12-01",25860066,23.41,"docs-site"],["2026-12-02",10625532,12.01,"checkout-api"],["2026-12-03",8283909,8,"checkout-api"],["2026-12-04",40031358,39.97,"checkout-api"],["2026-12-05",26253637,25.42,"checkout-api"],["2026-12-06",29824076,27.9,"checkout-api"],["2026-12-07",0,0,null],["2026-12-08",37413073,36.82,"checkout-api"],["2026-12-09",25825609,22.95,"checkout-api"],["2026-12-10",35347193,32.43,"checkout-api"],["2026-12-11",34916498,32.2,"checkout-api"],["2026-12-12",39143918,38.5,"checkout-api"],["2026-12-13",29546348,28.65,"checkout-api"],["2026-12-14",8141105,7.64,"checkout-api"],["2026-12-15",18190044,16.84,"checkout-api"],["2026-12-16",14897519,11.95,"checkout-api"],["2026-12-17",9807218,11.22,"checkout-api"],["2026-12-18",34157946,35.4,"checkout-api"],["2026-12-19",6191003,7.63,"checkout-api"],["2026-12-20",29430652,29.22,"checkout-api"],["2026-12-21",25443003,26.42,"checkout-api"],["2026-12-22",6655483,7.71,"mobile-app"],["2026-12-23",25684859,25.4,"docs-site"],["2026-12-24",38863740,39.98,"checkout-api"]],"best":155,"mach":[["desktop",11320185,14.14],["build-mini",27543555,25.84]],"t":{"whole":"这一天","clock":"{} 点","most":"用得最多的项目是 {}","rest":"这天没有用量","dates":null},"asks":[{"steps":["[data-act=tab][data-v=\"overview\"]","[data-act=range][data-v=\"today\"]"],"to":"Token 构成"},{"steps":["[data-act=tab][data-v=\"activity\"]","[data-act=range][data-v=\"30\"]"],"to":"项目"},{"steps":["[data-act=tab][data-v=\"quota\"]"],"to":""},{"steps":["[data-act=tab][data-v=\"activity\"]","[data-act=day][data-v=\"2026-11-19\"]"],"to":"项目"},{"steps":["[data-act=tab][data-v=\"overview\"]","[data-act=range][data-v=\"today\"]","[data-act=share]"],"to":""}],"cap":["一天的 24 小时，最忙的那个标红","七天，七个杯子","每个圆是一天，空心的在休息","一整年的夜空"]}</script>
 </body>
 </html>
