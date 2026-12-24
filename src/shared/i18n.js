@@ -371,9 +371,6 @@ const zh = {
   // ---- 状态栏 ----
   barToday: (v) => `今日 ${v}`,
   barTip: (tok, usd) => `今天 ${tok}，约 ${usd}`,
-  barLimits: (list) => `额度：${list.join('，')}`,
-  barList: (list) => list.join('，'),
-  barStale: '（连不上，显示上次数据）',
 
   // ---- 额度的通知和状态栏。通知标题前 Orca 会固定加上插件编号，常常显示不全，所以正文自己要把话说完整 ----
   limits: {
@@ -390,14 +387,7 @@ const zh = {
     gap: '',
     title: { near: (name) => `${name} 快用完了`, full: (name) => `${name} 用完了`, reset: (name) => `${name} 重置了` },
     titles: { near: (n) => `${n} 个额度快用完了`, full: (n) => `${n} 个额度用完了`, reset: (n) => `${n} 个额度重置了`, mixed: (n) => `${n} 个额度有变化` },
-    test: { title: '额度提醒', body: '这是一条试发的通知。额度快用完时，会像这样告诉你。' },
-    barHours: (n) => ` ${n} 小时`,
-    short: (who, pct) => `${who}${who.endsWith('时') ? '' : ' '}剩 ${pct}%`,
-    done: (who) => `${who}${who.endsWith('时') ? '' : ' '}用完`,
-    note: (text) => `（${text}）`,
-    out: (when) => `${when}左右用完`,
-    resets: (when) => `${when} 重置`,
-    ago: (h) => `${h} 小时前`
+    test: { title: '额度提醒', body: '这是一条试发的通知。额度快用完时，会像这样告诉你。' }
   }
 }
 
@@ -729,9 +719,6 @@ const en = {
 
   barToday: (v) => `Today ${v}`,
   barTip: (tok, usd) => `Today ${tok}, about ${usd}`,
-  barLimits: (list) => `Limits: ${list.join(', ')}`,
-  barList: (list) => list.join(', '),
-  barStale: '(can’t connect, showing last data)',
 
   limits: {
     weekly: 'weekly limit', monthly: 'monthly limit', plain: 'limit', hours: (n) => `${n}-hour limit`,
@@ -747,14 +734,7 @@ const en = {
     gap: ' ',
     title: { near: (name) => `${name} is running low`, full: (name) => `${name} is used up`, reset: (name) => `${name} has reset` },
     titles: { near: (n) => `${n} limits are running low`, full: (n) => `${n} limits are used up`, reset: (n) => `${n} limits have reset`, mixed: (n) => `${n} limits have changed` },
-    test: { title: 'Limit alerts', body: 'This is a test. When a limit runs low, you’ll be told like this.' },
-    barHours: (n) => ` ${n}h`,
-    short: (who, pct) => `${who} ${pct}% left`,
-    done: (who) => `${who} used up`,
-    note: (text) => ` (${text})`,
-    out: (when) => `out around ${when}`,
-    resets: (when) => `resets ${when}`,
-    ago: (h) => `${h}h ago`
+    test: { title: 'Limit alerts', body: 'This is a test. When a limit runs low, you’ll be told like this.' }
   }
 }
 

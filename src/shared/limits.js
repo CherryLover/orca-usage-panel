@@ -34,8 +34,6 @@ export const whenText = (W, w) => ({ hours: W.quota.hours(hoursLong(w)), week: W
 export const whoOf = (W, name, w) => (partOf(w) ? W.limits.part(name, partOf(w)) : name)
 export const limitLeft = (W, name, w) => W.limits.left(whoOf(W, name, w), whenText(W, w), leftOf(w))
 export const limitText = (W, name, w) => W.limits[partOf(w) ? 'ofPart' : 'of'](whoOf(W, name, w), ({ hours: W.limits.hours(hoursLong(w)), week: W.limits.weekly, month: W.limits.monthly })[spanOf(w)] || W.limits.plain)
-// 状态栏提示里的短写法
-export const shortName = (W, name, w) => [name, partOf(w)].filter(Boolean).join(' ') + (spanOf(w) === 'hours' ? W.limits.barHours(hoursLong(w)) : '')
 
 export const leftOf = (w) => Math.round(100 - Math.min(100, Math.max(0, w.used)))
 

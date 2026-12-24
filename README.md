@@ -32,7 +32,7 @@ And around them:
 - **Costs** are estimates from API list prices, not a bill.
 - **English and Chinese**: the panel follows Orca's language (Chinese in Chinese, English for everything else), or pick one in settings. The plugin name, sidebar tab and command name live in the plugin manifest, which holds one language, so they stay in English.
 - **Limit alerts**: a system notification when a limit reaches 80% used (or 90%, your choice), when it's used up, and after it resets. Each is said once per period. Limits that cover only some models, such as Claude's Fable or Antigravity's Gemini and Claude/GPT groups, are checked separately, and the alert names which one. Turn alerts off in settings.
-- **Status bar**: `Today 572M`; hover for the split by machine and what's left of each limit, tightest first. Click it to open the panel, even when the sidebar is showing something else.
+- **Status bar**: `Today 572M`; hover for today's tokens and estimated cost. Click it to open the panel, even when the sidebar is showing something else.
 - **New versions**: when a newer release is out, one line under the tabs links to its notes. Updating is up to you, in Orca.
 
 <p align="center">

@@ -1,6 +1,6 @@
 # orca-usage-panel · Multi-Machine Usage（多设备用量）
 
-Orca 插件：把本机和用户开启的远程设备的 Token 用量合进右侧边栏一个面板，状态栏显示今天的量、悬停看各家额度，额度快用完时发通知。
+Orca 插件：把本机和用户开启的远程设备的 Token 用量合进右侧边栏一个面板，状态栏显示今天的量，额度快用完时发通知。
 
 ## 核心原则
 
@@ -46,7 +46,6 @@ worker (Orca 主机, Node 24)
   ├─ history.mjs    各机「天 × 小时 × provider × 模型」「天 × 项目」并进历史；报表读的是历史 ∪ 这次读到的
   ├─ quota-history.mjs  每个额度窗口按期记最高百分比，留 12 期
   ├─ alerts.mjs     额度提醒：读数 → 归到某一期 → 说过没有 → 夜里等不等 → 合成一条通知
-  ├─ today-tip.mjs  状态栏「今日」的悬停提示：用量 · 各设备 · 各家额度（Orca 限制：256 字符的一行纯文字，不折行、不能换样式）
   ├─ open-panel.mjs 点「今日」：用 `orca plugin open` 切到我们的面板（插件接口里没有这个，也不为它多要权限）
   ├─ clipboard.mjs  分享图：面板分片送来 PNG → 临时文件 → 系统自带命令放进剪贴板
   ├─ prices.mjs     手动 > 官网(Anthropic/OpenAI/Google/DeepSeek) > LiteLLM/models.dev > 内置快照
@@ -89,7 +88,6 @@ src/worker/
   history.mjs           历史：分组、合并、按月读写
   quota-history.mjs     额度的历史（storage: quota）
   alerts.mjs            额度提醒的规则、措辞和发送（storage: alerts、alertAt）
-  today-tip.mjs         状态栏「今日」的悬停提示
   open-panel.mjs        点「今日」打开面板
   clipboard.mjs         图片进系统剪贴板（osascript / powershell / wl-copy、xclip）
   storage.mjs           插件存储：单 key 限 256 KB，超过 16 KB 就 gzip、还大就分片，两组轮换保证写断了也不丢

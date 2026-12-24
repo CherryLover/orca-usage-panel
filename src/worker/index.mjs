@@ -2,7 +2,7 @@
 //  Worker 组合根：唯一同时认识 Orca 和采集/报表的文件
 //
 //    发现设备 → 本机直接采集 / 远程经 Orca 终端采集 → 按天的数字并进历史，摘要存一份（连不上时用上次的）
-//      → 按价格表算费用 → 面板请求时给数据集，状态栏显示今天的量，悬停看各家额度 → 额度快用完时发通知
+//      → 按价格表算费用 → 面板请求时给数据集，状态栏显示今天的量 → 额度快用完时发通知
 //
 //  触发：启动时一次、之后每 15 分钟一次、面板点刷新、本机 agent 跑完一轮（只刷本机）
 //
@@ -25,7 +25,6 @@ import { mergeQuota } from './quota-history.mjs'
 import { buildReport, providerName } from './report.mjs'
 import { createPacker } from './rpc.mjs'
 import { storage } from './storage.mjs'
-import { todayTip } from './today-tip.mjs'
 import { createUpdates, latestTag } from './updates.mjs'
 
 const SYNC_MS = 15 * 60 * 1000
@@ -225,21 +224,14 @@ export function start(orca, deps = DEFAULTS) {
       const r = await report()
       const unit = (await store.get('unit')) || 'tok'
       const last = r.days.length - 1
-      const per = r.machines.filter((m) => m.included).map((m) => {
-        let tok = 0, usd = 0
-        for (const [k, c] of Object.entries(r.combos)) if (k.startsWith(m.id + '|')) { tok += c.tok[last]; usd += c.usd[last] }
-        return { name: m.name, tok, usd, status: m.status }
-      })
-      const tok = per.reduce((a, x) => a + x.tok, 0)
-      const usd = per.reduce((a, x) => a + x.usd, 0)
+      const on = new Set(r.machines.filter((m) => m.included).map((m) => m.id))
+      let tok = 0, usd = 0
+      for (const [k, c] of Object.entries(r.combos)) if (on.has(k.split('|')[0])) { tok += c.tok[last]; usd += c.usd[last] }
       if (!tok && !state.fresh) return // 还没读完，别先报一个 0
-      const { readings, nameOf } = await limits()
-      const lines = per.length > 1 || per.some((x) => x.status === 'error') ? per.sort((a, b) => b.tok - a.tok).map((x) => `${x.name} ${short(x.tok)}${x.status === 'error' ? ` ${W.barStale}` : ''}`) : []
       await orca.host.call('statusBar.update', {
         id: STATUS_ID,
         text: W.barToday(unit === 'usd' ? `≈$${Math.round(usd)}` : short(tok)),
-        tone: per.some((x) => x.status === 'error') ? 'warning' : 'neutral',
-        tooltip: todayTip(W, W.barTip(short(tok), `$${usd.toFixed(2)}`), lines, state.fresh ? readings : [], { now: now(), nameOf }) // 还没读完，上次的额度先不摆出来
+        tooltip: W.barTip(short(tok), `$${usd.toFixed(2)}`) // 只说今天的总数；分设备和额度都在面板里
       })
     } catch (e) {
       orca.log(`Status bar update failed: ${e.message}`)
