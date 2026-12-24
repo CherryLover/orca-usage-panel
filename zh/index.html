@@ -47,9 +47,9 @@
 
 <section class="demo" id="demo">
 <div class="wrap demo-in">
-<div class="copy"><h2>别看截图，<wbr>直接点</h2><p>这是插件 0.3.3 真正的面板，装的是示意数据。页签、日期、日历都能点，图上能看到每一格的数字。</p><p class="ask-title">不知道点哪里，从这几个问题开始：</p>
+<div class="copy"><h2>别看截图，<wbr>直接点</h2><p>这是插件 0.3.4 真正的面板，装的是示意数据。页签、日期、日历都能点，图上能看到每一格的数字。</p><p class="ask-title">不知道点哪里，从这几个问题开始：</p>
 <div class="asks"><button type="button" data-ask="0">今天的钱花在哪了？</button><button type="button" data-ask="1">哪个项目用得最多？</button><button type="button" data-ask="2">额度撑得到重置吗？</button><button type="button" data-ask="3">11 月 19 日那天忙什么？</button><button type="button" data-ask="4">做一张分享图</button></div></div>
-<div class="screen" id="screen" data-src="../demo/panel.zh.html?v=b1d667b4" data-title="可以操作的用量面板，数据是示意的"><img src="../img/ov.zh.webp" width="1320" height="1338" alt="用量面板的概览页" loading="lazy"><span class="opening">正在打开面板…</span></div>
+<div class="screen" id="screen" data-src="../demo/panel.zh.html?v=4c27c13b" data-title="可以操作的用量面板，数据是示意的"><img src="../img/ov.zh.webp" width="1320" height="1338" alt="用量面板的概览页" loading="lazy"><span class="opening">正在打开面板…</span></div>
 </div>
 </section>
 
@@ -91,7 +91,7 @@
 <section class="private"><div class="wrap private-in"><h2>记录留在<br>你的电脑上</h2><dl><div><dt>不改你的记录</dt><dd>各个工具的会话记录只读不改。统计结果存在插件自己的存储里，不会发给第三方。</dd></div><div><dt>自己只联网做两件事</dt><dd>每天拉一次公开的模型价格，每 6 小时到 GitHub 看一次有没有新版本。请求里没有你的用量、设备和账号信息。</dd></div><div><dt>代码全部公开</dt><dd>README 里列出了读写的每个位置，MIT 许可证。</dd></div></dl></div></section>
 
 <section class="more"><div class="wrap more-in"><div><h2 class="mid">常见问题</h2><details open><summary><span>这是我的账单吗？</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><p>不是。费用按各家公开的 API 标价估算。如果你用的是包月订阅，它表示这些用量按标价大约值多少钱。</p></details><details><summary><span>只有一台电脑，有必要装吗？</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><p>有。费用、额度、活动日历和分享图在一台电脑上都能用。</p></details><details><summary><span>安装时 Orca 为什么说它有完整权限？</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><p>插件要读各个工具存在你电脑上的记录，所以会运行自己的 Node 代码，Orca 对这类插件都会这样提示。</p></details><details><summary><span>Windows 和 Linux 能用吗？</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><p>macOS 是日常在用的。Windows 用示意数据测过读取、复制和保存图片，远程设备和真实额度还没测过。Linux 还没测过，遇到问题欢迎提 issue。</p></details><details><summary><span>能看到哪些额度？</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><p>Orca 能读到的都会显示，比如 Claude 和 Codex。没有额度的来源会写明原因。</p></details></div>
-<div><h2 class="mid">最近更新</h2><ul class="vers"><li><b>0.3.3</b><span>12 月 24 日</span><p>英文分享图里的长文字不再超出图片。</p></li><li><b>0.3.2</b><span>12 月 24 日</span><p>修好 Windows 上读不到额度和远程设备的问题。原始记录被删掉的工具，历史用量照样显示。</p></li><li><b>0.3.1</b><span>12 月 24 日</span><p>支持 OpenCode。有新版本时会提醒，只提醒，不自动安装。</p></li></ul><a class="link" href="https://github.com/CherryLover/orca-usage-panel/releases">全部版本</a>
+<div><h2 class="mid">最近更新</h2><ul class="vers"><li><b>0.3.4</b><span>12 月 24 日</span><p>多台设备同步完，进度条不再停在「正在读取」。</p></li><li><b>0.3.3</b><span>12 月 24 日</span><p>英文分享图里的长文字不再超出图片。</p></li><li><b>0.3.2</b><span>12 月 24 日</span><p>修好 Windows 上读不到额度和远程设备的问题。原始记录被删掉的工具，历史用量照样显示。</p></li></ul><a class="link" href="https://github.com/CherryLover/orca-usage-panel/releases">全部版本</a>
 <h3 class="thanks-h">有他们帮忙</h3><ul class="thanks"><li><a href="https://github.com/Hansen1018">Hansen1018</a><span>OpenCode 支持，补上几个模型的价格</span></li><li><a href="https://github.com/DeronQi">DeronQi</a><span>修好 Windows 上找不到 Orca 命令的问题</span></li></ul></div></div></section>
 
 <section class="closing" id="install"><div class="wrap"><h2>三步装好，<wbr>看看今天花了多少</h2>

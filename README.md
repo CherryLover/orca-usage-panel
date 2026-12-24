@@ -4,7 +4,7 @@
 
 - `index.html` 英文，`zh/index.html` 中文，两页结构一致，改一页就要改另一页
 - `styles.css`、`app.js` 两页共用，没有第三方代码，也不联网、不记录访客。改了要同时改两页和 `404.html` 里 `?v=` 后面的值
-- `demo/panel.*.html` 是插件 v0.3.3 的面板代码（`main` 的 `panel/index.html`）加虚构数据，时间固定在 2026-12-24 23:40；刷新、设置、发布这些按钮隐藏了。插件发新版后要重新生成
+- `demo/panel.*.html` 是插件 v0.3.4 的面板代码（`main` 的 `panel/index.html`）加虚构数据，时间固定在 2026-12-24 23:40；刷新、设置、发布这些按钮隐藏了。插件发新版后要重新生成
 - 开了系统的「减少动态效果」就直接显示动画的最后一格；关掉 JavaScript 也能读完全部内容
 - `img/` 里的用量都是虚构的演示数据，不要放真实截图；`step1`、`step2` 截自 Orca 官网的插件页
 - `fonts/` 是 [Geist](https://github.com/vercel/geist-font)，SIL OFL 1.1，见 `fonts/OFL.txt`
