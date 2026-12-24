@@ -2665,6 +2665,7 @@ const S = {
   lang: 'auto' // auto 跟随 Orca；worker 存着正本（状态栏也要用），本地记一份免得打开时闪一下
 }
 let R = null
+let syncSeq = 0
 
 async function rawRequest(name, input) {
   if (host && host.plugin && host.plugin.request) return host.plugin.request(name, input || {}, { timeoutMs: 120000 })
@@ -2701,6 +2702,7 @@ function render() {
 }
 
 async function load() {
+  const seq = syncSeq
   try {
     const res = await request('usage.get', { locale: orcaLocale() })
     R = res.report || R // 刚启动时存着的数据还没读出来，是空的
@@ -2712,8 +2714,11 @@ async function load() {
     S.care = res.care !== false
     S.historyError = !!res.historyError
     if (!S.share) S.shareName = res.shareName || ''
-    S.sync.syncing = res.syncing
-    S.sync.syncedAt = res.syncedAt
+    // 往返期间若已有更新的同步进度或手动刷新，别用旧快照把 syncing 覆写回去
+    if (seq === syncSeq) {
+      S.sync.syncing = res.syncing
+      S.sync.syncedAt = res.syncedAt
+    }
     if (R && !S.sync.machines.length) S.sync.machines = R.machines
   } catch (e) {
     paint(app, `<div class="empty pad">${L.loadFailed(errorText(String(e.message || e)))}</div>`)
@@ -2765,7 +2770,7 @@ const ACTIONS = {
   shareLine: () => { S.share = nextLine(R, shareData(R, comboKeys(R, S), period(R, S), S.share.kind), S.share) },
   shareX: () => deliver(sendToX),
   shareSave: () => deliver(saveImage),
-  refresh: () => { if (S.sync.syncing) return; S.sync.syncing = true; S.showStrip = true; request('usage.refresh') },
+  refresh: () => { if (S.sync.syncing) return; syncSeq++; S.sync.syncing = true; S.showStrip = true; request('usage.refresh') },
   // 打不开时写出来的是 shown：反馈的地址不带预填的那一长串
   github: () => visit(REPO_URL),
   update: () => visit(S.update.url),
@@ -2840,6 +2845,7 @@ app.addEventListener('change', async (ev) => {
 // ---------------------------------------------------------------- 推送 ----
 if (host && host.plugin && host.plugin.on) {
   host.plugin.on('sync.progress', (p) => {
+    syncSeq++
     S.sync.syncing = p.syncing
     S.sync.machines = p.machines
     if (!p.syncing) S.sync.syncedAt = Date.now()

@@ -143,6 +143,7 @@ export function start(orca, deps = DEFAULTS) {
   async function sync({ only } = {}) {
     if (state.syncing) { if (only) state.queued.add(only); return false }
     state.syncing = true
+    let changed = false
     try {
       if (!only) await loadMachines()
       const excluded = await excludedNow()
@@ -152,14 +153,15 @@ export function start(orca, deps = DEFAULTS) {
       await persist()
       if (!only) firstRound()
       await autoPrices()
-      orca.panels.post('usage.changed', { at: state.syncedAt })
       await statusBar()
+      changed = true
     } catch (e) {
       orca.log(`Sync failed: ${e.message}`)
       if (!only) firstRound()
     } finally {
       state.syncing = false
       progress()
+      if (changed) orca.panels.post('usage.changed', { at: state.syncedAt })
     }
     // 同步途中新开启的设备，接着读
     const [next] = state.queued
@@ -240,7 +242,11 @@ export function start(orca, deps = DEFAULTS) {
   // 分享图上的名字：没改过就是电脑的用户名；清空也是一种选择，存空字符串
   orca.panels.handle('shareName.set', async ({ name }) => { await store.set('shareName', String(name ?? '').slice(0, NAME_MAX)); return { ok: true } })
   orca.panels.handle('clipboard.image', deps.clipboard || createClipboard())
-  orca.panels.handle('usage.refresh', async () => { sync(); return { started: true } })
+  orca.panels.handle('usage.refresh', async () => {
+    if (state.syncing) { progress(); return { started: false } }
+    sync()
+    return { started: true }
+  })
   orca.panels.handle('unit.set', async ({ unit }) => { await store.set('unit', unit === 'usd' ? 'usd' : 'tok'); statusBar(); return { ok: true } })
   orca.panels.handle('filter.set', async ({ key, included }) => {
     const remote = key.startsWith('m:env:')

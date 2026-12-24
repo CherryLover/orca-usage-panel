@@ -113,3 +113,54 @@ test('面板成品和源码一致：样式和 app.js 都是最新构建', () => 
   const body = read('src/panel/app.js').replace(/^import [^\n]*\n/gm, '')
   assert.ok(HTML.includes(body), 'app.js 改了没重新构建')
 })
+
+test('慢返回的 usage.get 不会把已完成的同步进度条覆写回正在读取', async () => {
+  const on = {}
+  const listeners = {}
+  const app = node({ addEventListener: (e, fn) => { on[e] ||= fn } })
+  const report = fixture()
+  const document = { getElementById: () => app, createElement: () => node(), body: node(), documentElement: {} }
+  let getCount = 0
+  let releaseStale
+  const orca = {
+    locale: 'zh-CN',
+    plugin: {
+      on: (event, fn) => { listeners[event] = fn },
+      request: async (name) => {
+        if (name === 'usage.refresh') return { started: true }
+        if (name === 'usage.get') {
+          getCount++
+          if (getCount === 1) return { report, unit: 'tok', syncing: false, syncedAt: Date.now(), lang: 'zh', fresh: true }
+          return new Promise((resolve) => { releaseStale = () => resolve({ report, unit: 'tok', syncing: true, syncedAt: Date.now(), lang: 'zh', fresh: true }) })
+        }
+        return { ok: true }
+      }
+    }
+  }
+  vm.runInNewContext(SCRIPT, {
+    console, setTimeout, clearTimeout,
+    document, addEventListener() {},
+    navigator: { language: 'zh-CN' },
+    window: { scrollY: 0, scrollTo() {} },
+    localStorage: { getItem: () => null, setItem() {} },
+    orca
+  })
+  await new Promise((r) => setTimeout(r, 20))
+  const click = async (act, v) => { const el = { tagName: 'BUTTON', dataset: { act, v } }; await on.click({ target: { closest: () => el } }) }
+  await click('refresh')
+  assert.doesNotMatch(app.innerHTML, /data-act="closeStrip"/)
+  // 模拟 usage.changed 触发了一次慢返回的 usage.get（携带旧的 syncing: true）
+  listeners['usage.changed']()
+  await new Promise((r) => setTimeout(r, 10))
+  assert.ok(releaseStale)
+  // 同步结束推送先到达，关闭按钮出现
+  listeners['sync.progress']({ syncing: false, machines: report.machines.map((m) => ({ ...m, status: 'ok', syncedAt: Date.now() })) })
+  assert.match(app.innerHTML, /data-act="closeStrip"/)
+  // 慢返回的旧 usage.get 此时才回来，不能把状态盖回 syncing=true
+  releaseStale()
+  await new Promise((r) => setTimeout(r, 20))
+  assert.match(app.innerHTML, /data-act="closeStrip"/)
+  assert.doesNotMatch(app.innerHTML, /正在读取各设备用量/)
+  await click('closeStrip')
+  assert.doesNotMatch(app.innerHTML, /data-key="strip"/)
+})
