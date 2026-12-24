@@ -2,7 +2,7 @@
 //  分享图：540×675 的 SVG，预览和导出是同一张，导出时才写上名字
 //    1     24 小时表盘       7     七个杯子
 //    30    月历气泡          year  夜空年历
-//  图上只有用量、费用和自己写的名字，没有设备、项目、会话
+//  图上只有用量、费用、官网网址和自己写的名字，没有设备、项目、会话
 // ============================================================================
 import { L } from '../../shared/i18n.js'
 import { dayLabel, dayWeek, esc, fmtTok, fmtUsd, weekday } from '../core/format.js'
@@ -13,6 +13,7 @@ import { area, disc, ink, r2, slab } from './shapes.js'
 export const CARD = { w: 540, h: 675 }
 const [LEFT, RIGHT] = [32, 508]
 const HOT = '#e2574c'
+const SITE = 'cherrylover.github.io/orca-usage-panel' // 看到图的人照着就能找来
 const FONT = "Inter, -apple-system, 'PingFang SC', 'Segoe UI', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif"
 const SKIN = {
   1: { bg: '#c9cffb', fg: '#17181b', line: 'rgba(23,24,27,.22)' }, 7: { bg: '#ffe0c2', fg: '#17181b', line: 'rgba(23,24,27,.22)' },
@@ -23,11 +24,12 @@ function text(x, y, size, weight, body, { anchor = 'start', fill = '', spacing =
   return `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}"${fill ? ` fill="${fill}"` : ''}${spacing ? ` letter-spacing="${spacing}"` : ''}>${esc(body)}</text>`
 }
 
-// 费用那行：英文的等价物名字可能很长，放不下就缩小字号。导出时量不到字宽，按平均字宽略往宽里估
-function costLine(y, body) {
-  const em = [...body].reduce((n, c) => n + (c > '\u2e7f' ? 1 : 0.56), 0)
-  return text(LEFT, y, Math.min(22.5, Math.floor(((RIGHT - LEFT) / em) * 10) / 10), 600, body)
+// 一行放不下就缩小字号（英文的等价物名字、自己写的名字都可能很长）。导出时量不到字宽，按平均字宽略往宽里估
+function fitLine(y, size, body) {
+  const em = [...body].reduce((n, c) => n + (c > '\u2e7f' ? 1.04 : 0.56), 0)
+  return text(LEFT, y, Math.min(size, Math.floor(((RIGHT - LEFT) / em) * 10) / 10), 600, body)
 }
+const costLine = (y, body) => fitLine(y, 22.5, body)
 
 // ---- 这个周期的数字 ----
 export function shareData(R, keys, P, kind) {
@@ -67,7 +69,7 @@ function dial(d) {
 
 function drawDay(R, d, money) {
   return text(LEFT, 52, 18.5, 500, dayWeek(R.days[d.to])) + (d.total ? text(RIGHT, 52, 18.5, 500, L.share.busiest(d.peak), { anchor: 'end' }) : '') + dial(d)
-    + text(LEFT - 2, 494, 58, 700, fmtTok(d.total), { spacing: -2.3 }) + text(LEFT, 519, 17, 400, L.token) + costLine(553, money)
+    + text(LEFT - 2, 489, 58, 700, fmtTok(d.total), { spacing: -2.3 }) + text(LEFT, 514, 17, 400, L.token) + costLine(547, money)
 }
 
 function drawWeek(R, d, money) {
@@ -115,6 +117,7 @@ const DRAW = { 1: drawDay, 7: drawWeek, 30: drawMonth, year: drawYear }
 export function cardSvg(R, d, { cost, name = '' }) {
   const skin = SKIN[d.kind]
   const money = cost && d.usd ? L.share.money(fmtUsd(d.usd), d.like.text) : ''
-  const foot = `<path d="M${LEFT} 571H${RIGHT}" stroke="${skin.line}" stroke-width="1.3"/>` + text(LEFT, 597, 14.5, 600, 'Multi-Machine Usage') + text(RIGHT, 597, 14.5, 400, L.share.plugin, { anchor: 'end' }) + (name ? text(LEFT, 630, 20, 600, name) : '')
+  const foot = `<path d="M${LEFT} 565H${RIGHT}" stroke="${skin.line}" stroke-width="1.3"/>` + text(LEFT, 587, 14.5, 600, 'Multi-Machine Usage') + text(RIGHT, 587, 14.5, 400, L.share.plugin, { anchor: 'end' }) 
+    + text(LEFT, 612, 17, 500, SITE) + (name ? fitLine(641, 20, name) : '')
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${CARD.w} ${CARD.h}" width="${CARD.w}" height="${CARD.h}" font-family="${FONT}" fill="${skin.fg}"><rect width="${CARD.w}" height="${CARD.h}" fill="${skin.bg}"/>${DRAW[d.kind](R, d, money)}${foot}</svg>`
 }

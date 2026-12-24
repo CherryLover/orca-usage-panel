@@ -7,7 +7,6 @@ import { dayLabel, esc, fmtTok, fmtUsd, weekday } from '../core/format.js'
 import { CROSS, seg } from '../views/frame.js'
 import { cardSvg, dateAt, shareData } from './card.js'
 
-export const LINK = 'https://orca.dev/plugins/cherrylover/orca-usage-panel'
 export const NAME_MAX = 24
 export const TAG = '#VibeCoding' // 预填在文案末尾，用户能删能改
 const X_MAX = 280
@@ -49,7 +48,7 @@ function lineAt(lines, line) {
 
 export function shareText(R, d, share) {
   const lines = linesOf(R, d, share)
-  return `${lines[lineAt(lines, share.line)]}\n\n${TAG}\n${LINK}`
+  return `${lines[lineAt(lines, share.line)]}\n\n${TAG}\n${L.share.link}`
 }
 
 // 「换一句」：从正显示的这句往后走一句，跳过的不会让人连着看到同一句

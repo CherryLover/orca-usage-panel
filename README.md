@@ -28,7 +28,7 @@ And around them:
 
 - **Time and machine filters**: today (default), 7 days, 30 days, all time, or any single day. Click a machine or provider to exclude it. Overview and Activity both follow.
 - **Kind words**: a short note when you rested, stayed up late or worked a lot, one a day at most. Turn it off in settings.
-- **Share**: a picture of today, 7 days, 30 days or the year. It shows usage, the cost if you want it, and a name you can edit or clear. It never shows machines, projects or sessions. **Share on X** copies the picture and opens X with the text filled in; you paste the picture and post it yourself. You can also save the picture.
+- **Share**: a picture of today, 7 days, 30 days or the year. It shows usage, the cost if you want it, a name you can edit or clear, and this project's web address. It never shows machines, projects or sessions. **Share on X** copies the picture and opens X with the text filled in, ending with `#VibeCoding` and a link to [the website](https://cherrylover.github.io/orca-usage-panel/); you paste the picture and post it yourself. You can also save the picture.
 - **Costs** are estimates from API list prices, not a bill.
 - **English and Chinese**: the panel follows Orca's language (Chinese in Chinese, English for everything else), or pick one in settings. The plugin name, sidebar tab and command name live in the plugin manifest, which holds one language, so they stay in English.
 - **Limit alerts**: a system notification when a limit reaches 80% used (or 90%, your choice), when it's used up, and after it resets. Each is said once per period. Turn them off in settings.

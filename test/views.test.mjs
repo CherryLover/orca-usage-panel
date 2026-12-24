@@ -4,11 +4,11 @@ import { test } from 'node:test'
 import { baseline, care, headline, worth } from '../src/panel/core/insight.js'
 import { comboKeys, period, yearWeeks } from '../src/panel/core/model.js'
 import { cardSvg, shareData } from '../src/panel/share/card.js'
-import { LINK, NAME_MAX, newShare, nextLine, shareText, TAG, xLeft, xLen } from '../src/panel/share/dialog.js'
+import { NAME_MAX, newShare, nextLine, shareText, TAG, xLeft, xLen } from '../src/panel/share/dialog.js'
 import { goodArt } from '../src/panel/share/goods.js'
 import { mainView } from '../src/panel/views/main.js'
 import { CNY_PER_USD, GOODS_EN, GOODS_ZH } from '../src/shared/goods.js'
-import { useLang, WORDS } from '../src/shared/i18n.js'
+import { L, useLang, WORDS } from '../src/shared/i18n.js'
 import { buildReport } from '../src/worker/report.mjs'
 
 process.env.TZ = 'UTC'
@@ -115,9 +115,9 @@ test('年历：平年、闰年、跨周都排对；选中一天有两处能清�
 
 // ---------------------------------------------------------------- 分享 ----
 const KINDS = ['1', '7', '30', 'year']
-const TAIL = `\n\n${TAG}\n${LINK}` // 标签和链接也占 280 的预算
+const tail = () => `\n\n${TAG}\n${L.share.link}` // 标签和链接也占 280 的预算
 const dataOf = (R, kind, S) => ask(R, (r, k, p) => shareData(r, k, p, kind), S)
-const lineOf = (R, kind, line, { cost = true, S } = {}) => shareText(R, dataOf(R, kind, S), { ...newShare(base, kind), cost, line }).replace(TAIL, '')
+const lineOf = (R, kind, line, { cost = true, S } = {}) => shareText(R, dataOf(R, kind, S), { ...newShare(base, kind), cost, line }).replace(tail(), '')
 const allOf = (R, kind, opt) => [...new Set([0, 1, 2, 3, 4, 5].map((i) => lineOf(R, kind, i, opt)))]
 
 test('分享文案：每个周期 6 句；中英文、最长的数字都不超过 X 的长度；关掉费用就一点钱都不提', () => {
@@ -133,7 +133,7 @@ test('分享文案：每个周期 6 句；中英文、最长的数字都不超�
       for (const [use, S] of cases) for (const cost of [true, false]) {
         const R = report(use)
         for (const text of allOf(R, kind, { cost, S })) {
-          assert.ok(xLeft(text + TAIL) >= 0, `${lang} ${kind}: ${text}`)
+          assert.ok(xLeft(text + tail()) >= 0, `${lang} ${kind}: ${text}`)
           assert.doesNotMatch(text, /undefined|NaN|null|false|true|PRIVATE|\bAI\b/)
           assert.doesNotMatch(text, /[，。：,:]\s*[，。,.]| {2}|[，,：:]\n|^\s|\s$/, `标点残缺：${text}`)
           assert.match(text, /[。？.?]$/)
@@ -152,9 +152,11 @@ test('分享文案：末尾带一个标签，不 @ 任何人；改过的文字�
     const text = shareText(R, d, share)
     assert.equal(text.match(/#\S+/g).join(), '#VibeCoding')
     assert.doesNotMatch(text, /@/)
+    // 链到官网；中文直接给中文页，X 抓预览时不会自动换语言
+    assert.ok(text.endsWith(`\nhttps://cherrylover.github.io/orca-usage-panel/${lang === 'zh' ? 'zh/' : ''}`))
     const next = nextLine(R, d, { ...share, text: text.replace(TAG, '') })
     assert.equal(next.text, null)
-    assert.ok(shareText(R, d, next).endsWith(TAIL) && shareText(R, d, next) !== text)
+    assert.ok(shareText(R, d, next).endsWith(tail()) && shareText(R, d, next) !== text)
   }
   useLang('zh')
 })
@@ -264,6 +266,24 @@ test('分享图：等价物名字再长，费用那行也不超出右边；放�
     })
     assert.equal(Math.max(...sizes), 22.5)
     if (lang === 'zh') assert.equal(Math.min(...sizes), 22.5)
+  }
+  useLang('zh')
+})
+
+test('分享图：底部有官网网址；名字清空就不留那一行，再长也不超出右边', () => {
+  const em = (s) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 1 : 0.56), 0)
+  for (const lang of ['zh', 'en']) for (const kind of KINDS) {
+    useLang(lang)
+    const R = report(every(40, 2e7)), d = dataOf(R, kind)
+    const lines = (name) => [...cardSvg(R, d, { cost: true, name }).matchAll(/<text x="32" y="(\d+)" font-size="([\d.]+)"[^>]*>([^<]*)</g)].map(([, y, size, body]) => [+y, +size, body]).filter(([y]) => y > 565)
+    assert.deepEqual(lines('').map((l) => l[2]), ['Multi-Machine Usage', 'cherrylover.github.io/orca-usage-panel'])
+    assert.ok(lines('')[1][1] >= 17, '手机上看图也认得清')
+    for (const name of ['alex', '名'.repeat(NAME_MAX), 'W'.repeat(NAME_MAX)]) {
+      const all = lines(name)
+      assert.equal(all[2][2], name)
+      for (const [y, size, body] of all) assert.ok(em(body) * size <= 476 && y < 650, `${body} ${size}`)
+      all.slice(1).forEach(([y, size], i) => assert.ok(y - size > all[i][0], '行和行不叠'))
+    }
   }
   useLang('zh')
 })

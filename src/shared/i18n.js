@@ -308,6 +308,7 @@ const zh = {
     failed: '图片没有复制成功，浏览器也没有打开。可以先保存图片。',
     saved: '图片已保存。', notSaved: '没有保存。', saveFailed: '保存失败，图片没有写下来。',
     // 图上的字
+    link: 'https://cherrylover.github.io/orca-usage-panel/zh/', // 官网会按浏览器语言自己换，但 X 抓预览时不会，所以直接给中文页
     plugin: 'Orca 插件', busiest: (h) => `最忙 ${h} 点`, week: (span) => `这一周 · ${span}`, rest: '休息',
     worked: (n) => `${n} 天在干活`, lived: (n) => (n ? `${n} 天在生活` : '下个月留几天空圈'), mine: (y) => `我的 ${y}`, best: (day) => `最忙的一天 ${day}`,
     money: (usd, worth) => `${usd}，${worth}`, worth: (goods) => `相当于 ${goods}`,
@@ -674,6 +675,7 @@ const en = {
     copiedOnly: 'Image copied, but the browser didn’t open.',
     failed: 'The image wasn’t copied and the browser didn’t open. You can save the image instead.',
     saved: 'Image saved.', notSaved: 'Not saved.', saveFailed: 'The image couldn’t be saved.',
+    link: 'https://cherrylover.github.io/orca-usage-panel/',
     plugin: 'Orca plugin', busiest: (h) => `Busiest at ${h}:00`, week: (span) => `This week · ${span}`, rest: 'rest',
     worked: (n) => `${s(n, 'day')} at work`, lived: (n) => (n ? `${s(n, 'day')} off` : 'Leave some open circles'), mine: (y) => `My ${y}`, best: (day) => `Busiest day ${day}`,
     money: (usd, worth) => `${usd}, ${worth}`, worth: (goods) => `or ${goods}`,
