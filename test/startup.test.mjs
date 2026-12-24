@@ -14,22 +14,23 @@ const day = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10
 const summary = (n, tok) => ({ machine: {}, orca: { catalog: {} }, providers: { claude: { status: 'ok', orcaSessions: 1 } }, cells: tok ? [[day(n), 0, 'claude', 'm', tok, 0, 0, 0, 0]] : [], sessions: [], bots: [] })
 const S = { tab: 'overview', care: true, unit: 'tok', range: 'today', offDev: {}, offSrc: {}, kind: 'all', sortBy: 'use', sortDir: -1, sync: { machines: [] } }
 
-function setup({ stored = {}, collectLocal = async () => summary(0, 0), broken = false, discover = async () => [{ id: 'local', name: 'demo-pc', kind: 'local' }] } = {}) {
+function setup({ stored = {}, collectLocal = async () => summary(0, 0), broken = false, discover = async () => [{ id: 'local', name: 'demo-pc', kind: 'local' }], onStatusBar, onPost } = {}) {
   const store = { 'prices.fetched': { at: Date.now(), tables: {} }, ...stored }
   const handlers = {}
   const posts = []
+  const events = []
   const bars = []
   const worker = start({
     log() {}, events: { on() {} },
-    panels: { handle: (n, fn) => { handlers[n] = fn }, post: (e) => posts.push(e) },
+    panels: { handle: (n, fn) => { handlers[n] = fn }, post: (e, p) => { posts.push(e); events.push([e, p]); onPost && onPost(e, p) } },
     host: { call: async (m, p = {}) => {
-      if (m === 'statusBar.update') bars.push(p.text)
+      if (m === 'statusBar.update') { onStatusBar && await onStatusBar(p); bars.push(p.text) }
       if (m === 'storage.get') { if (broken && p.key === 'machines') throw new Error('storage down'); return { value: store[p.key] ?? null } }
       if (m === 'storage.set') store[p.key] = structuredClone(p.value)
       return {}
     } }
   }, { discover, collectLocal, collectEnv: async () => summary(0, 0) })
-  return { handlers, posts, bars, worker, get: () => handlers['usage.get']() }
+  return { handlers, posts, events, bars, worker, get: () => handlers['usage.get']() }
 }
 const show = (res, more) => mainView(res.report, { ...S, reading: res.fresh === false, ...more })
 
@@ -109,4 +110,29 @@ test('反馈：地址固定，只预填版本和系统；取消不算失败，�
     assert.doesNotMatch(view(R, S), /没能打开浏览器/)
     assert.match(view(R, { ...S, linkFailed: ISSUE_URL }), /没能打开浏览器.*orca-usage-panel\/issues\/new/)
   }
+})
+
+test('同步结束顺序：先置 syncing=false 并推送 sync.progress，再发 usage.changed（statusBar 慢也不倒序）', async () => {
+  let syncingOnChanged = null
+  let firstBarDone = false
+  let t
+  t = setup({
+    stored: { machines: { local: { name: 'demo-pc', syncedAt: 1, summary: summary(0, 5e6) } } },
+    onStatusBar: async () => {
+      if (!firstBarDone) { firstBarDone = true; return }
+      await new Promise((r) => setTimeout(r, 30))
+    },
+    onPost: async (e) => {
+      if (e === 'usage.changed' && syncingOnChanged === null && firstBarDone && t.bars.length >= 2) {
+        syncingOnChanged = (await t.get()).syncing
+      }
+    }
+  })
+  await until(async () => (await t.get()).fresh && t.bars.length >= 2 && !(await t.get()).syncing)
+  await until(() => syncingOnChanged !== null)
+  assert.equal(syncingOnChanged, false)
+  const lastProgressIdx = t.events.findLastIndex(([e, p]) => e === 'sync.progress' && p.syncing === false)
+  const lastChangedIdx = t.events.findLastIndex(([e]) => e === 'usage.changed')
+  assert.ok(lastProgressIdx >= 0 && lastChangedIdx > lastProgressIdx)
+  await t.worker.stop()
 })
