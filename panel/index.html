@@ -684,7 +684,7 @@ const zh = {
   share: {
     title: '分享', kinds: { 1: '今天', 7: '7 天', 30: '30 天', year: '今年' },
     show: '图上显示', name: '图上的名字，可以改', namePlaceholder: '写上你的名字',
-    text: '发到 X 的文字', another: '换一句', left: (n) => (n < 0 ? `超了 ${-n}` : `还能写 ${n}`),
+    text: '发到 X 的文字', another: '换一句', tryIt: '网页上试玩：', left: (n) => (n < 0 ? `超了 ${-n}` : `还能写 ${n}`),
     toX: '分享到 X', save: '保存图片', busy: '正在画图…',
     copied: (key) => `图片已经复制好。X 打开后按 ${key} 贴上，就能发了。`,
     openedOnly: '图片没能复制到剪贴板。先点「保存图片」，再把它拖进 X。',
@@ -1052,7 +1052,7 @@ const en = {
   share: {
     title: 'Share', kinds: { 1: 'Today', 7: '7 days', 30: '30 days', year: 'This year' },
     show: 'Show on image', name: 'Name on the image, editable', namePlaceholder: 'Your name',
-    text: 'Post text', another: 'Try another', left: (n) => (n < 0 ? `${-n} over` : `${n} left`),
+    text: 'Post text', another: 'Try another', tryIt: 'Try it in your browser: ', left: (n) => (n < 0 ? `${-n} over` : `${n} left`),
     toX: 'Share on X', save: 'Save image', busy: 'Drawing…',
     copied: (key) => `Image copied. When X opens, press ${key} to paste it, then post.`,
     openedOnly: 'The image couldn’t be copied. Click Save image, then drag it into X.',
@@ -2288,7 +2288,7 @@ function lineAt(lines, line) {
 
 function shareText(R, d, share) {
   const lines = linesOf(R, d, share)
-  return `${lines[lineAt(lines, share.line)]}\n\n${TAG}\n${L.share.link}`
+  return `${lines[lineAt(lines, share.line)]}\n\n${L.share.tryIt}${L.share.link}\n${TAG}`
 }
 
 // 「换一句」：从正显示的这句往后走一句，跳过的不会让人连着看到同一句

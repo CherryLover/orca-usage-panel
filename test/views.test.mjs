@@ -115,7 +115,7 @@ test('年历：平年、闰年、跨周都排对；选中一天有两处能清�
 
 // ---------------------------------------------------------------- 分享 ----
 const KINDS = ['1', '7', '30', 'year']
-const tail = () => `\n\n${TAG}\n${L.share.link}` // 标签和链接也占 280 的预算
+const tail = () => `\n\n${L.share.tryIt}${L.share.link}\n${TAG}` // 引导、链接和标签也占 280 的预算
 const dataOf = (R, kind, S) => ask(R, (r, k, p) => shareData(r, k, p, kind), S)
 const lineOf = (R, kind, line, { cost = true, S } = {}) => shareText(R, dataOf(R, kind, S), { ...newShare(base, kind), cost, line }).replace(tail(), '')
 const allOf = (R, kind, opt) => [...new Set([0, 1, 2, 3, 4, 5].map((i) => lineOf(R, kind, i, opt)))]
@@ -153,7 +153,7 @@ test('分享文案：末尾带一个标签，不 @ 任何人；改过的文字�
     assert.equal(text.match(/#\S+/g).join(), '#VibeCoding')
     assert.doesNotMatch(text, /@/)
     // 链到官网；中文直接给中文页，X 抓预览时不会自动换语言
-    assert.ok(text.endsWith(`\nhttps://cherrylover.github.io/orca-usage-panel/${lang === 'zh' ? 'zh/' : ''}`))
+    assert.ok(text.endsWith(`\n\n${lang === 'zh' ? '网页上试玩：' : 'Try it in your browser: '}https://cherrylover.github.io/orca-usage-panel/${lang === 'zh' ? 'zh/' : ''}\n#VibeCoding`))
     const next = nextLine(R, d, { ...share, text: text.replace(TAG, '') })
     assert.equal(next.text, null)
     assert.ok(shareText(R, d, next).endsWith(tail()) && shareText(R, d, next) !== text)

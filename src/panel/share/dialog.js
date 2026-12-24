@@ -48,7 +48,7 @@ function lineAt(lines, line) {
 
 export function shareText(R, d, share) {
   const lines = linesOf(R, d, share)
-  return `${lines[lineAt(lines, share.line)]}\n\n${TAG}\n${L.share.link}`
+  return `${lines[lineAt(lines, share.line)]}\n\n${L.share.tryIt}${L.share.link}\n${TAG}`
 }
 
 // 「换一句」：从正显示的这句往后走一句，跳过的不会让人连着看到同一句
