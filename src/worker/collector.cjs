@@ -266,21 +266,36 @@ var import_node_child_process = require("node:child_process");
 var import_node_fs3 = require("node:fs");
 var import_node_os2 = require("node:os");
 var import_node_path3 = require("node:path");
-var inApp = (dir2) => (0, import_node_path3.join)(dir2, "Applications", "Orca.app", "Contents", "Resources", "bin", "orca");
-function orcaCli() {
+var inApp = (dir2) => import_node_path3.posix.join(dir2, "Applications", "Orca.app", "Contents", "Resources", "bin", "orca");
+function orcaCli({
+  env = process.env,
+  platform = process.platform,
+  resourcesPath = process.resourcesPath,
+  execPath = process.execPath,
+  home = (0, import_node_os2.homedir)(),
+  exists = import_node_fs3.existsSync
+} = {}) {
+  const p = platform === "win32" ? import_node_path3.win32 : import_node_path3.posix;
+  const bin = platform === "win32" ? "orca.exe" : "orca";
   const candidates = [
-    process.env.ORCA_CLI,
-    process.resourcesPath && (0, import_node_path3.join)(process.resourcesPath, "bin", "orca"),
-    inApp("/"),
-    inApp((0, import_node_os2.homedir)()),
-    (0, import_node_path3.join)((0, import_node_os2.homedir)(), ".orca", "cli", "bin", "orca")
+    env.ORCA_CLI,
+    env.ORCA_CLI_COMMAND,
+    resourcesPath && p.join(resourcesPath, "bin", bin),
+    platform === "win32" && execPath && p.join(p.dirname(execPath), "resources", "bin", bin),
+    platform === "win32" && env.LOCALAPPDATA && p.join(env.LOCALAPPDATA, "Programs", "orca", "resources", "bin", bin),
+    platform === "win32" && p.join(home, "AppData", "Local", "Programs", "orca", "resources", "bin", bin),
+    platform !== "win32" && inApp("/"),
+    platform !== "win32" && inApp(home),
+    p.join(home, ".orca", "cli", "bin", bin)
     // 只装了远程运行时的机器
   ].filter(Boolean);
-  return candidates.find((p) => (0, import_node_fs3.existsSync)(p)) || "orca";
+  return candidates.find((c) => exists(c)) || "orca";
 }
 function cliRun(args, { cli = orcaCli(), timeout = 6e4 } = {}) {
+  const env = { ...process.env };
+  delete env.ELECTRON_RUN_AS_NODE;
   return new Promise((resolve2, reject) => {
-    (0, import_node_child_process.execFile)(cli, [...args, "--json"], { timeout, maxBuffer: 64 * 1024 * 1024, env: process.env }, (error, stdout) => {
+    (0, import_node_child_process.execFile)(cli, [...args, "--json"], { timeout, maxBuffer: 64 * 1024 * 1024, env }, (error, stdout) => {
       let out = null;
       try {
         out = JSON.parse(stdout);
