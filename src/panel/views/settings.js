@@ -5,6 +5,7 @@ import { L } from '../../shared/i18n.js'
 import { dayLabel, esc, fmtTok, fmtUsd, hm, priceText, shortDate } from '../core/format.js'
 import { modelLabel } from '../core/model.js'
 import { errorText, feedbackLink, linkFailure, REFRESH, seg, syncRows } from './frame.js'
+import { quotaSwitch } from './quota.js'
 
 const FIELDS = ['in', 'out', 'cr', 'cw5', 'cw1h']
 
@@ -102,5 +103,5 @@ function prices(R, S) {
 export function settingsView(R, S) {
   return `<header class="top"><div class="back"><button class="icon" data-act="view" data-v="main" aria-label="${L.back}">‹</button><div><div class="title">${L.settings}</div><div class="sub">${L.settingsSub}</div></div></div><div class="tools">${feedbackLink()}</div></header>
     ${linkFailure(S)}
-    ${S.sync.syncing ? `<div class="strip">${syncRows(R, S)}</div>` : ''}${language(S)}${careSwitch(S)}${devices(R, S)}${providers(R)}${prices(R, S)}`
+    ${S.sync.syncing ? `<div class="strip">${syncRows(R, S)}</div>` : ''}${language(S)}<section><div class="row-b"><b>${L.quota.mode}</b>${quotaSwitch(S)}</div>${S.modeError ? `<div class="foot warn">${L.modeFailed}</div>` : ''}</section>${careSwitch(S)}${devices(R, S)}${providers(R)}${prices(R, S)}`
 }

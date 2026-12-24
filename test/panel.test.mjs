@@ -18,6 +18,7 @@ function fixture() {
   const s = (name, n, ago) => ({ p: 'claude', sid: name, name, title: null, proj: 'x', model: 'm', days: { [today]: cost(n) }, last: now - ago })
   const summary = {
     machine: {}, orca: { catalog: {} }, providers: { claude: { status: 'ok', orcaSessions: 3 } },
+    quota: { items: [{ provider: 'claude', status: 'ok', updatedAt: now, windows: [{ kind: 'weekly', minutes: 10080, resetsAt: now + 84 * 3600000, used: 42 }] }] },
     cells: [[today, 0, 'claude', 'm', ...cost(6e6)]],
     sessions: [s('乙', 2e6, 120000), s('丙', 1e6, 0), s('甲', 3e6, 60000)], bots: []
   }
@@ -112,6 +113,22 @@ test('面板成品和源码一致：样式和 app.js 都是最新构建', () => 
   assert.ok(HTML.startsWith(head), 'panel.html 改了没重新构建')
   const body = read('src/panel/app.js').replace(/^import [^\n]*\n/gm, '')
   assert.ok(HTML.includes(body), 'app.js 改了没重新构建')
+})
+
+test('额度显示在设置和额度页同步，切换不重新拉取报表', async () => {
+  const p = await openPanel({}, { tab: 'quota' })
+  assert.match(p.html(), /data-act="quotaMode" data-v="remaining" aria-pressed="true"/)
+  await p.click('quotaMode', 'used')
+  assert.match(p.html(), /已过时间/)
+  assert.match(p.html(), /预计还要用/)
+  await p.click('view', 'settings')
+  assert.match(p.html(), /data-act="quotaMode" data-v="used" aria-pressed="true"/)
+  await p.click('quotaMode', 'remaining')
+  await p.click('view', 'main')
+  assert.match(p.html(), /剩余时间/)
+  assert.doesNotMatch(p.html(), /class="pace"|预计还要用/)
+  assert.equal(p.sent.filter(([n]) => n === 'usage.get').length, 1)
+  assert.deepEqual(p.sent.filter(([n]) => n === 'quotaMode.set').map(([, i]) => i.mode), ['used', 'remaining'])
 })
 
 test('慢返回的 usage.get 不会把已完成的同步进度条覆写回正在读取', async () => {

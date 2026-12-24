@@ -22,7 +22,7 @@ Three tabs:
 
 - **Overview**: one sentence on how the period compares with what came before, tokens and cost side by side, the split by machine, and what the cost would buy (21 things, from a coffee to a small island). Below that: the token mix (cache read, cache write, new input, output) by count and by cost, the trend, and the models.
 - **Activity**: a calendar of the whole year (half a year fits on screen; scroll for the rest), the hours you use it, projects, and sessions and bots. Click a day to see only that day. Sessions sort by usage or by last used; click again to reverse. A bot's sessions are combined in its row.
-- **Limits**: how much of each provider's limit is left on each machine, when it resets, and roughly where you'll end up at the current pace. Providers without a limit are listed with the reason, never as zero. Earlier periods appear once the plugin has recorded them itself.
+- **Limits**: switch between **Remaining** (default) and **Used** here or in settings. Each machine and provider has its own bar. In Remaining, the solid bar shows the quota left, the line marks the time left, and the text below forecasts the balance at reset. In Used, the line marks elapsed time and light stripes extend beyond the solid bar to show expected additional use. Forecasts start 10% into the period. Projected use up to 85% is on track. Above 85% through 100%, the bar turns amber. It turns red if projected use exceeds 100% or the limit is already used up. Providers without a limit are listed with the reason, never as zero. Earlier periods appear once the plugin has recorded them itself.
 
 And around them:
 
@@ -203,6 +203,7 @@ The computer's user name is read as the default name on share pictures. It stays
 | `history.<machine>.<YYYY-MM>` | Daily numbers by hour, provider, model and project |
 | `machines` | The latest summary of each machine, including session titles and limits |
 | `quota` | The last 12 periods of each limit: reset time, highest percentage seen, time of the reading |
+| `quotaMode` | Limit display, `remaining` or `used` |
 | `remotes`, `excluded`, `unit`, `lang`, `locale`, `care`, `shareName` | Your choices |
 | `prices.*` | Price lists and your own prices |
 | `update` | When the plugin last checked for a new version, and the latest version it found |

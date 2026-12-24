@@ -3,6 +3,7 @@
 //  面板只做展示和筛选，读文件、联网、开终端都在 worker 里
 // ============================================================================
 import { L, LANGS, langOf, useLang } from '../shared/i18n.js'
+import { quotaModeOf } from '../shared/quota.js'
 import { paint, resetTips, settle, watchTips } from './core/dom.js'
 import { comboKeys, period } from './core/model.js'
 import { shareData } from './share/card.js'
@@ -21,6 +22,7 @@ const S = {
   view: 'main', tab: 'overview', unit: 'tok', range: 'today', day: null, calOpen: false, calMonth: null, year: null,
   offDev: {}, offSrc: {}, srcOpen: false, kind: 'all', sortBy: 'use', sortDir: -1, more: false,
   sync: { syncing: false, machines: [], syncedAt: null }, showStrip: false, historyError: false,
+  quotaMode: 'remaining', modeError: false,
   editing: null, priceDiff: null, priceStatus: null,
   reading: false, about: {}, update: null, linkFailed: '', // reading：插件刚启动，这一轮还没读完
   care: true, share: null, shareName: '', // share 不为空就是分享弹层开着
@@ -28,6 +30,8 @@ const S = {
 }
 let R = null
 let syncSeq = 0
+let modeSeq = 0
+let modeWrite = null
 
 async function rawRequest(name, input) {
   if (host && host.plugin && host.plugin.request) return host.plugin.request(name, input || {}, { timeoutMs: 120000 })
@@ -64,9 +68,11 @@ function render() {
 }
 
 async function load() {
-  const seq = syncSeq
+  const seq = syncSeq, mode = modeSeq
+  const pendingMode = modeWrite
   try {
     const res = await request('usage.get', { locale: orcaLocale() })
+    if (!pendingMode && mode === modeSeq) S.quotaMode = quotaModeOf(res.quotaMode)
     R = res.report || R // 刚启动时存着的数据还没读出来，是空的
     S.reading = res.fresh === false
     S.about = res.about || {}
@@ -98,6 +104,15 @@ async function loadPriceStatus() {
 const ACTIONS = {
   unit: (v) => { S.unit = v; request('unit.set', { unit: v }) },
   lang: (v) => { S.lang = v; request('lang.set', { lang: v }) },
+  quotaMode: (v) => {
+    S.quotaMode = quotaModeOf(v)
+    S.modeError = false
+    const id = ++modeSeq
+    // 连点时按点击顺序写入，异步返回的旧偏好不覆盖当前选择。
+    modeWrite = Promise.resolve(modeWrite).then(() => request('quotaMode.set', { mode: v }))
+      .catch(() => { if (id === modeSeq) { S.modeError = true; render() } })
+      .finally(() => { if (id === modeSeq) modeWrite = null })
+  },
   care: (v) => { S.care = v === 'on'; request('care.set', { on: S.care }) },
   tab: (v) => { S.tab = v; window.scrollTo(0, 0) },
   range: (v) => { S.range = v; S.day = null; S.more = false; S.calOpen = false },

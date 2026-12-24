@@ -27,7 +27,7 @@ export const deviceTips = (machines, dev, of, fmt) => machines.filter((m) => dev
 
 export function header(R, S) {
   const syncing = S.sync.syncing
-  const sub = syncing ? L.refreshing : L.headline(R.machines.filter((m) => m.included).length, hm(S.sync.syncedAt || R.generatedAt))
+  const sub = S.modeError ? L.modeFailed : syncing ? L.refreshing : L.headline(R.machines.filter((m) => m.included).length, hm(S.sync.syncedAt || R.generatedAt))
   const last = R.days.length - 1
   const wait = S.reading && !total(R, comboKeys(R, S), last, last, 'tok') // 今天的还没读出来，先不分享 0
   return `<header class="top"><div><div class="title">${L.usage}</div><div class="sub">${sub}</div></div>

@@ -56,6 +56,20 @@ test('第一次用：读完之前是「正在读取」，读完真是 0 才说�
   await t.worker.stop()
 })
 
+test('额度模式仅存两档，缺失或异常都用剩余，重启后仍记得', async () => {
+  const stored = { quotaMode: 'bad' }
+  const t = setup({ stored })
+  try {
+    assert.equal((await t.get()).quotaMode, 'remaining')
+    await t.handlers['quotaMode.set']({ mode: 'used' })
+    assert.equal((await t.get()).quotaMode, 'used')
+    await t.handlers['quotaMode.set']({ mode: 'bad' })
+    assert.equal((await t.get()).quotaMode, 'remaining')
+  } finally { await t.worker.stop() }
+  const restored = setup({ stored: { quotaMode: 'used' } })
+  try { assert.equal((await restored.get()).quotaMode, 'used') } finally { await restored.worker.stop() }
+})
+
 test('有存着的历史：不等读完就摆出来，但不评价今天', async () => {
   const t = setup({ stored: { machines: { local: { name: 'demo-pc', syncedAt: 1, summary: summary(0, 5e6) } } }, collectLocal: () => new Promise(() => {}) })
   await until(async () => (await t.get()).report)

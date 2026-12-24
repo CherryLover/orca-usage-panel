@@ -3,10 +3,12 @@
 //    { 设备: { provider: { 窗口: [[重置时间, 用到的百分比, 最后读到的时间], …] } } }
 //  只记一天以上的窗口；5 小时窗口太碎，不记
 // ============================================================================
+import { windowKey } from '../shared/quota.js'
+
 const DAY_MIN = 24 * 60
 const KEEP = 12
 
-export const windowKey = (w) => (w.name ? `${w.kind}:${w.name}` : w.kind)
+export { windowKey }
 
 // 重置时间会有几秒到几分钟的抖动：离得不到半个周期就是同一个周期，用到的百分比取见过的最大值
 function record(list, w, at) {

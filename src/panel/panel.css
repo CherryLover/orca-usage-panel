@@ -15,12 +15,12 @@
   /* 热力图：蓝紫；Token 四类：同一色系由深到浅。都避开设备的颜色 */
   --h0: #282a30; --h1: #343b66; --h2: #4a57a3; --h3: #6b7ade; --h4: #a3adff; --deep: #17181b;
   --cr: #434e94; --cw: #6676d6; --in: #9ea9ff; --out: #e3e6ff; --past: #8b919c;
-  --warn: #e8b339;
+  --warn: #e8b339; --amber: #e4a14b; --danger: #fa8585;
   --good: #7fc99a;
   --link: #8fb8ff;
   --radius: var(--orca-radius, 8px);
 }
-html.light { --h0: #eceef2; --h1: #d3d9f6; --h2: #aab5ee; --h3: #7181de; --h4: #3e4fc4; --deep: #ffffff; --cr: #333e8c; --cw: #5b6cd0; --in: #95a1f0; --out: #c9d0fa; --past: #8a90a0; --warn: #a6760a; --good: #2f8a55; --link: #2f63c4; --off: #b8bbc2; }
+html.light { --h0: #eceef2; --h1: #d3d9f6; --h2: #aab5ee; --h3: #7181de; --h4: #3e4fc4; --deep: #ffffff; --cr: #333e8c; --cw: #5b6cd0; --in: #95a1f0; --out: #c9d0fa; --past: #8a90a0; --warn: #966009; --amber: #d8922f; --danger: #c5444a; --good: #2f8a55; --link: #2f63c4; --off: #b8bbc2; }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--fg); }
 h2 { margin: 0; font-size: 13px; font-weight: 600; }
@@ -237,16 +237,34 @@ i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: no
 .large { font-size: 15px; }
 .tag { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; }
 .foot.line { border-bottom: 1px solid var(--line); padding: 10px 16px; }
-.quota { display: flex; flex-direction: column; gap: 6px; }
-.quota + .quota, .past { padding-top: 12px; border-top: 1px solid var(--line); }
-.lead-quota .row-b:first-child b { font-size: 24px; font-weight: 700; margin: 0 2px; }
-.lead-quota .row-b:first-child { align-items: baseline; }
-.gauge { position: relative; }
+.quota-tools { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.quota-legend, .quota-legend span, .forecast { display: flex; align-items: center; }
+.quota-legend { --tone: var(--link); gap: 5px 16px; flex-wrap: wrap; margin-top: 9px; }
+.quota-legend span { gap: 5px; white-space: nowrap; }
+.quota-legend i { width: 16px; }
+.quota-legend span:last-child i { width: 2px; height: 12px; background: var(--fg); }
+.quota-card { gap: 12px; }
+.quota { display: flex; flex-direction: column; gap: 6px; --tone: var(--device); --ink: var(--link); }
+.quota[data-risk="fast"] { --tone: var(--amber); --ink: var(--warn); }
+.quota:is([data-risk="over"], [data-risk="exhausted"]) { --tone: var(--danger); --ink: var(--danger); }
+.quota + .quota, .past { padding-top: 10px; border-top: 1px solid var(--line); }
+.quota-head { align-items: baseline; flex-wrap: wrap; row-gap: 2px; }
+.quota-head > span:first-child { overflow-wrap: anywhere; }
+.quota-head > span:last-child, .quota-head b { white-space: nowrap; }
+.lead-quota .quota-head b { font-size: 24px; font-weight: 700; line-height: 1.2; }
+.forecast { gap: 7px; color: var(--soft); font-size: 12px; }
+.risk { flex: none; color: var(--ink); background: color-mix(in srgb, var(--tone) 13%, var(--bg)); font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 5px; }
+.gauge { position: relative; padding: 3px 0; }
 .track { position: relative; height: 6px; border-radius: 5px; background: var(--line); overflow: hidden; }
-.lead-quota .gauge { padding: 5px 0; } .lead-quota .track { height: 10px; }
-.track > div { position: absolute; inset: 0 auto 0 0; transition: width .45s cubic-bezier(.2,.8,.2,1); }
-.pace { background: repeating-linear-gradient(135deg, var(--off) 0 3px, var(--line2) 3px 6px); }
-.now { position: absolute; top: 0; width: 2px; height: 20px; background: var(--fg); }
+.lead-quota .track { height: 10px; }
+.track > div { position: absolute; inset: 0 auto 0 0; }
+.fill { background: var(--tone); }
+.pace {
+  background: repeating-linear-gradient(135deg,
+    color-mix(in srgb, var(--tone) 44%, var(--bg)) 0 1.5px,
+    color-mix(in srgb, var(--tone) 10%, var(--bg)) 1.5px 5px);
+}
+.now { position: absolute; top: 0; bottom: 0; width: 2px; transform: translateX(-1px); background: var(--fg); box-shadow: 0 0 0 1px var(--bg); }
 .past { display: flex; flex-direction: column; gap: 6px; }
 .prow { display: grid; grid-template-columns: 100px minmax(0, 1fr) 36px 50px 52px; gap: 8px; align-items: center; font-size: 12px; text-align: right; }
 .prow > span:first-child { text-align: left; white-space: nowrap; }
