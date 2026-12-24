@@ -66,7 +66,9 @@ Claude Code 等工具会清理旧的会话记录。插件每次读完，都会�
 
 需要 Orca 1.4.300 或更新的版本。
 
-在 Orca 里打开 **设置 → 插件 → 添加插件 → 从 Git 地址**，填：
+**推荐**：打开 [Orca 官网的插件页](https://orca.dev/plugins/cherrylover/orca-usage-panel)，点 **Open in Orca**，会直接跳到 Orca 里的这个插件，点安装就行。
+
+新版本发布后，官网可能要过一阵才更新。想马上用上，也可以从 Git 安装：在 Orca 里打开 **设置 → 插件 → 添加插件 → 从 Git 地址**，填：
 
 ```
 https://github.com/CherryLover/orca-usage-panel

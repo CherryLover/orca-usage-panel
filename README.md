@@ -67,7 +67,9 @@ Prices are fetched once a day. **Refresh prices** in settings lists what changed
 
 Requires Orca 1.4.300 or later.
 
-Open it from the [Orca plugin directory](https://orca.dev/plugins/cherrylover/orca-usage-panel), or in Orca go to **Settings → Plugins**, add a plugin from a Git URL, and enter:
+**Recommended:** open [Multi-Machine Usage in the Orca plugin directory](https://orca.dev/plugins/cherrylover/orca-usage-panel) and click **Open in Orca**. Orca goes straight to the plugin, ready to install.
+
+A new release can take a while to reach the directory. To get it right away, install from Git instead: in Orca go to **Settings → Plugins**, add a plugin from a Git URL, and enter:
 
 ```
 https://github.com/CherryLover/orca-usage-panel
