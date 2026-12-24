@@ -55,7 +55,8 @@
 | Grok Build | 支持 |
 | Hermes | 支持；它只记每个会话的总数，跨天的会话算在开始用的那天 |
 | Gemini CLI | 支持 |
-| Kiro、Copilot、Cursor、OpenClaw 等（[完整列表](#读写哪些文件)） | 还不支持；你用过的话，面板会写明没算进来 |
+| Kiro | 不支持：它的记录里只有 credits，没有 Token 数 |
+| Copilot、Cursor、OpenClaw 等（[完整列表](#读写哪些文件)） | 还不支持；你用过的话，面板会写明没算进来 |
 
 额度由 Orca 提供，Orca 能读到哪些账号的额度，这里就显示哪些。想要支持别的工具，[提个 issue](https://github.com/CherryLover/orca-usage-panel/issues/new/choose)。
 

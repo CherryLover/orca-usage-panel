@@ -55,7 +55,8 @@ And around them:
 | Grok Build | Yes |
 | Hermes | Yes. It only records a total per session, so a session that runs past midnight counts on the day it started being used |
 | Gemini CLI | Yes |
-| Kiro, Copilot, Cursor, OpenClaw and [others](#files-read-and-written) | Not yet. If you've used one, the panel says it isn't counted |
+| Kiro | No. Its records hold credits, not token counts |
+| Copilot, Cursor, OpenClaw and [others](#files-read-and-written) | Not yet. If you've used one, the panel says it isn't counted |
 
 Limits come from Orca, so they appear for whichever accounts Orca can read a limit for. Need another tool? [Open an issue](https://github.com/CherryLover/orca-usage-panel/issues/new/choose).
 

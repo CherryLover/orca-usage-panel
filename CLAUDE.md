@@ -127,6 +127,7 @@ images/                 README 截图（演示数据，*.zh.png 是中文版）�
   自带的费用按订阅折过，不用；`~/.grok/agent-host*`（桌面版）没有样本，不读
 - Hermes 只有累计值：每个会话 × 模型整份算在开始用的那天，不跟着往后挪，否则历史里两天各留一份。它默认每天清晨开新会话，跨天的少
 - Gemini CLI 四项（input、output、thoughts、tool）加起来是总数，input 含缓存；同一条消息会写多次，按 id 留最后一次；退回的照算
+- Kiro 不做：`~/.kiro` 和 kiro-cli 的库里 Token 数一律是 0，只有 credits 和上下文占比，换算不出 Token
 - xAI 提示到 20 万 Token 换贵一倍的档，价格表只有一格，取便宜的那档；`grok-4.x-build` 官方没有单独标价，套 `grok-4.x`
 - DeepSeek 分高峰 / 空闲两档，价格表只有一格，取高峰价，空闲时段会偏高
 
