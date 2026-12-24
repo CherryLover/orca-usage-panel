@@ -546,8 +546,25 @@ function unzstd(buf2, each, native = zlib.zstdDecompressSync) {
 }
 async function zstdLines(path, onLines, { native = zlib.createZstdDecompress, cli = command() } = {}) {
   const lines = splitter(onLines);
-  for await (const chunk of native ? viaNode(path, native) : viaCommand(path, cli)) lines.push(chunk);
+  for await (const chunk of native && await sound(native) ? viaNode(path, native) : viaCommand(path, cli)) lines.push(chunk);
   lines.end();
+}
+var TWO = Buffer.from("KLUv/SACEQAAQQootS/9IAIRAABCCg==", "base64");
+var CUT = Buffer.from("KLUv/SACEQA=", "base64");
+var checked = /* @__PURE__ */ new Map();
+function sound(create) {
+  if (!checked.has(create)) checked.set(create, Promise.all([drain(create, TWO), drain(create, CUT)]).then(([two, cut]) => two === "A\nB\n" && cut === null));
+  return checked.get(create);
+}
+function drain(create, buf2) {
+  return new Promise((resolve2) => {
+    const out = [];
+    try {
+      create().on("data", (d) => out.push(d)).on("end", () => resolve2(Buffer.concat(out).toString("utf8"))).on("error", () => resolve2(null)).end(buf2);
+    } catch {
+      resolve2(null);
+    }
+  });
 }
 async function* viaNode(path, create) {
   const file = (0, import_node_fs4.createReadStream)(path);
@@ -565,12 +582,14 @@ async function* viaCommand(path, cli) {
   const p = (0, import_node_child_process2.spawn)(cli, ["-dcq", "--", path], { stdio: ["ignore", "pipe", "ignore"] });
   const done = new Promise((resolve2) => {
     p.on("error", (e) => resolve2(e.code === "ENOENT" ? "no-zstd" : "bad-zstd"));
-    p.on("close", (code2) => resolve2(code2 ? "bad-zstd" : null));
+    p.on("close", (code2) => resolve2(code2 === 0 ? null : "bad-zstd"));
   });
+  let drained = false;
   try {
     yield* p.stdout;
+    drained = true;
   } finally {
-    p.kill();
+    if (!drained) p.kill();
   }
   const why = await done;
   if (why) throw failed(why);

@@ -96,7 +96,7 @@ images/                 README 截图（演示数据，*.zh.png 是中文版）
 ## 开发
 
 - 构建：`node scripts/build.mjs`（需要 Node ≥ 22.15；本机用 `~/.orca-remote/runtimes/*/bin/node`）
-- 测试：`node --test test/*.test.mjs`（同样需要 Node ≥ 22.15：测试数据要用自带的 zstd 压缩）
+- 测试：`node --test test/*.test.mjs`（同样需要 Node ≥ 22.15：测试数据要用自带的 zstd 压缩。22.18、24.11 自带的整文件解压只解第一帧、截断不报错，`zstd.mjs` 自检后改用系统的 `zstd` 命令，所以这些版本上还要装有它；24.22.1 起不需要。实测通过：22.18.0、24.11.0、24.22.1、24.22.3、24.24.0、26.13.1、26.15.1）
 - 在 Orca 里加载：`orca plugin dev watch <插件目录> --check --json`（首次需在 Orca 里批准）
 
 ## 口径

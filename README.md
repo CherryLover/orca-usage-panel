@@ -159,7 +159,7 @@ To tell you when a tool is left out of the numbers, the plugin lists these folde
 | `orca environment list --json` | This computer | Names of paired machines |
 | `orca status --json` | This computer | Orca's version, filled in when you click **Feedback** |
 | `orca account list --json` | This computer and remote machines you turned on | For each provider: name, status, failure code, time of the reading, and for each limit window its name, percentage used, length and reset time. The output also contains account emails and IDs. They are dropped on that machine: never sent back, stored or logged. No refresh option is used and no credentials are read. |
-| `zstd -dcq` | This computer and remote machines you turned on, only when their Node is older than 22.15 and can't unpack compressed sessions itself | Nothing; it unpacks to memory, and no unpacked copy is written |
+| `zstd -dcq` | This computer and remote machines you turned on, only when their Node can't unpack compressed sessions itself: it is older than 22.15, or its built-in zstd fails the plugin's self-check (seen on 22.18 and 24.11; fine from 24.22.1) | Nothing; it unpacks to memory, and no unpacked copy is written |
 | `osascript` (macOS), `powershell` (Windows), `wl-copy` or `xclip` (Linux) | This computer, only when you click **Share on X** | Nothing; it puts the picture on the clipboard, replacing what was there |
 
 The computer's user name is read as the default name on share pictures. It stays on this computer unless you share a picture that shows it.
@@ -191,7 +191,7 @@ To clean up, delete `~/.cache/orca-usage-panel/`.
 
 ```sh
 node scripts/build.mjs          # bundle the collector and inline the panel (Node 22.15 or later)
-node --test test/*.test.mjs     # unit and end-to-end tests (real collection, real sh channel; Node 22.15 or later)
+node --test test/*.test.mjs     # unit and end-to-end tests (real collection, real sh channel; Node 22.15 or later, and before 24.22.1 the `zstd` command must be installed too)
 node scripts/demo.mjs           # write demo pages to .orca/demo/*.html
 orca plugin dev watch . --check --json   # load this folder in Orca
 ```

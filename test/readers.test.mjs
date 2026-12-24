@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { Transform } from 'node:stream'
 import { after, test } from 'node:test'
 import { zstdCompressSync } from 'node:zlib'
 import { collect } from '../src/collect/main.mjs'
@@ -287,6 +288,11 @@ test('解压：没有 Node 自带的就用系统命令，都没有报 no-zstd；
   const read = async (opt) => { const out = []; await zstdLines(f, (l) => out.push(...l.map((x) => x.length > 9 ? x.length : x)), opt); return out }
   assert.deepEqual(await read(), ['甲', 200000, '乙'])
   await assert.rejects(read({ native: null, cli: 'no-such-zstd' }), { code: 'no-zstd' })
+  // 自带的靠不住（早期版本只解第一帧、截断不报错）就当它没有：这个假的什么都解不出来也不报错
+  const flawed = () => new Transform({ transform(chunk, enc, done) { done() } })
+  await assert.rejects(read({ native: flawed, cli: 'no-such-zstd' }), { code: 'no-zstd' })
   const cli = spawnSync('zstd', ['--version'])
-  if (!cli.error) assert.deepEqual(await read({ native: null }), ['甲', 200000, '乙'])
+  if (cli.error) return
+  assert.deepEqual(await read({ native: null }), ['甲', 200000, '乙'])
+  assert.deepEqual(await read({ native: flawed }), ['甲', 200000, '乙'])
 })
