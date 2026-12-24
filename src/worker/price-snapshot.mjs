@@ -34,6 +34,10 @@ const CHECKED = {
     'minimax-m4': { in: 0.8, out: 3.1, cr: 0.05, cw5: null, cw1h: null },
     'minimax-m4-highspeed': { in: 1.6, out: 6.2, cr: 0.1, cw5: null, cw1h: null },
     'minimax-m3.1-flash': { in: 0.15, out: 0.6, cr: 0.015, cw5: null, cw1h: null },
+    // xAI：取自 docs.x.ai，提示不到 20 万 Token 的那一档
+    'grok-4.7': { in: 2, out: 6, cr: 0.5, cw5: null, cw1h: null },
+    'grok-4.6': { in: 2, out: 6, cr: 0.5, cw5: null, cw1h: null },
+    'grok-4.5': { in: 2, out: 6, cr: 0.3, cw5: null, cw1h: null },
     // OpenCode 限时免费模型，取自 models.dev
     'minimax-m3.1-flash-free': { in: 0, out: 0, cr: 0, cw5: null, cw1h: null },
     'deepseek-v4.1-flash-free': { in: 0, out: 0, cr: 0, cw5: null, cw1h: null }

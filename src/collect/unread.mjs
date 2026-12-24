@@ -13,7 +13,6 @@ import { stat } from './util.mjs'
 const JSONL = /\.jsonl$/
 const RULES = {
   hermes: [['.hermes', 0, /^state\.db$/], ['.hermes/profiles', 1, /\/state\.db$/]],
-  grok: [['.grok/sessions', 2, /\/summary\.json$/], ['.grok/agent-host/projects', 3, /\/agent-transcripts\/.+\.jsonl$/], ['.grok/agent-host-daemon/projects', 3, /\/agent-transcripts\/.+\.jsonl$/]],
   kiro: [['.kiro/sessions/cli', 0, /\.json$/], ['.kiro/sessions', 2, /\/sess_[^/]+\/session\.json$/]],
   gemini: [['.gemini/tmp', 2, /\/chats\/[^/]+\.jsonl?$/]],
   copilot: [['.copilot/session-state', 3, JSONL]],

@@ -113,21 +113,20 @@ test('漏统计提示：只认会话文件；只装了的、有读取器的不�
   const home = newHome()
   const touch = (p, when) => { put(join(home, p), 'x'); utimesSync(join(home, p), when / 1000, when / 1000) }
   const t = at('2026-02-03T00:00:00Z')
-  touch('.hermes/profiles/work/state.db', t)
-  touch('.grok/sessions/p/s/summary.json', t)
-  touch('.grok/sessions/p/t/summary.json', Date.now() + 1e10)
+  touch('.zcode/cli/db/db.sqlite', t)
+  touch('.qoder/projects/p/s.jsonl', t)
+  touch('.qoder/projects/p/t.jsonl', Date.now() + 1e10)
   touch('.kiro/sessions/h/sess_1/session.json', t)
   touch('.openclaw/agents/main/sessions/x.jsonl', t)
   touch('.cline/data/sessions/k/k.json', t)
   touch('.copilot/session-state/u.lock', t) // 只有锁文件
   touch('.cursor/projects/p/settings.json', t)
-  touch('.gemini/tmp/p/logs.json', t)
   touch('.omp/agent/extensions/x.ts', t)
   const got = unreadTools(home, READERS)
-  assert.deepEqual(got, { hermes: t, grok: t, kiro: t, openclaw: t, cline: t })
-  assert.equal(unreadTools(home, { grok: 1 }).grok, undefined)
+  assert.deepEqual(got, { zcode: t, qoder: t, kiro: t, openclaw: t, cline: t })
+  assert.equal(unreadTools(home, { qoder: 1 }).qoder, undefined)
   const r = await run(home)
-  assert.deepEqual(r.providers.grok, { status: 'no-reader', orcaSessions: 0, last: t })
+  assert.deepEqual(r.providers.qoder, { status: 'no-reader', orcaSessions: 0, last: t })
   assert.equal(r.cells.length, 0)
 })
 
@@ -175,7 +174,7 @@ test('漏统计提示：OpenCode 在 Orca 里叫 opencode2，和 opencode 算同
 test('漏统计提示检查的目录，两份 README 都写了', () => {
   const src = readFileSync(new URL('../src/collect/unread.mjs', import.meta.url), 'utf8')
   const dirs = [...src.matchAll(/\['(\.[^']+)', \d/g)].map((m) => m[1])
-  assert.ok(dirs.length > 20)
+  assert.ok(dirs.length > 15)
   for (const name of ['README.md', 'README.zh-CN.md']) {
     const text = readFileSync(new URL(`../${name}`, import.meta.url), 'utf8')
     for (const d of dirs) assert.ok([d, dirname(d)].some((x) => text.includes(`\`~/${x}/`)), `${name}: ${d}`)
@@ -206,7 +205,7 @@ test('内置快照：MiniMax 和 OpenCode 免费模型的缺失价格', async ()
 
 test('升级后多出来的价格来源马上拉一次，官方价压过第三方转售价；拉失败的不反复重试', async () => {
   const third = { 'deepseek-flash': { in: 0.4, out: 1.6, cr: 0.01 } }
-  const saved = { 'prices.fetched': { at: Date.now(), tables: { anthropic: {}, openai: {}, google: {}, litellm: third, modelsdev: {} }, errors: {} } }
+  const saved = { 'prices.fetched': { at: Date.now(), tables: { anthropic: {}, openai: {}, google: {}, xai: {}, litellm: third, modelsdev: {} }, errors: {} } }
   const store = { get: async (k) => saved[k], set: async (k, v) => { saved[k] = v } }
   const page = '| MODEL | MODEL | MODEL | deepseek-flash(1) |\n| --- | --- | --- | --- |\n| P | 1M INPUT TOKENS / (CACHE HIT) | PEAK | $0.006 |\n| P | 1M INPUT TOKENS / (CACHE MISS) | PEAK | $0.3 |\n| P | 1M OUTPUT TOKENS | PEAK | $1.2 |'
   const fetch = async (url) => ({ ok: url.includes('deepseek'), status: 503, text: async () => page, json: async () => ({}) })

@@ -167,7 +167,7 @@ const zh = {
   changes: (n) => `拉到了新价格，有 ${n} 处变化`,
   apply: '应用',
   ignore: '忽略',
-  pricesFoot: '官网优先，公开价格表兜底：手动改价 &gt; 官方价格页（Anthropic / OpenAI / Google / DeepSeek）&gt; LiteLLM / models.dev &gt; 内置快照。官网上找不到的模型套用同系列价格，标黄。DeepSeek 分时段计价，按高峰价算。单位都是 USD / 百万 Token。',
+  pricesFoot: '官网优先，公开价格表兜底：手动改价 &gt; 官方价格页（Anthropic / OpenAI / Google / DeepSeek / xAI）&gt; LiteLLM / models.dev &gt; 内置快照。官网上找不到的模型套用同系列价格，标黄。DeepSeek 分时段计价，按高峰价算。单位都是 USD / 百万 Token。',
 
   // ---- 页签、筛选 ----
   tabs: { overview: '概览', activity: '活动', quota: '额度' },
@@ -528,7 +528,7 @@ const en = {
   changes: (n) => `${s(n, 'price')} changed`,
   apply: 'Apply',
   ignore: 'Ignore',
-  pricesFoot: 'Order used: your price &gt; official pricing page (Anthropic / OpenAI / Google / DeepSeek) &gt; LiteLLM / models.dev &gt; built-in snapshot. A model with no listed price borrows one from its family, shown in yellow. DeepSeek charges by time of day; its peak price is used. All prices are USD per 1M tokens.',
+  pricesFoot: 'Order used: your price &gt; official pricing page (Anthropic / OpenAI / Google / DeepSeek / xAI) &gt; LiteLLM / models.dev &gt; built-in snapshot. A model with no listed price borrows one from its family, shown in yellow. DeepSeek charges by time of day; its peak price is used. All prices are USD per 1M tokens.',
 
   tabs: { overview: 'Overview', activity: 'Activity', quota: 'Limits' },
   chipTip: 'Click to leave out or add back',

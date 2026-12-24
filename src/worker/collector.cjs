@@ -23,15 +23,15 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 ));
 
 // src/collect/cli.mjs
-var import_node_fs9 = require("node:fs");
+var import_node_fs10 = require("node:fs");
 var import_node_os4 = require("node:os");
-var import_node_path12 = require("node:path");
+var import_node_path13 = require("node:path");
 var import_node_zlib = require("node:zlib");
 
 // src/collect/main.mjs
-var import_node_fs8 = require("node:fs");
+var import_node_fs9 = require("node:fs");
 var import_node_os3 = require("node:os");
-var import_node_path11 = require("node:path");
+var import_node_path12 = require("node:path");
 
 // src/shared/cost.js
 var totalOf = (v) => v[0] + v[1] + v[2] + v[3] + v[4];
@@ -697,9 +697,82 @@ function usage(o, d, st) {
   st.entries.push([id ? `dsh:${id}` : null, o.time, model || "?", num(u.inputTokens), num(u.outputTokens), num(u.cacheReadTokens), num(u.cacheWriteTokens), 0]);
 }
 
-// src/collect/readers/opencode.mjs
+// src/collect/readers/grok.mjs
 var import_node_fs6 = require("node:fs");
 var import_node_path8 = require("node:path");
+var WANTED2 = /"sessionUpdate":\s?"(turn_completed|subagent_spawned|subagent_finished)"/;
+var LAG = 2e3;
+var grok_default = {
+  id: "grok",
+  mode: "lines",
+  defaultHomes: (home) => [process.env.GROK_HOME, (0, import_node_path8.join)(home, ".grok")],
+  files: (root) => subdirs((0, import_node_path8.join)(root, "sessions")).flatMap(subdirs).map((d) => (0, import_node_path8.join)(d, "updates.jsonl")).filter(stat),
+  readNew(path, offset, size) {
+    const { lines, ...rest } = readNewLines(path, offset, size);
+    return { lines: [summaryOf(path), ...lines], ...rest };
+  },
+  parse(lines, st) {
+    for (const line of lines) {
+      if (line.startsWith('{"summary":')) header2(json(line).summary, st);
+      else if (WANTED2.test(line.slice(0, 400))) take2(json(line), st);
+    }
+  },
+  settle
+};
+function summaryOf(path) {
+  try {
+    return JSON.stringify({ summary: JSON.parse((0, import_node_fs6.readFileSync)((0, import_node_path8.join)((0, import_node_path8.dirname)(path), "summary.json"), "utf8")) });
+  } catch {
+    return "";
+  }
+}
+function header2(s, st) {
+  const sub = /^subagent/.test(s.session_kind || "");
+  Object.assign(st, {
+    sid: s.info && s.info.id || st.sid,
+    at: Date.parse(s.created_at) || 0,
+    proj: s.info && s.info.cwd || null,
+    title: firstLine(s.generated_title) || firstLine(s.session_summary),
+    main: !sub,
+    parent: sub ? s.parent_session_id || null : null,
+    model: s.current_model_id || null
+  });
+}
+function take2(o, st) {
+  const p = o && o.params, u = p && p.update;
+  if (!u) return;
+  const at = p._meta && p._meta.agentTimestampMs || num(o.timestamp) * 1e3;
+  const kids = st.kids ||= {};
+  if (u.sessionUpdate === "subagent_spawned") kids[u.child_session_id] = [u.parent_prompt_id || null, at, 0];
+  else if (u.sessionUpdate === "subagent_finished") {
+    if (kids[u.child_session_id]) kids[u.child_session_id][2] = at;
+  } else turn(u, at, st, kids);
+}
+function turn(u, at, st, kids) {
+  for (const [sid, [prompt, from, to]] of Object.entries(kids)) {
+    if (prompt !== u.prompt_id) continue;
+    if (to && u.usage) (st.folded ||= []).push([sid, from, to]);
+    delete kids[sid];
+  }
+  if (!u.usage) return;
+  const byModel = Object.entries(u.usage.modelUsage || {});
+  for (const [model, x] of byModel.length ? byModel : [[st.model || "?", u.usage]]) {
+    const cr = num(x.cachedReadTokens), cw = num(x.cacheCreationTokens);
+    const v = [Math.max(0, num(x.inputTokens) - cr - cw), num(x.outputTokens), cr, cw, 0];
+    if (v.some(Boolean)) st.entries.push([`grok:${u.prompt_id}|${model}|${v.join()}`, at, model, ...v]);
+  }
+}
+function settle(sessions) {
+  const bySid = new Map(sessions.map((st) => [st.sid, st]));
+  for (const [sid, from, to] of sessions.flatMap((st) => st.folded || [])) {
+    const child = bySid.get(sid);
+    if (child) child.entries = child.entries.filter((e) => e[1] < from || e[1] > to + LAG);
+  }
+}
+
+// src/collect/readers/opencode.mjs
+var import_node_fs7 = require("node:fs");
+var import_node_path9 = require("node:path");
 var DB = /^opencode(-[\w.-]*)?\.db$/;
 var DEFAULT_TITLE = /^(New|Child) session - \d{4}-/;
 var opencode_default = {
@@ -709,25 +782,25 @@ var opencode_default = {
   mode: "file",
   // OPENCODE_DB 可以把库指到别处；Orca 里加的 OpenCode 账号各有一份数据目录
   defaultHomes: (home, orcaDirs2 = []) => {
-    const data = [process.env.XDG_DATA_HOME, (0, import_node_path8.join)(home, ".local", "share")].filter(Boolean).map((d) => (0, import_node_path8.join)(d, "opencode"));
-    const accounts = orcaDirs2.flatMap((d) => subdirs((0, import_node_path8.join)(d, "managed-data-accounts", "opencode"))).map((d) => (0, import_node_path8.join)(d, "data", "opencode"));
+    const data = [process.env.XDG_DATA_HOME, (0, import_node_path9.join)(home, ".local", "share")].filter(Boolean).map((d) => (0, import_node_path9.join)(d, "opencode"));
+    const accounts = orcaDirs2.flatMap((d) => subdirs((0, import_node_path9.join)(d, "managed-data-accounts", "opencode"))).map((d) => (0, import_node_path9.join)(d, "data", "opencode"));
     return [...data, ...accounts, customDb(data[0])];
   },
   files: databases,
   stamp: walStamp,
   // 新写的先进 -wal，主文件的大小和时间都不变
   read: (path) => withSnapshot(path, readAll),
-  settle
+  settle: settle2
 };
 function customDb(data) {
   const file = (process.env.OPENCODE_DB || "").trim();
   if (!file || file === ":memory:") return null;
-  return (0, import_node_path8.isAbsolute)(file) ? file : (0, import_node_path8.resolve)(data, file);
+  return (0, import_node_path9.isAbsolute)(file) ? file : (0, import_node_path9.resolve)(data, file);
 }
 function databases(root) {
   try {
-    if ((0, import_node_fs6.statSync)(root).isFile()) return [root];
-    return (0, import_node_fs6.readdirSync)(root).filter((n) => DB.test(n)).sort().map((n) => (0, import_node_path8.join)(root, n));
+    if ((0, import_node_fs7.statSync)(root).isFile()) return [root];
+    return (0, import_node_fs7.readdirSync)(root).filter((n) => DB.test(n)).sort().map((n) => (0, import_node_path9.join)(root, n));
   } catch {
     return [];
   }
@@ -795,7 +868,7 @@ function modelOf(m) {
   const id = m && (m.id || m.modelID);
   return !id ? "?" : m.providerID ? `${m.providerID}/${id}` : id;
 }
-function settle(sessions) {
+function settle2(sessions) {
   const first2 = /* @__PURE__ */ new Map();
   for (const st of [...sessions].sort((a, b) => a.at - b.at)) {
     st.entries = st.entries.map((e) => {
@@ -808,11 +881,11 @@ function settle(sessions) {
 }
 
 // src/collect/readers/pi.mjs
-var import_node_path9 = require("node:path");
+var import_node_path10 = require("node:path");
 var pi_default = {
   id: "pi",
   mode: "lines",
-  defaultHomes: (home) => [(0, import_node_path9.join)(home, ".pi")],
+  defaultHomes: (home) => [(0, import_node_path10.join)(home, ".pi")],
   files: (root) => walk(root, (n) => n.endsWith(".jsonl")),
   parse(lines, st) {
     for (const line of lines) {
@@ -831,16 +904,15 @@ var pi_default = {
 };
 
 // src/collect/readers/index.mjs
-var READERS = Object.fromEntries([claude_default, codex_default, pi_default, antigravity_default, dsh_default, opencode_default].map((r) => [r.id, r]));
+var READERS = Object.fromEntries([claude_default, codex_default, pi_default, antigravity_default, dsh_default, opencode_default, grok_default].map((r) => [r.id, r]));
 var ALIAS = Object.fromEntries(Object.values(READERS).flatMap((r) => (r.aliases || []).map((a) => [a, r.id])));
 
 // src/collect/unread.mjs
-var import_node_fs7 = require("node:fs");
-var import_node_path10 = require("node:path");
+var import_node_fs8 = require("node:fs");
+var import_node_path11 = require("node:path");
 var JSONL = /\.jsonl$/;
 var RULES = {
   hermes: [[".hermes", 0, /^state\.db$/], [".hermes/profiles", 1, /\/state\.db$/]],
-  grok: [[".grok/sessions", 2, /\/summary\.json$/], [".grok/agent-host/projects", 3, /\/agent-transcripts\/.+\.jsonl$/], [".grok/agent-host-daemon/projects", 3, /\/agent-transcripts\/.+\.jsonl$/]],
   kiro: [[".kiro/sessions/cli", 0, /\.json$/], [".kiro/sessions", 2, /\/sess_[^/]+\/session\.json$/]],
   gemini: [[".gemini/tmp", 2, /\/chats\/[^/]+\.jsonl?$/]],
   copilot: [[".copilot/session-state", 3, JSONL]],
@@ -863,7 +935,7 @@ function unreadTools(home, known) {
   const out = {};
   for (const [id, rules] of Object.entries(RULES)) {
     if (known[id]) continue;
-    const last = Math.max(0, ...rules.map(([dir2, depth, like]) => newest((0, import_node_path10.join)(home, dir2), depth, like, "")));
+    const last = Math.max(0, ...rules.map(([dir2, depth, like]) => newest((0, import_node_path11.join)(home, dir2), depth, like, "")));
     if (last) out[id] = last;
   }
   return out;
@@ -871,7 +943,7 @@ function unreadTools(home, known) {
 function newest(dir2, depth, like, prefix) {
   let list;
   try {
-    list = (0, import_node_fs7.readdirSync)(dir2, { withFileTypes: true });
+    list = (0, import_node_fs8.readdirSync)(dir2, { withFileTypes: true });
   } catch {
     return 0;
   }
@@ -879,8 +951,8 @@ function newest(dir2, depth, like, prefix) {
   for (const d of list) {
     const rel = prefix + d.name;
     if (d.isDirectory()) {
-      if (depth > 0) last = Math.max(last, newest((0, import_node_path10.join)(dir2, d.name), depth - 1, like, `${rel}/`));
-    } else if (like.test(rel)) last = Math.max(last, touched((0, import_node_path10.join)(dir2, d.name)));
+      if (depth > 0) last = Math.max(last, newest((0, import_node_path11.join)(dir2, d.name), depth - 1, like, `${rel}/`));
+    } else if (like.test(rel)) last = Math.max(last, touched((0, import_node_path11.join)(dir2, d.name)));
   }
   return last;
 }
@@ -925,7 +997,7 @@ function bySession(units) {
   return flat;
 }
 function defaultCache(home) {
-  return (0, import_node_path11.join)(home, ".cache", "orca-usage-panel", `collect-v${CACHE_VERSION}.json`);
+  return (0, import_node_path12.join)(home, ".cache", "orca-usage-panel", `collect-v${CACHE_VERSION}.json`);
 }
 function count(records, id) {
   return records.filter((r) => r.provider === id).length;
@@ -966,7 +1038,7 @@ function lostOf(units) {
 }
 function loadCache(file) {
   try {
-    const c = JSON.parse((0, import_node_fs8.readFileSync)(file, "utf8"));
+    const c = JSON.parse((0, import_node_fs9.readFileSync)(file, "utf8"));
     if (c.v === CACHE_VERSION) return c;
   } catch {
   }
@@ -976,9 +1048,9 @@ function saveCache(file, cache, units) {
   const files = {};
   for (const u of units) if (!u.lost || u.keep) files[u.path] = { size: u.size, mtime: u.mtime, wal: u.wal, offset: u.offset, st: u.st };
   try {
-    (0, import_node_fs8.mkdirSync)((0, import_node_path11.dirname)(file), { recursive: true });
-    (0, import_node_fs8.writeFileSync)(file + ".tmp", JSON.stringify({ v: CACHE_VERSION, files }));
-    (0, import_node_fs8.renameSync)(file + ".tmp", file);
+    (0, import_node_fs9.mkdirSync)((0, import_node_path12.dirname)(file), { recursive: true });
+    (0, import_node_fs9.writeFileSync)(file + ".tmp", JSON.stringify({ v: CACHE_VERSION, files }));
+    (0, import_node_fs9.renameSync)(file + ".tmp", file);
   } catch {
   }
   cache.files = files;
@@ -991,7 +1063,7 @@ function summarize({ orca, providers, units, tz }) {
   const best = fullest(units);
   const rootOf = parents(units);
   for (const u of [...units].sort((a, b) => (a.st.at || 0) - (b.st.at || 0))) {
-    const sid = rootOf(u.st.sid || (0, import_node_path11.basename)(u.path).replace(/\.\w+$/, ""));
+    const sid = rootOf(u.st.sid || (0, import_node_path12.basename)(u.path).replace(/\.\w+$/, ""));
     const s = session(bySid, u, sid);
     for (const e of u.st.entries) {
       if (e[0]) {
@@ -1069,9 +1141,9 @@ function session(map, u, sid) {
   const key = `${u.provider}|${sid}`;
   let s = map.get(key);
   if (!s) map.set(key, s = { p: u.provider, sid, title: null, proj: null, days: {}, models: {}, byModel: /* @__PURE__ */ new Map(), total: 0, last: 0 });
-  const main2 = u.st.main ?? (0, import_node_path11.basename)(u.path).startsWith(sid);
+  const main2 = u.st.main ?? (0, import_node_path12.basename)(u.path).startsWith(sid);
   if (u.st.title && (main2 || !s.title)) s.title = u.st.title;
-  if (u.st.proj && (main2 || !s.proj)) s.proj = (0, import_node_path11.basename)(u.st.proj);
+  if (u.st.proj && (main2 || !s.proj)) s.proj = (0, import_node_path12.basename)(u.st.proj);
   return s;
 }
 function linkOrca(sessions, orca) {
@@ -1106,10 +1178,10 @@ function bucketer(tz) {
 var LINE = 76;
 var PAGE_LINES = 900;
 var TAG = ["@@", "OUP"].join("");
-var dir = (0, import_node_path12.join)((0, import_node_os4.homedir)(), ".cache", "orca-usage-panel");
-var outFile = (nonce) => (0, import_node_path12.join)(dir, `out-${nonce.replace(/[^\w-]/g, "")}.txt`);
+var dir = (0, import_node_path13.join)((0, import_node_os4.homedir)(), ".cache", "orca-usage-panel");
+var outFile = (nonce) => (0, import_node_path13.join)(dir, `out-${nonce.replace(/[^\w-]/g, "")}.txt`);
 function page(nonce, k) {
-  const lines = (0, import_node_fs9.readFileSync)(outFile(nonce), "utf8").split("\n");
+  const lines = (0, import_node_fs10.readFileSync)(outFile(nonce), "utf8").split("\n");
   const n = Math.max(1, Math.ceil(lines.length / PAGE_LINES));
   process.stdout.write(`
 ${TAG} ${nonce} BEGIN ${k} ${n}
@@ -1118,15 +1190,15 @@ ${TAG} ${nonce} BEGIN ${k} ${n}
   process.stdout.write(`
 ${TAG} ${nonce} END ${k}
 `);
-  if (k >= n - 1) (0, import_node_fs9.rmSync)(outFile(nonce), { force: true });
+  if (k >= n - 1) (0, import_node_fs10.rmSync)(outFile(nonce), { force: true });
 }
 async function main([cmd, nonce, arg]) {
   try {
     if (cmd === "page") return page(nonce, Number(arg) || 0);
     const summary = await collect({ tz: arg || "UTC" });
     const b64 = (0, import_node_zlib.gzipSync)(JSON.stringify(summary)).toString("base64");
-    (0, import_node_fs9.mkdirSync)(dir, { recursive: true });
-    (0, import_node_fs9.writeFileSync)(outFile(nonce), b64.match(new RegExp(`.{1,${LINE}}`, "g")).join("\n"));
+    (0, import_node_fs10.mkdirSync)(dir, { recursive: true });
+    (0, import_node_fs10.writeFileSync)(outFile(nonce), b64.match(new RegExp(`.{1,${LINE}}`, "g")).join("\n"));
     page(nonce, 0);
   } catch (error) {
     process.stdout.write(`

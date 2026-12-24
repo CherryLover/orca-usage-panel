@@ -9,6 +9,7 @@ export const SOURCES = {
   openai: { label: 'openai.com', url: 'https://platform.openai.com/docs/pricing.md' },
   google: { label: 'ai.google.dev', url: 'https://ai.google.dev/gemini-api/docs/pricing' },
   deepseek: { label: 'deepseek.com', url: 'https://api-docs.deepseek.com/quick_start/pricing.md' },
+  xai: { label: 'x.ai', url: 'https://docs.x.ai/docs/models.md' },
   litellm: { label: 'LiteLLM', url: 'https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json' },
   modelsdev: { label: 'models.dev', url: 'https://models.dev/api.json' }
 }
@@ -73,6 +74,19 @@ export function parseDeepSeek(md) {
     if (h.startsWith('deepseek')) out[h.replace(/\(.*?\)/g, '').trim()] = { in: money(miss[i]), out: money(output[i]), cr: money(hit[i]), cw5: null, cw1h: null }
   })
   if (out['deepseek-flash']) out['deepseek-v4-flash'] = out['deepseek-flash']
+  return out
+}
+
+// xAI：第一张带 cached input 的表，"grok-4.7 (< 200k prompt tokens)" 这种分两档的取短的那一行（在前）
+export function parseXai(md) {
+  const t = tables(md).find((x) => x.head[0] === 'model' && col(x.head, 'cached input') >= 0)
+  const out = {}
+  if (!t) return out
+  const c = { in: t.head.findIndex((h) => h.startsWith('input')), cr: col(t.head, 'cached input'), out: col(t.head, 'output') }
+  for (const r of t.rows) {
+    const id = r[0].replace(/\(.*?\)/g, '').trim().toLowerCase()
+    if (id && !out[id]) out[id] = { in: money(r[c.in]), out: money(r[c.out]), cr: money(r[c.cr]), cw5: null, cw1h: null }
+  }
   return out
 }
 

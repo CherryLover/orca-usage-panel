@@ -5,10 +5,10 @@
 //  - 找不到同名的，按「最长前缀」套用同系列价格（gemini-4-hydrogen-tiered-high → gemini-4-hydrogen），标黄
 //  - 价格存在 orca.storage：prices.fetched（拉到的表）/ prices.manual（手动改的）
 // ============================================================================
-import { SOURCES, parseAnthropic, parseDeepSeek, parseGoogle, parseLiteLLM, parseModelsDev, parseOpenAI } from './price-sources.mjs'
+import { SOURCES, parseAnthropic, parseDeepSeek, parseGoogle, parseLiteLLM, parseModelsDev, parseOpenAI, parseXai } from './price-sources.mjs'
 import { SNAPSHOT, checkedOn } from './price-snapshot.mjs'
 
-const ORDER = ['anthropic', 'openai', 'google', 'deepseek', 'litellm', 'modelsdev']
+const ORDER = ['anthropic', 'openai', 'google', 'deepseek', 'xai', 'litellm', 'modelsdev']
 const DAY = 24 * 3600 * 1000
 
 // 模型 id 规整：去掉 "anthropic/" 前缀、日期后缀、[1m] 之类的标记
@@ -66,6 +66,7 @@ export function createPriceBook(store, { fetch = globalThis.fetch, now = Date.no
         else if (key === 'openai') tables[key] = parseOpenAI(await res.text())
         else if (key === 'google') tables[key] = parseGoogle(await res.text())
         else if (key === 'deepseek') tables[key] = parseDeepSeek(await res.text())
+        else if (key === 'xai') tables[key] = parseXai(await res.text())
         else if (key === 'litellm') tables[key] = parseLiteLLM(await res.json(), wanted)
         else tables[key] = parseModelsDev(await res.json(), wanted)
       } catch (e) {

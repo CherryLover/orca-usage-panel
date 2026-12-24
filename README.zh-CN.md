@@ -52,7 +52,8 @@
 | DeepSeek Harness | 支持 |
 | Pi | 支持 |
 | Antigravity | 支持，小时是估算的 |
-| Hermes、Grok、Kiro、Gemini、Copilot、Cursor 等（[完整列表](#读写哪些文件)） | 还不支持；你用过的话，面板会写明没算进来 |
+| Grok Build | 支持 |
+| Hermes、Kiro、Gemini、Copilot、Cursor、OpenClaw 等（[完整列表](#读写哪些文件)） | 还不支持；你用过的话，面板会写明没算进来 |
 
 额度由 Orca 提供，Orca 能读到哪些账号的额度，这里就显示哪些。想要支持别的工具，[提个 issue](https://github.com/CherryLover/orca-usage-panel/issues/new/choose)。
 
@@ -114,7 +115,7 @@ Claude Code 等工具会清理旧的会话记录。插件每次读完，都会�
 
 ### 价格
 
-手动改价 > 官方价格页（Anthropic / OpenAI / Google / DeepSeek）> [LiteLLM](https://github.com/BerriAI/litellm) / [models.dev](https://models.dev) > 内置快照。
+手动改价 > 官方价格页（Anthropic / OpenAI / Google / DeepSeek / xAI）> [LiteLLM](https://github.com/BerriAI/litellm) / [models.dev](https://models.dev) > 内置快照。
 
 每天自动拉一次；在设置页点「刷新价格」会先列出哪些价格变了，确认后才应用。官方价格页上找不到的模型，按同系列价格套用（比如 `gemini-4-hydrogen-tiered-high` 套 `gemini-4-hydrogen`），并标黄提示。
 
@@ -158,6 +159,7 @@ Orca 数据目录 `<orcaUserData>` 是 macOS 的 `~/Library/Application Support/
 | `~/.gemini/antigravity/conversations/`、`~/.gemini/antigravity-cli/conversations/` | Antigravity |
 | `~/.dsh/sessions/`、`$DSH_HOME/sessions/` | DeepSeek Harness |
 | `~/.local/share/opencode/`、`$XDG_DATA_HOME/opencode/`、Orca 自己的 OpenCode 账号目录（Orca 数据目录下的 `managed-data-accounts/opencode/*/data/opencode/`）里的 `opencode.db` 和 `opencode-*.db`；`$OPENCODE_DB` 指向的文件 | OpenCode |
+| `~/.grok/sessions/`、`$GROK_HOME/sessions/` | Grok Build |
 
 Orca 会话记录里登记的其他账号目录，也按同样的结构读取。从记录里取的是用量、模型、时间、项目目录名，以及第一句用户输入（最多 80 个字，会话在 Orca 里没有名字时当标题用）。
 
@@ -168,7 +170,6 @@ Orca 会话记录里登记的其他账号目录，也按同样的结构读取。
 | 路径 | 工具 |
 | --- | --- |
 | `~/.hermes/state.db`、`~/.hermes/profiles/*/state.db` | Hermes |
-| `~/.grok/sessions/`、`~/.grok/agent-host/projects/`、`~/.grok/agent-host-daemon/projects/` | Grok |
 | `~/.kiro/sessions/` | Kiro |
 | `~/.gemini/tmp/*/chats/` | Gemini |
 | `~/.copilot/session-state/` | Copilot |

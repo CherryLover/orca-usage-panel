@@ -48,7 +48,7 @@ worker (Orca 主机, Node 24)
   ├─ alerts.mjs     额度提醒：读数 → 归到某一期 → 说过没有 → 夜里等不等 → 合成一条通知
   ├─ open-panel.mjs 点「今日」：用 `orca plugin open` 切到我们的面板（插件接口里没有这个，也不为它多要权限）
   ├─ clipboard.mjs  分享图：面板分片送来 PNG → 临时文件 → 系统自带命令放进剪贴板
-  ├─ prices.mjs     手动 > 官网(Anthropic/OpenAI/Google/DeepSeek) > LiteLLM/models.dev > 内置快照
+  ├─ prices.mjs     手动 > 官网(Anthropic/OpenAI/Google/DeepSeek/xAI) > LiteLLM/models.dev > 内置快照
   ├─ updates.mjs    每 6 小时问一次 GitHub 有没有新的正式版；只提醒，不下载；地址自己拼，不用返回里的
   └─ report.mjs     各机摘要 + 价格 → 面板数据集
 panel (iframe)      只做展示与筛选，plugin.request / plugin.on 和 worker 说话
@@ -99,7 +99,7 @@ src/panel/              构建时按 build.mjs 里的顺序拼成一个脚本，
   core/                 不认识具体页面：format 格式、model 数据运算、insight 结论/等价物/关怀该说哪句、dom 修补 + 数字滚动 + 悬停详情
   views/                页签和设置：frame 外壳与小件、filters 筛选区、overview、activity、sessions、quota、settings、main 组装
   share/                shapes 画图小件、goods + rides 等价物插画（日常物件 / 车船飞机）、care 5 张关怀、card 分享图 SVG、dialog 弹层、挑哪句文案、文案长度、deliver 送出去
-test/                   units（解析、分页、费用）+ readers（dsh、Claude 去重、漏统计提示、DeepSeek 价格）+ opencode（新旧表、-wal、分叉、读取失败）+ history（历史）+ quota（额度白名单）+ alerts（额度提醒、状态栏提示、点击打开面板）+ clipboard（剪贴板）+ limits（存储 / 应答 / 分页上限）
+test/                   units（解析、分页、费用）+ readers（dsh、Claude 去重、漏统计提示、DeepSeek 价格）+ opencode（新旧表、-wal、分叉、读取失败）+ grok（分叉、子代理、xAI 价格）+ hermes（新旧库、差额、算在哪天）+ gemini（新旧文件、重写的消息）+ history（历史）+ quota（额度白名单）+ alerts（额度提醒、状态栏提示、点击打开面板）+ clipboard（剪贴板）+ limits（存储 / 应答 / 分页上限）
                         + views（结论、关怀、年历、额度页、分享）+ panel（运行面板成品、模拟点击）+ i18n（中英文案一致、不漏翻）
                         + startup（启动时的读取状态、反馈链接）+ updates（新版本提醒、GitHub 入口）+ consent（远程默认关闭）+ build（提交的产物和源码一致）+ e2e（假宿主，真采集，真 sh 通道）
 .gstack/pregate.json     提交前检查：src/panel 挪走的旧文件由哪些测试接着守
@@ -122,6 +122,10 @@ images/                 README 截图（演示数据，*.zh.png 是中文版）�
   创建时间（毫秒）+ 模型 + 各类 Token 都相同就是抄来的，只算原来那份；有父会话的子会话不可能是分叉，一律照算
 - OpenCode 起标题的请求只记在会话总数里、没有自己的时间，不算进来，所以会比 Orca 的会话总数略少
 - OpenCode 先写 `-wal`，缓存要连它的大小和时间一起比；读库失败沿用上次的数字并提示，不当成 0
+- Grok 按轮记用量：输入含缓存，输出含推理。分叉抄来的按 prompt_id 去重。子代理在派它的那一轮里做完的，已经并进父会话那一轮，
+  从子会话里去掉；后台跑、那一轮结束后才做完的没有并，照算。压缩上下文的请求 Grok 自己不记，所以会略少。
+  自带的费用按订阅折过，不用；`~/.grok/agent-host*`（桌面版）没有样本，不读
+- xAI 提示到 20 万 Token 换贵一倍的档，价格表只有一格，取便宜的那档；`grok-4.x-build` 官方没有单独标价，套 `grok-4.x`
 - DeepSeek 分高峰 / 空闲两档，价格表只有一格，取高峰价，空闲时段会偏高
 
 ## 等价物

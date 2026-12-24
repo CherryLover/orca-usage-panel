@@ -52,7 +52,8 @@ And around them:
 | DeepSeek Harness | Yes |
 | Pi | Yes |
 | Antigravity | Yes; hours are estimated |
-| Hermes, Grok, Kiro, Gemini, Copilot, Cursor and [others](#files-read-and-written) | Not yet. If you've used one, the panel says it isn't counted |
+| Grok Build | Yes |
+| Hermes, Kiro, Gemini, Copilot, Cursor, OpenClaw and [others](#files-read-and-written) | Not yet. If you've used one, the panel says it isn't counted |
 
 Limits come from Orca, so they appear for whichever accounts Orca can read a limit for. Need another tool? [Open an issue](https://github.com/CherryLover/orca-usage-panel/issues/new/choose).
 
@@ -115,7 +116,7 @@ Files are cached by size and modification time, and append-only logs are read fr
 
 ### Prices
 
-Your own price > official pricing pages (Anthropic / OpenAI / Google / DeepSeek) > [LiteLLM](https://github.com/BerriAI/litellm) / [models.dev](https://models.dev) > a built-in snapshot.
+Your own price > official pricing pages (Anthropic / OpenAI / Google / DeepSeek / xAI) > [LiteLLM](https://github.com/BerriAI/litellm) / [models.dev](https://models.dev) > a built-in snapshot.
 
 Prices are fetched once a day. **Refresh prices** in settings lists what changed and applies it only after you confirm. A model with no listed price borrows one from its family (for example `gemini-4-hydrogen-tiered-high` uses `gemini-4-hydrogen`) and is shown in yellow.
 
@@ -159,6 +160,7 @@ The list of remote machines comes from `orca environment list --json`; `orca-env
 | `~/.gemini/antigravity/conversations/`, `~/.gemini/antigravity-cli/conversations/` | Antigravity |
 | `~/.dsh/sessions/`, `$DSH_HOME/sessions/` | DeepSeek Harness |
 | `opencode.db` and `opencode-*.db` in `~/.local/share/opencode/`, `$XDG_DATA_HOME/opencode/` and Orca's own OpenCode account folders (`managed-data-accounts/opencode/*/data/opencode/` in Orca's data folder); the file `$OPENCODE_DB` points to | OpenCode |
+| `~/.grok/sessions/`, `$GROK_HOME/sessions/` | Grok Build |
 
 Other account folders recorded in Orca's sessions are read with the same layout. The plugin takes usage, model, time, project folder name, and the first user message (up to 80 characters, used as the title when Orca has no name for the session).
 
@@ -169,7 +171,6 @@ To tell you when a tool is left out of the numbers, the plugin lists these folde
 | Path | Tool |
 | --- | --- |
 | `~/.hermes/state.db`, `~/.hermes/profiles/*/state.db` | Hermes |
-| `~/.grok/sessions/`, `~/.grok/agent-host/projects/`, `~/.grok/agent-host-daemon/projects/` | Grok |
 | `~/.kiro/sessions/` | Kiro |
 | `~/.gemini/tmp/*/chats/` | Gemini |
 | `~/.copilot/session-state/` | Copilot |
