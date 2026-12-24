@@ -52,6 +52,7 @@ panel (iframe)      只做展示与筛选，plugin.request / plugin.on 和 worke
 
 ```
 orca-plugin.json        清单：trusted-worker；storage:own、agent:read
+CONTRIBUTING.md         给外部贡献者的规则；.github/ISSUE_TEMPLATE 两个模板（保留空白 issue，面板的「反馈」用它预填）
 scripts/build.mjs       采集端打包成 src/worker/collector.cjs（明文，送去远程时才压缩）；面板内联成 panel/index.html
 src/collect/            在每台机器上跑；只用 Node 内置模块
   main.mjs              入口：问 Orca → 读取器 → 按文件缓存增量读 → 去重 → 天×小时×provider×模型，另有天×项目

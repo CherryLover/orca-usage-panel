@@ -2,16 +2,16 @@
 
 English | [简体中文](README.zh-CN.md)
 
-An [Orca](https://www.onorca.dev) plugin that merges token usage from this computer and **every remote machine you turn on** into one sidebar panel, with today's total in the status bar.
+**See what your AI coding agents cost, and how much of each limit is left, without leaving [Orca](https://www.onorca.dev).** Tokens, estimated cost and limits for Claude Code, Codex, OpenCode and more, in one sidebar panel. Works on a single computer; add your Orca remote machines and they're merged in. Today's total stays in the status bar.
 
+**[Install from the Orca plugin directory](https://orca.dev/plugins/cherrylover/orca-usage-panel)** and click **Open in Orca**. Other ways are under [Install](#install).
+
+<!-- hero:start -->
 <p align="center">
   <img src="images/panel.png" alt="Overview: today's tokens and cost by machine, what the cost would buy, and the token mix" width="380">
   <img src="images/activity.png" alt="Activity: a calendar of the year, busiest hours, projects and sessions" width="380">
 </p>
-<p align="center">
-  <img src="images/share.png" alt="Share: a picture of today's usage with an editable name and post text" width="380">
-  <img src="images/settings.png" alt="Sources and prices: language, machines, providers and the price table" width="380">
-</p>
+<!-- hero:end -->
 
 <sub>Screenshots use made-up data from `scripts/demo.mjs`.</sub>
 
@@ -32,6 +32,57 @@ And around them:
 - **English and Chinese**: the panel follows Orca's language (Chinese in Chinese, English for everything else), or pick one in settings. The plugin name, sidebar tab and command name live in the plugin manifest, which holds one language, so they stay in English.
 - **Status bar**: `Today 572M`; hover for the split by machine.
 - **New versions**: when a newer release is out, one line under the tabs links to its notes. Updating is up to you, in Orca.
+
+<p align="center">
+  <img src="images/share.png" alt="Share: a picture of today's usage with an editable name and post text" width="380">
+  <img src="images/settings.png" alt="Sources and prices: language, machines, providers and the price table" width="380">
+</p>
+
+## Supported tools
+
+| Tool | Tokens and cost |
+| --- | --- |
+| Claude Code | Yes |
+| Codex | Yes, including sessions it has compressed |
+| OpenCode | Yes, including models such as MiniMax used through it |
+| DeepSeek Harness | Yes |
+| Pi | Yes |
+| Antigravity | Yes; hours are estimated |
+| Hermes, Grok, Kiro, Gemini, Copilot, Cursor and [others](#files-read-and-written) | Not yet. If you've used one, the panel says it isn't counted |
+
+Limits come from Orca, so they appear for whichever accounts Orca can read a limit for. Need another tool? [Open an issue](https://github.com/CherryLover/orca-usage-panel/issues/new/choose).
+
+## Privacy
+
+- **Your records are only read, never changed**, and nothing is sent to third parties.
+- **Remote machines are off by default.** The plugin connects to one only after you tick it.
+- **It makes two kinds of network request itself**: public price lists once a day, and a check for a new version every 6 hours. Neither carries your usage, machine names or account.
+- **Account emails and IDs are dropped where they are read**, never stored or sent back. No credentials are read.
+- **Share pictures** never show machines, projects or sessions, and nothing is posted unless you post it.
+
+Every path, command and stored key is listed under [Files read and written](#files-read-and-written).
+
+## Install
+
+Requires Orca 1.4.300 or later.
+
+**Recommended:** open [Multi-Machine Usage in the Orca plugin directory](https://orca.dev/plugins/cherrylover/orca-usage-panel) and click **Open in Orca**. Orca goes straight to the plugin, ready to install.
+
+A new release can take a while to reach the directory. To get it right away, install from Git instead: in Orca go to **Settings → Plugins**, add a plugin from a Git URL, and enter:
+
+```
+https://github.com/CherryLover/orca-usage-panel
+```
+
+Or from the command line:
+
+```sh
+orca plugin install https://github.com/CherryLover/orca-usage-panel --json
+```
+
+The plugin runs its own code, so Orca asks you to approve its access first: running Node code, its own storage, and agent status events.
+
+After installing, only this computer is counted. To add paired remote machines, click the gear in the panel and tick them one by one under **Machines**. Untick one and the plugin stops connecting to it. If you upgrade from 0.1.0 or 0.1.1, you need to tick them again.
 
 ## How it works
 
@@ -62,28 +113,6 @@ Files are cached by size and modification time, and append-only logs are read fr
 Your own price > official pricing pages (Anthropic / OpenAI / Google / DeepSeek) > [LiteLLM](https://github.com/BerriAI/litellm) / [models.dev](https://models.dev) > a built-in snapshot.
 
 Prices are fetched once a day. **Refresh prices** in settings lists what changed and applies it only after you confirm. A model with no listed price borrows one from its family (for example `gemini-4-hydrogen-tiered-high` uses `gemini-4-hydrogen`) and is shown in yellow.
-
-## Install
-
-Requires Orca 1.4.300 or later.
-
-**Recommended:** open [Multi-Machine Usage in the Orca plugin directory](https://orca.dev/plugins/cherrylover/orca-usage-panel) and click **Open in Orca**. Orca goes straight to the plugin, ready to install.
-
-A new release can take a while to reach the directory. To get it right away, install from Git instead: in Orca go to **Settings → Plugins**, add a plugin from a Git URL, and enter:
-
-```
-https://github.com/CherryLover/orca-usage-panel
-```
-
-Or from the command line:
-
-```sh
-orca plugin install https://github.com/CherryLover/orca-usage-panel --json
-```
-
-The plugin runs its own code, so Orca asks you to approve its access first: running Node code, its own storage, and agent status events.
-
-After installing, only this computer is counted. To add paired remote machines, click the gear in the panel and tick them one by one under **Machines**. Untick one and the plugin stops connecting to it. If you upgrade from 0.1.0 or 0.1.1, you need to tick them again.
 
 ## Good to know
 
@@ -196,7 +225,7 @@ node scripts/demo.mjs           # write demo pages to .orca/demo/*.html
 orca plugin dev watch . --check --json   # load this folder in Orca
 ```
 
-`panel/index.html` and `src/worker/collector.cjs` are build output. They are committed so that installing from Git needs no build. See [CLAUDE.md](CLAUDE.md) (in Chinese) for the structure and design decisions.
+`panel/index.html` and `src/worker/collector.cjs` are build output. They are committed so that installing from Git needs no build. See [CONTRIBUTING.md](CONTRIBUTING.md) before sending a change, and [CLAUDE.md](CLAUDE.md) (in Chinese) for the structure and design decisions.
 
 ## License
 

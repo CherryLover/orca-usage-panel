@@ -4,7 +4,7 @@
   "name": "Multi-Machine Usage",
   "version": "0.3.2",
   "execution": "trusted-worker",
-  "description": "Token usage from this computer and the Orca remote machines you turn on, merged into one panel: Claude Code, Codex, OpenCode, DeepSeek Harness, Pi and Antigravity; an activity calendar, projects, models and sessions; provider limits and when they reset; estimated cost at API list prices; and a picture to share. English and Chinese. 多设备 Token 用量合并面板：用量、活动、额度、分享，支持 OpenCode、DeepSeek Harness 等来源，中英文界面。",
+  "description": "See what your AI coding agents cost and how much of each limit is left: tokens, spending and limits for Claude Code, Codex, OpenCode and more, on this computer and your Orca remote machines. 看清 AI 花了多少、额度还剩多少，单机多设备都能用。",
   "author": {
     "name": "CherryLover",
     "url": "https://github.com/CherryLover"

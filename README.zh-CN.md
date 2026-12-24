@@ -2,16 +2,16 @@
 
 [English](README.md) | 简体中文
 
-[Orca](https://www.onorca.dev) 插件：把本机和你开启的**每台远程设备**上的 Token 用量合进右侧边栏一个面板，状态栏常驻今天的用量。
+**看清 AI 花了多少、额度还剩多少，不用离开 [Orca](https://www.onorca.dev)。** Claude Code、Codex、OpenCode 等工具的 Token、估算费用和额度，都在右侧边栏一个面板里。一台电脑就能用；有远程设备的，开启后会合并到一起。今天的用量常驻状态栏。
 
+**[从 Orca 官网的插件页安装](https://orca.dev/plugins/cherrylover/orca-usage-panel)**，点 **Open in Orca** 就行。其他装法见[安装](#安装)。
+
+<!-- hero:start -->
 <p align="center">
   <img src="images/panel.zh.png" alt="概览：今天的 Token 和费用、按设备拆分、费用相当于什么、Token 构成" width="380">
   <img src="images/activity.zh.png" alt="活动：一整年的日历、什么时候在用、项目和会话" width="380">
 </p>
-<p align="center">
-  <img src="images/share.zh.png" alt="分享：今天用量的图，名字和文字都能改" width="380">
-  <img src="images/settings.zh.png" alt="数据来源与价格：设备、provider、价格表" width="380">
-</p>
+<!-- hero:end -->
 
 <sub>截图用的是 `scripts/demo.mjs` 生成的虚构数据。</sub>
 
@@ -32,6 +32,57 @@
 - **中英文界面**：默认跟随 Orca 的界面语言（中文以外显示英文），也可以在设置页手动选中文或 English。插件名、侧边栏标签和命令名写在插件清单里，Orca 只支持一种语言，所以固定是英文。
 - **状态栏**：`今日 572M`，悬停看每台机器的占比。
 - **新版本**：出了新版，页签下面会多一行，点开看更新了什么。要不要升级由你在 Orca 里决定。
+
+<p align="center">
+  <img src="images/share.zh.png" alt="分享：今天用量的图，名字和文字都能改" width="380">
+  <img src="images/settings.zh.png" alt="数据来源与价格：设备、provider、价格表" width="380">
+</p>
+
+## 支持哪些工具
+
+| 工具 | Token 和费用 |
+| --- | --- |
+| Claude Code | 支持 |
+| Codex | 支持，包括被它压缩过的会话 |
+| OpenCode | 支持，包括通过它用的 MiniMax 等模型 |
+| DeepSeek Harness | 支持 |
+| Pi | 支持 |
+| Antigravity | 支持，小时是估算的 |
+| Hermes、Grok、Kiro、Gemini、Copilot、Cursor 等（[完整列表](#读写哪些文件)） | 还不支持；你用过的话，面板会写明没算进来 |
+
+额度由 Orca 提供，Orca 能读到哪些账号的额度，这里就显示哪些。想要支持别的工具，[提个 issue](https://github.com/CherryLover/orca-usage-panel/issues/new/choose)。
+
+## 隐私
+
+- **你的记录只读不改**，也不发给任何第三方。
+- **远程设备默认关闭**，你勾选了才会连接。
+- **插件自己只发起两种联网请求**：每天拉一次公开价格表，每 6 小时查一次新版本。都不带你的用量、设备名和账号。
+- **账号邮箱和 ID 在读到的那台机器上就丢掉**，不存也不传回；不读登录凭据。
+- **分享图**上没有设备、项目和会话；你自己不发，就什么都不会发出去。
+
+每个路径、命令和存储的键都列在[读写哪些文件](#读写哪些文件)里。
+
+## 安装
+
+需要 Orca 1.4.300 或更新的版本。
+
+**推荐**：打开 [Orca 官网的插件页](https://orca.dev/plugins/cherrylover/orca-usage-panel)，点 **Open in Orca**，会直接跳到 Orca 里的这个插件，点安装就行。
+
+新版本发布后，官网可能要过一阵才更新。想马上用上，也可以从 Git 安装：在 Orca 里打开 **设置 → 插件 → 添加插件 → 从 Git 地址**，填：
+
+```
+https://github.com/CherryLover/orca-usage-panel
+```
+
+或者用命令行：
+
+```sh
+orca plugin install https://github.com/CherryLover/orca-usage-panel --json
+```
+
+插件会运行自己的代码，Orca 会先让你确认它要的权限：运行 Node 代码、插件自己的存储、接收 agent 状态变化。
+
+装好后只统计本机。要加上配对的远程设备，点面板右上角的齿轮，在「设备」里逐台勾选；取消勾选就不再连接那台机器。从 0.1.0 / 0.1.1 升级上来的也要重新勾选一次。
 
 ## 怎么工作
 
@@ -61,28 +112,6 @@ Claude Code 等工具会清理旧的会话记录。插件每次读完，都会�
 手动改价 > 官方价格页（Anthropic / OpenAI / Google / DeepSeek）> [LiteLLM](https://github.com/BerriAI/litellm) / [models.dev](https://models.dev) > 内置快照。
 
 每天自动拉一次；在设置页点「刷新价格」会先列出哪些价格变了，确认后才应用。官方价格页上找不到的模型，按同系列价格套用（比如 `gemini-4-hydrogen-tiered-high` 套 `gemini-4-hydrogen`），并标黄提示。
-
-## 安装
-
-需要 Orca 1.4.300 或更新的版本。
-
-**推荐**：打开 [Orca 官网的插件页](https://orca.dev/plugins/cherrylover/orca-usage-panel)，点 **Open in Orca**，会直接跳到 Orca 里的这个插件，点安装就行。
-
-新版本发布后，官网可能要过一阵才更新。想马上用上，也可以从 Git 安装：在 Orca 里打开 **设置 → 插件 → 添加插件 → 从 Git 地址**，填：
-
-```
-https://github.com/CherryLover/orca-usage-panel
-```
-
-或者用命令行：
-
-```sh
-orca plugin install https://github.com/CherryLover/orca-usage-panel --json
-```
-
-插件会运行自己的代码，Orca 会先让你确认它要的权限：运行 Node 代码、插件自己的存储、接收 agent 状态变化。
-
-装好后只统计本机。要加上配对的远程设备，点面板右上角的齿轮，在「设备」里逐台勾选；取消勾选就不再连接那台机器。从 0.1.0 / 0.1.1 升级上来的也要重新勾选一次。
 
 ## 需要知道的
 
@@ -195,7 +224,7 @@ node scripts/demo.mjs           # 生成演示页面 .orca/demo/*.html
 orca plugin dev watch . --check --json   # 在 Orca 里加载开发目录
 ```
 
-目录结构和设计决定见 [CLAUDE.md](CLAUDE.md)。
+想提交改动，先看 [CONTRIBUTING.md](CONTRIBUTING.md)；目录结构和设计决定见 [CLAUDE.md](CLAUDE.md)。
 
 `panel/index.html` 和 `src/worker/collector.cjs` 是构建产物，也提交到仓库里，这样从 Git 安装不需要构建。
 
