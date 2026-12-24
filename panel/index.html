@@ -315,6 +315,12 @@ textarea { width: 100%; resize: vertical; padding: 10px 12px; border-radius: 8px
   .seg button { padding: 5px 8px; }
   .stats b { font-size: 16px; white-space: nowrap; }
 }
+/* 再窄，价格表六列就放不下了：字小一号、格子收紧，两档缓存写的价格折成两行 */
+@media (max-width: 319px) {
+  .prices, .prices th { font-size: 10.5px; }
+  .prices th, .prices td { padding-left: 2px; padding-right: 2px; }
+  .prices td.cw { white-space: normal; }
+}
 .rise { animation: rise .3s ease-out; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes grow-x { from { transform: scaleX(0); } }
@@ -403,9 +409,8 @@ const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday
 const spanZh = (p) => ({ today: '今天', day: p.day, span: `近 ${p.n} 天`, all: '全部时间' })[p.who]
 const spanEn = (p) => ({ today: 'Today', day: p.day, span: `The last ${p.n} days`, all: 'All time' })[p.who]
 const subjectZh = (p) => spanZh(p) + (p.who === 'day' ? ' ' : '') // 日期和汉字之间空一格
-const oneDay = (p) => p.who === 'today' || p.who === 'day'
-const refZh = (p) => (oneDay(p) ? '平时' : '上一段')
-const refEn = (p) => (oneDay(p) ? 'your daily average' : `the ${p.n} days before`)
+const refZh = (p) => ({ today: '平时这个时候', day: '平时' })[p.who] || '上一段'
+const refEn = (p) => ({ today: 'your average by this time', day: 'your daily average' })[p.who] || `the ${p.n} days before`
 const beEn = (p) => ({ today: 'is', day: 'was' })[p.who] || 'are'
 
 const zh = {
@@ -576,7 +581,7 @@ const zh = {
     less: (p) => `${subjectZh(p)}比${refZh(p)}少 ${p.pct}%`
   },
   topProject: (machine, proj, pct) => `用得最多的是 ${machine} 上的 ${proj}，占 ${pct}`,
-  base: (p, v) => (oneDay(p) ? `前 7 日日均 ${v}` : `上一个 ${p.n} 天 ${v}`),
+  base: (p, v) => ({ today: `前 7 日到 ${p.time} 平均 ${v}`, day: `前 7 日日均 ${v}` })[p.who] || `上一个 ${p.n} 天 ${v}`,
   listPrice: '按标价估算',
   unpricedNote: (n) => `${n} 个模型没有价格，没算进费用`,
   noUse: '没有用量',
@@ -935,7 +940,7 @@ const en = {
     less: (p) => `${spanEn(p)} ${beEn(p)} ${p.pct}% below ${refEn(p)}`
   },
   topProject: (machine, proj, pct) => `Most of it went to ${proj} on ${machine} (${pct})`,
-  base: (p, v) => (oneDay(p) ? `Daily average, 7 days before: ${v}` : `Previous ${p.n} days: ${v}`),
+  base: (p, v) => ({ today: `7-day average by ${p.time}: ${v}`, day: `Daily average, 7 days before: ${v}` })[p.who] || `Previous ${p.n} days: ${v}`,
   listPrice: 'at list prices',
   unpricedNote: (n) => `${s(n, 'model')} without a price, not in the cost`,
   noUse: 'No usage',
@@ -1431,9 +1436,23 @@ function usedBetween(R, key, a, b) {
   return { tok: hit.reduce((s, x) => s + x[2], 0), usd: hit.reduce((s, x) => s + x[3], 0) }
 }
 
-function hourIndex(R, ms) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: R.tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms)).map((x) => [x.type, x.value]))
-  return ((Date.parse(`${p.year}-${p.month}-${p.day}T00:00:00Z`) - Date.parse(R.days[0] + 'T00:00:00Z')) / DAY_MS) * 24 + Number(p.hour)
+const hourIndex = (R, ms) => Math.floor(clockAt(R, ms))
+
+// 这一刻是报表第一天零点起的第几个小时（带小数），看的是 R.tz 墙上的钟，夏令时那天也按钟面算
+function clockAt(R, ms) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: R.tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms)).map((x) => [x.type, x.value]))
+  return ((Date.parse(`${p.year}-${p.month}-${p.day}T00:00:00Z`) - Date.parse(R.days[0] + 'T00:00:00Z')) / DAY_MS) * 24 + Number(p.hour) + Number(p.minute) / 60
+}
+
+// 前 n 天里，每天到「今天现在这个钟点」为止一共用了多少。正在过的那个小时按过了几分之几算。
+// 连不上的设备只读到上次同步为止，它的以前几天也只算到那个钟点；今天还没同步过的，两边都不算它
+function totalByNow(R, keys, n) {
+  const last = R.days.length - 1
+  const till = new Map(R.machines.map((m) => [m.id, clockAt(R, Math.min(R.generatedAt, m.syncedAt || R.generatedAt)) - last * 24]))
+  return keys.reduce((all, k) => {
+    const end = till.get(splitKey(k)[0])
+    return all + R.combos[k].heat.reduce((s, [i, h, t]) => (i < last && i >= last - n ? s + t * Math.min(1, Math.max(0, end - h)) : s), 0)
+  }, 0)
 }
 
 // ---------------------------------------------------------------- 模型、项目 ----
@@ -1645,9 +1664,19 @@ function worth(usd) {
   return { i, art, under, count, text: under ? L.underGoods : L.about(L.goods(count, i)) }
 }
 
-// 对比的基准：单日看前 7 日日均，一段时间看上一段；「全部」没有可比的
+// 对比的基准：今天看前 7 天到同一时刻的平均，过去某一天看前 7 日日均，一段时间看上一段；「全部」没有可比的
 // 记录还没有那么长时不比：拿半截的数据当基准，只会说出「多了 300%」这种假话
+// 平时到这时才刚开始用（不到一天的一成）也不比：基准太小，随便用一点就是十几倍
+const TOO_EARLY = 0.1
 function baseline(R, keys, P) {
+  const whole = fullDay(R, keys, P)
+  if (P.who !== 'today' || !whole) return whole
+  const byNow = totalByNow(R, keys, 7) / 7
+  return byNow >= whole * TOO_EARLY ? byNow : 0
+}
+
+// 按整天、整段算的基准
+function fullDay(R, keys, P) {
   if (P.who === 'all') return 0
   const n = P.single ? 7 : P.len
   if (P.to - P.len + 1 < n) return 0
@@ -1676,7 +1705,7 @@ function topProject(R, keys, P) {
 const EVENING = 20 // 今天还没过完，晚上以后才谈得上「用得不多」
 const RULES = [
   ['late', (c) => c.early > c.tok * 0.15],
-  ['heavy', (c) => c.base && c.tok >= c.base * 1.8],
+  ['heavy', (c) => c.day && c.tok >= c.day * 1.8] /* 和平时一整天比，上午不会说「干了不少活」 */,
   ['back', (c) => c.today && c.gap >= 3],
   ['streak', (c) => c.today && c.streak >= 14],
   ['light', (c) => c.base && c.tok <= c.base * 0.4 && (!c.today || c.hour >= EVENING)]
@@ -1697,7 +1726,7 @@ function care(R, S, keys, P) {
   const before = tok.slice(0, P.to)
   const lastUsed = before.findLastIndex((x) => x > 0)
   const c = {
-    tok: used, base: baseline(R, keys, P), early: hourGrid(R, keys, P)[0].slice(0, 5).reduce((a, b) => a + b, 0),
+    tok: used, base: baseline(R, keys, P), day: fullDay(R, keys, P), early: hourGrid(R, keys, P)[0].slice(0, 5).reduce((a, b) => a + b, 0),
     today: P.who === 'today', gap: lastUsed < 0 ? 0 : P.to - lastUsed - 1, streak: streak(tok).days, hour: new Date(R.generatedAt).getHours()
   }
   const hit = RULES.find(([, ok]) => ok(c))
@@ -2486,7 +2515,7 @@ function summary(R, S, keys, P, note) {
   const top = topProject(R, keys, P)
   return `<section class="roomy-gap"><div class="lead"><div class="mut">${periodTitle(R, P)}</div><div class="say">${headline(R, keys, P)}</div>${top ? `<div class="soft">${esc(top)}</div>` : ''}</div>
     <div class="two"><div>${big(tok, fmtTok, 'tok')}<span class="mut">${L.token}</span></div><div>${big(usd, fmtUsd, 'usd')}<span class="mut">${L.listPrice}</span></div></div>
-    ${base ? `<div class="mut num">${L.base({ who: P.who, n: P.len }, fmtTok(base))}</div>` : ''}
+    ${base ? `<div class="mut num">${L.base({ who: P.who, n: P.len, time: hm(R.generatedAt) }, fmtTok(base))}</div>` : ''}
     <div class="list"><div class="split">${rows.filter((r) => r.tok).map((r) => `<div style="flex-grow:${r.tok};background:${r.m.color}"></div>`).join('')}</div>${rows.map((r) => machineRow(r.m, r.tok, r.usd, tok, S.reading)).join('')}</div>
     ${usd ? `<div class="worth">${picture('0 0 120 120', goodArt(like.art))}<div><span class="mut">${L.worthCap}</span><b>${like.text}</b></div></div>` : ''}
     ${note ? careCard(note) : ''}</section>`
@@ -2930,7 +2959,7 @@ function priceRow(R, r) {
       : p.via ? `<span class="warn">${L.borrowed(source(p), esc(p.via))}</span>` : `<span class="muted">${source(p)}</span>`
   const cw = p ? (p.cw5 !== null && p.cw5 !== undefined ? `${priceText(p.cw5)} / ${priceText(p.cw1h)}` : '—') : '—'
   return `<tr><td><div>${label}</div><div class="sub">${src}</div></td><td class="num">${p ? priceText(p.in) : '—'}</td><td class="num">${p ? priceText(p.out) : '—'}</td>
-    <td class="num">${p ? priceText(p.cr) : '—'}</td><td class="num">${cw}</td><td><button class="pen" data-act="edit" data-v="${esc(r.model)}" aria-label="${L.editPrice(label)}">✎</button></td></tr>`
+    <td class="num">${p ? priceText(p.cr) : '—'}</td><td class="num cw">${cw}</td><td><button class="pen" data-act="edit" data-v="${esc(r.model)}" aria-label="${L.editPrice(label)}">✎</button></td></tr>`
 }
 
 function editForm(R, S) {

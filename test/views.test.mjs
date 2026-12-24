@@ -1,7 +1,7 @@
 // 面板的说法和画法：结论、等价物、关怀、年历、额度、分享。纯函数，直接给报表看画出来什么
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { baseline, care, headline, worth } from '../src/panel/core/insight.js'
+import { baseline, care, fullDay, headline, worth } from '../src/panel/core/insight.js'
 import { comboKeys, period, yearWeeks } from '../src/panel/core/model.js'
 import { cardSvg, shareData } from '../src/panel/share/card.js'
 import { NAME_MAX, newShare, nextLine, shareText, TAG, xLeft, xLen } from '../src/panel/share/dialog.js'
@@ -13,13 +13,13 @@ import { buildReport } from '../src/worker/report.mjs'
 
 process.env.TZ = 'UTC'
 const HOUR = 3600_000
-const now = Date.now()
+const now = Date.parse('2026-12-24T23:59:59Z') // 钟停在这一天快结束的时候；要看别的钟点就传 at
 const day = (n) => new Date(now - n * 24 * HOUR).toISOString().slice(0, 10)
 const PRICE = { in: 5, out: 25, cr: 0.5, cw5: 6.25, cw1h: 10, src: 'manual' }
 const base = { tab: 'overview', care: true, shareName: 'alex', share: null, unit: 'tok', range: 'today', day: null, offDev: {}, offSrc: {}, kind: 'all', sortBy: 'use', sortDir: -1, sync: { syncing: false, machines: [] } }
 
 // use：{ 几天前: Token } 或 { 几天前: [小时, Token] }；机器名、项目名、会话名都起得一眼认得出
-function report(use, { quota, quotaPast, price = PRICE } = {}) {
+function report(use, { quota, quotaPast, price = PRICE, at = now, syncedAt = at, tz = 'UTC' } = {}) {
   const rows = Object.entries(use).map(([n, v]) => [day(Number(n)), ...(Array.isArray(v) ? v : [12, v])])
   const summary = {
     machine: {}, orca: { catalog: {} }, providers: { claude: { status: 'ok', orcaSessions: 1 }, pi: { status: 'ok', orcaSessions: 1 } }, bots: [], quota,
@@ -27,7 +27,7 @@ function report(use, { quota, quotaPast, price = PRICE } = {}) {
     projects: rows.map(([d, , t]) => [d, 'claude', 'PRIVATE-PROJECT', 'm', t, 0, 0, 0, 0]),
     sessions: [{ p: 'claude', sid: 's', name: 'PRIVATE-SESSION', title: null, proj: 'PRIVATE-PROJECT', model: 'm', days: { [day(0)]: [1, 0, 0, 0, 0] }, last: now }]
   }
-  return buildReport({ machines: [{ id: 'local', name: 'PRIVATE-MACHINE', kind: 'local', status: 'ok', syncedAt: now, summary }], price: () => price, tz: 'UTC', quotaPast })
+  return buildReport({ machines: [{ id: 'local', name: 'PRIVATE-MACHINE', kind: 'local', status: 'ok', syncedAt, summary }], price: () => price, tz, quotaPast, now: at })
 }
 const view = (R, S = {}) => mainView(R, { ...base, ...S })
 const ask = (R, fn, S = {}) => { const s = { ...base, ...S }; return fn(R, comboKeys(R, s), period(R, s), s) }
@@ -37,11 +37,69 @@ const every = (n, v) => Object.fromEntries(Array.from({ length: n }, (_, i) => [
 test('结论：和平时比；记录还没有那么长时不比，不说假话', () => {
   useLang('zh')
   const say = (use, S) => ask(report(use), headline, S)
-  assert.equal(say({ ...every(9, 1e6), 0: 1.5e6 }), '今天比平时多 50%')
-  assert.equal(say({ ...every(9, 1e6), 0: 3e6 }), '今天是平时的 3 倍')
-  assert.equal(say(every(9, 1e6)), '今天和平时差不多')
+  assert.equal(say({ ...every(9, 1e6), 0: 1.5e6 }), '今天比平时这个时候多 50%')
+  assert.equal(say({ ...every(9, 1e6), 0: 3e6 }), '今天是平时这个时候的 3 倍')
+  assert.equal(say(every(9, 1e6)), '今天和平时这个时候差不多')
+  assert.equal(say({ ...every(12, 1e6), 1: 2e6 }, { range: 'day', day: day(1) }), `${day(1).slice(5).replace('-', '/')} 是平时的 2 倍`, '过去的一天按整天比')
   assert.equal(say(every(3, 1e6)), '今天一共用了 1M')
   assert.equal(ask(report(every(40, 1e6)), baseline, { range: '30' }), 0, '上一个 30 天只有 10 天记录')
+})
+
+// 每天 use(几天前) 给出 [[小时, Token]…]
+const clock = (h, m = 0) => Date.parse(`${day(0)}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00Z`)
+function hourly(use, opt, days = 9) {
+  const R = report({ 0: [0, 0], [days - 1]: [0, 0] }, opt)
+  const c = R.combos['local|claude'], last = R.days.length - 1
+  R.combos = { 'local|claude': c }
+  c.heat = []
+  c.tok = c.tok.map((_, i) => use(last - i).reduce((s, [h, t]) => { c.heat.push([i, h, t, t / 1e6]); return s + t }, 0))
+  return R
+}
+const steady = [[10, 1e6], [14, 1e6], [20, 2e6]] // 一天 4M，中午之前 1M
+
+test('今天只和平时同一时刻比：前 7 天各算到这个钟点，正在过的小时按过了几分算', () => {
+  useLang('zh')
+  const at = (h, m, today, opt) => ask(hourly((n) => (n ? steady : today), { at: clock(h, m), ...opt }), (R, k, P) => [baseline(R, k, P), headline(R, k, P)])
+  assert.deepEqual(at(12, 0, [[10, 1e6]]), [1e6, '今天和平时这个时候差不多'], '以前会说少 75%')
+  assert.deepEqual(at(12, 0, [[10, 15e5]]), [1e6, '今天比平时这个时候多 50%'])
+  assert.deepEqual(at(14, 30, [[10, 12e5]]), [15e5, '今天比平时这个时候少 20%'], '14 点那个小时过了一半，只算一半')
+  assert.equal(at(15, 0, [[10, 1e6]])[0], 2e6)
+  assert.match(view(hourly((n) => (n ? steady : [[10, 1e6]]), { at: clock(12) })), /前 7 日到 12:00 平均 1M</)
+  useLang('en')
+  assert.match(view(hourly((n) => (n ? steady : [[10, 15e5]]), { at: clock(12) })), /Today is 50% above your average by this time[^]*7-day average by 12:00: 1M</)
+  useLang('zh')
+})
+
+test('今天太早、平时这时还没开始用、记录不够 7 天：只说用了多少，不比', () => {
+  useLang('zh')
+  const say = (h, m, today, days) => ask(hourly((n) => (n ? steady : today), { at: clock(h, m) }, days), headline)
+  assert.equal(say(0, 5, [[0, 5e5]]), '今天一共用了 500K', '刚过零点')
+  assert.equal(say(10, 12, [[9, 3e6]]), '今天一共用了 3M', '平时到这时才 5%，比出来会是十几倍')
+  assert.equal(say(12, 0, [[10, 3e6]], 7), '今天一共用了 3M', '只有 6 天可比')
+  assert.equal(say(12, 0, [], 9), '今天没有用量')
+  assert.doesNotMatch(view(hourly((n) => (n ? steady : [[0, 5e5]]), { at: clock(0, 5) })), /前 7 日/)
+})
+
+test('同一时刻：连不上的设备只算到它上次同步；前一天同步的，今天这边不算它', () => {
+  const of = (syncedAt) => ask(hourly((n) => (n ? steady : [[10, 1e6]]), { at: clock(21), syncedAt }), baseline)
+  assert.deepEqual([of(clock(21)), of(clock(12)), of(clock(12) - 24 * HOUR)], [4e6, 1e6, 0])
+})
+
+test('同一时刻按报表的时区看钟，夏令时那天也一样', () => {
+  const tz = 'America/New_York'
+  const R = { tz, today: '2026-03-08', generatedAt: Date.parse('2026-03-08T16:00:00Z'), days: Array.from({ length: 9 }, (_, i) => new Date(Date.UTC(2026, 1, 28 + i)).toISOString().slice(0, 10)), machines: [{ id: 'a', included: true, syncedAt: Date.parse('2026-03-08T16:00:00Z') }], providers: [] }
+  R.combos = { 'a|x': { tok: R.days.map(() => 3e6), usd: [], heat: R.days.flatMap((_, i) => [[i, 11, 1e6, 0], [i, 12, 2e6, 0]]) } }
+  assert.equal(baseline(R, ['a|x'], period(R, { range: 'today' })), 1e6, '那天 16:00 UTC 是当地 12:00，拨快过一小时')
+})
+
+test('关怀：用得多按整天比，免得上午就说干了不少；用得少只在晚上说，和结论一个基准', () => {
+  useLang('zh')
+  const note = (h, today) => careOf(hourly((n) => (n ? steady : today), { at: clock(h) }))
+  assert.equal(note(12, [[10, 3e6]]), null, '是这个时候的 3 倍，但还没到平时一整天')
+  assert.equal(note(16, [[10, 8e6]]).title, '今天干了不少活')
+  assert.equal(note(12, [[10, 3e5]]), null)
+  assert.equal(note(20, [[10, 5e5]]).title, '今天用得不多')
+  assert.equal(ask(hourly((n) => (n ? steady : [[10, 1e6]]), { at: clock(12) }), fullDay), 4e6)
 })
 
 const SHELF = { zh: [CNY_PER_USD, GOODS_ZH], en: [1, GOODS_EN] }

@@ -309,6 +309,12 @@ textarea { width: 100%; resize: vertical; padding: 10px 12px; border-radius: 8px
   .seg button { padding: 5px 8px; }
   .stats b { font-size: 16px; white-space: nowrap; }
 }
+/* 再窄，价格表六列就放不下了：字小一号、格子收紧，两档缓存写的价格折成两行 */
+@media (max-width: 319px) {
+  .prices, .prices th { font-size: 10.5px; }
+  .prices th, .prices td { padding-left: 2px; padding-right: 2px; }
+  .prices td.cw { white-space: normal; }
+}
 .rise { animation: rise .3s ease-out; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes grow-x { from { transform: scaleX(0); } }

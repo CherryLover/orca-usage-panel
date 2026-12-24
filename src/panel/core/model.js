@@ -95,9 +95,23 @@ export function usedBetween(R, key, a, b) {
   return { tok: hit.reduce((s, x) => s + x[2], 0), usd: hit.reduce((s, x) => s + x[3], 0) }
 }
 
-function hourIndex(R, ms) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: R.tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms)).map((x) => [x.type, x.value]))
-  return ((Date.parse(`${p.year}-${p.month}-${p.day}T00:00:00Z`) - Date.parse(R.days[0] + 'T00:00:00Z')) / DAY_MS) * 24 + Number(p.hour)
+const hourIndex = (R, ms) => Math.floor(clockAt(R, ms))
+
+// 这一刻是报表第一天零点起的第几个小时（带小数），看的是 R.tz 墙上的钟，夏令时那天也按钟面算
+function clockAt(R, ms) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: R.tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms)).map((x) => [x.type, x.value]))
+  return ((Date.parse(`${p.year}-${p.month}-${p.day}T00:00:00Z`) - Date.parse(R.days[0] + 'T00:00:00Z')) / DAY_MS) * 24 + Number(p.hour) + Number(p.minute) / 60
+}
+
+// 前 n 天里，每天到「今天现在这个钟点」为止一共用了多少。正在过的那个小时按过了几分之几算。
+// 连不上的设备只读到上次同步为止，它的以前几天也只算到那个钟点；今天还没同步过的，两边都不算它
+export function totalByNow(R, keys, n) {
+  const last = R.days.length - 1
+  const till = new Map(R.machines.map((m) => [m.id, clockAt(R, Math.min(R.generatedAt, m.syncedAt || R.generatedAt)) - last * 24]))
+  return keys.reduce((all, k) => {
+    const end = till.get(splitKey(k)[0])
+    return all + R.combos[k].heat.reduce((s, [i, h, t]) => (i < last && i >= last - n ? s + t * Math.min(1, Math.max(0, end - h)) : s), 0)
+  }, 0)
 }
 
 // ---------------------------------------------------------------- 模型、项目 ----

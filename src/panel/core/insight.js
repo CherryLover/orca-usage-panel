@@ -3,7 +3,7 @@
 // ============================================================================
 import { L } from '../../shared/i18n.js'
 import { dayLabel, fmtTok, pct } from './format.js'
-import { daily, hourGrid, isFiltered, period, projectRows, streak, total } from './model.js'
+import { daily, hourGrid, isFiltered, period, projectRows, streak, total, totalByNow } from './model.js'
 
 // 费用换成当地的钱，落在哪一档就用哪一样；不到第一档只说「还不到」。商品和价格在 shared/goods.js
 export function worth(usd) {
@@ -17,9 +17,19 @@ export function worth(usd) {
   return { i, art, under, count, text: under ? L.underGoods : L.about(L.goods(count, i)) }
 }
 
-// 对比的基准：单日看前 7 日日均，一段时间看上一段；「全部」没有可比的
+// 对比的基准：今天看前 7 天到同一时刻的平均，过去某一天看前 7 日日均，一段时间看上一段；「全部」没有可比的
 // 记录还没有那么长时不比：拿半截的数据当基准，只会说出「多了 300%」这种假话
+// 平时到这时才刚开始用（不到一天的一成）也不比：基准太小，随便用一点就是十几倍
+const TOO_EARLY = 0.1
 export function baseline(R, keys, P) {
+  const whole = fullDay(R, keys, P)
+  if (P.who !== 'today' || !whole) return whole
+  const byNow = totalByNow(R, keys, 7) / 7
+  return byNow >= whole * TOO_EARLY ? byNow : 0
+}
+
+// 按整天、整段算的基准
+export function fullDay(R, keys, P) {
   if (P.who === 'all') return 0
   const n = P.single ? 7 : P.len
   if (P.to - P.len + 1 < n) return 0
@@ -48,7 +58,7 @@ export function topProject(R, keys, P) {
 const EVENING = 20 // 今天还没过完，晚上以后才谈得上「用得不多」
 const RULES = [
   ['late', (c) => c.early > c.tok * 0.15],
-  ['heavy', (c) => c.base && c.tok >= c.base * 1.8],
+  ['heavy', (c) => c.day && c.tok >= c.day * 1.8] /* 和平时一整天比，上午不会说「干了不少活」 */,
   ['back', (c) => c.today && c.gap >= 3],
   ['streak', (c) => c.today && c.streak >= 14],
   ['light', (c) => c.base && c.tok <= c.base * 0.4 && (!c.today || c.hour >= EVENING)]
@@ -69,7 +79,7 @@ export function care(R, S, keys, P) {
   const before = tok.slice(0, P.to)
   const lastUsed = before.findLastIndex((x) => x > 0)
   const c = {
-    tok: used, base: baseline(R, keys, P), early: hourGrid(R, keys, P)[0].slice(0, 5).reduce((a, b) => a + b, 0),
+    tok: used, base: baseline(R, keys, P), day: fullDay(R, keys, P), early: hourGrid(R, keys, P)[0].slice(0, 5).reduce((a, b) => a + b, 0),
     today: P.who === 'today', gap: lastUsed < 0 ? 0 : P.to - lastUsed - 1, streak: streak(tok).days, hour: new Date(R.generatedAt).getHours()
   }
   const hit = RULES.find(([, ok]) => ok(c))

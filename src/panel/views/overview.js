@@ -44,7 +44,7 @@ function summary(R, S, keys, P, note) {
   const top = topProject(R, keys, P)
   return `<section class="roomy-gap"><div class="lead"><div class="mut">${periodTitle(R, P)}</div><div class="say">${headline(R, keys, P)}</div>${top ? `<div class="soft">${esc(top)}</div>` : ''}</div>
     <div class="two"><div>${big(tok, fmtTok, 'tok')}<span class="mut">${L.token}</span></div><div>${big(usd, fmtUsd, 'usd')}<span class="mut">${L.listPrice}</span></div></div>
-    ${base ? `<div class="mut num">${L.base({ who: P.who, n: P.len }, fmtTok(base))}</div>` : ''}
+    ${base ? `<div class="mut num">${L.base({ who: P.who, n: P.len, time: hm(R.generatedAt) }, fmtTok(base))}</div>` : ''}
     <div class="list"><div class="split">${rows.filter((r) => r.tok).map((r) => `<div style="flex-grow:${r.tok};background:${r.m.color}"></div>`).join('')}</div>${rows.map((r) => machineRow(r.m, r.tok, r.usd, tok, S.reading)).join('')}</div>
     ${usd ? `<div class="worth">${picture('0 0 120 120', goodArt(like.art))}<div><span class="mut">${L.worthCap}</span><b>${like.text}</b></div></div>` : ''}
     ${note ? careCard(note) : ''}</section>`

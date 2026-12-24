@@ -19,9 +19,8 @@ const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday
 const spanZh = (p) => ({ today: '今天', day: p.day, span: `近 ${p.n} 天`, all: '全部时间' })[p.who]
 const spanEn = (p) => ({ today: 'Today', day: p.day, span: `The last ${p.n} days`, all: 'All time' })[p.who]
 const subjectZh = (p) => spanZh(p) + (p.who === 'day' ? ' ' : '') // 日期和汉字之间空一格
-const oneDay = (p) => p.who === 'today' || p.who === 'day'
-const refZh = (p) => (oneDay(p) ? '平时' : '上一段')
-const refEn = (p) => (oneDay(p) ? 'your daily average' : `the ${p.n} days before`)
+const refZh = (p) => ({ today: '平时这个时候', day: '平时' })[p.who] || '上一段'
+const refEn = (p) => ({ today: 'your average by this time', day: 'your daily average' })[p.who] || `the ${p.n} days before`
 const beEn = (p) => ({ today: 'is', day: 'was' })[p.who] || 'are'
 
 const zh = {
@@ -192,7 +191,7 @@ const zh = {
     less: (p) => `${subjectZh(p)}比${refZh(p)}少 ${p.pct}%`
   },
   topProject: (machine, proj, pct) => `用得最多的是 ${machine} 上的 ${proj}，占 ${pct}`,
-  base: (p, v) => (oneDay(p) ? `前 7 日日均 ${v}` : `上一个 ${p.n} 天 ${v}`),
+  base: (p, v) => ({ today: `前 7 日到 ${p.time} 平均 ${v}`, day: `前 7 日日均 ${v}` })[p.who] || `上一个 ${p.n} 天 ${v}`,
   listPrice: '按标价估算',
   unpricedNote: (n) => `${n} 个模型没有价格，没算进费用`,
   noUse: '没有用量',
@@ -551,7 +550,7 @@ const en = {
     less: (p) => `${spanEn(p)} ${beEn(p)} ${p.pct}% below ${refEn(p)}`
   },
   topProject: (machine, proj, pct) => `Most of it went to ${proj} on ${machine} (${pct})`,
-  base: (p, v) => (oneDay(p) ? `Daily average, 7 days before: ${v}` : `Previous ${p.n} days: ${v}`),
+  base: (p, v) => ({ today: `7-day average by ${p.time}: ${v}`, day: `Daily average, 7 days before: ${v}` })[p.who] || `Previous ${p.n} days: ${v}`,
   listPrice: 'at list prices',
   unpricedNote: (n) => `${s(n, 'model')} without a price, not in the cost`,
   noUse: 'No usage',

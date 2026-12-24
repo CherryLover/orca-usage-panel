@@ -70,7 +70,7 @@ function priceRow(R, r) {
       : p.via ? `<span class="warn">${L.borrowed(source(p), esc(p.via))}</span>` : `<span class="muted">${source(p)}</span>`
   const cw = p ? (p.cw5 !== null && p.cw5 !== undefined ? `${priceText(p.cw5)} / ${priceText(p.cw1h)}` : '—') : '—'
   return `<tr><td><div>${label}</div><div class="sub">${src}</div></td><td class="num">${p ? priceText(p.in) : '—'}</td><td class="num">${p ? priceText(p.out) : '—'}</td>
-    <td class="num">${p ? priceText(p.cr) : '—'}</td><td class="num">${cw}</td><td><button class="pen" data-act="edit" data-v="${esc(r.model)}" aria-label="${L.editPrice(label)}">✎</button></td></tr>`
+    <td class="num">${p ? priceText(p.cr) : '—'}</td><td class="num cw">${cw}</td><td><button class="pen" data-act="edit" data-v="${esc(r.model)}" aria-label="${L.editPrice(label)}">✎</button></td></tr>`
 }
 
 function editForm(R, S) {
