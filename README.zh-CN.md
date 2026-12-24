@@ -142,7 +142,7 @@ Orca 数据目录 `<orcaUserData>` 是 macOS 的 `~/Library/Application Support/
 | `<orcaUserData>/bot-work.sqlite`、`<orcaUserData>/orchestration.db` | 把 Bot 派出的会话归到 Bot 名下 |
 | `<orcaUserData>/agy-sessions/*/conversations/*.db` | Orca 里 Antigravity 会话的用量 |
 
-远程设备的名单来自 `orca environment list --json`，不直接读 `orca-environments.json`。
+远程设备的名单来自 `orca host list --include-wsl --json`（旧版 Orca 回退到 `orca environment list --json`），不直接读 `orca-environments.json`。
 
 **Agent 的会话记录（只读）**
 
@@ -187,7 +187,8 @@ Orca 会话记录里登记的其他账号目录，也按同样的结构读取。
 
 | 命令 | 在哪台机器 | 留下什么 |
 | --- | --- | --- |
-| `orca environment list --json` | 本机 | 配对设备的名字 |
+| `orca host list --include-wsl --json`（回退：`orca environment list --json`） | 本机 | 配对设备与 WSL 实例的名字、ID 和平台 |
+| `orca terminal create/send/read/close --environment` | 本机 | 在已开启的远程设备后台终端里运行采集脚本（Windows 上使用 `--shell powershell.exe` 并通过 `terminal send` 分片上传）并读回 gzip+base64 结果 |
 | `orca status --json` | 本机 | Orca 的版本号，点「反馈」时预填 |
 | `orca account list --json` | 本机和已开启的远程设备 | 每个来源的名字、状态、失败代号、读取时间，以及每个额度窗口的名字、已用百分比、时长、重置时间。返回里还有账号邮箱和 ID，在那台机器上就丢掉，不传回、不存、不写日志。不带刷新参数，不读登录凭据。 |
 | `zstd -dcq` | 本机和已开启的远程设备，只在那台的 Node 自己解不开压缩过的会话时：低于 22.15，或者自带的 zstd 没通过插件的自检（22.18、24.11 上见过，24.22.1 起正常） | 什么都不留；直接解到内存，不写解开后的文件 |
@@ -211,7 +212,7 @@ Orca 会话记录里登记的其他账号目录，也按同样的结构读取。
 | 路径 | 在哪台机器 | 说明 |
 | --- | --- | --- |
 | `~/.cache/orca-usage-panel/collect-v1.json` | 本机和已开启的远程设备 | 增量读取的缓存（写入时短暂出现 `.tmp`） |
-| `~/.cache/orca-usage-panel/collector-<hash>.cjs` | 已开启的远程设备 | 采集脚本，内容就是仓库里的 [`src/worker/collector.cjs`](src/worker/collector.cjs) |
+| `~/.cache/orca-usage-panel/collector-<hash>.cjs` | 已开启的远程设备 | 采集脚本，内容就是仓库里的 [`src/worker/collector.cjs`](src/worker/collector.cjs)（Windows 首次上传时短暂出现 `.b64`） |
 | `~/.cache/orca-usage-panel/out-<nonce>.txt` | 已开启的远程设备 | 待读回的结果，最后一页读完就删 |
 | `<系统临时目录>/oup-*` | 本机和已开启的远程设备 | SQLite 库的只读快照副本，用完就删 |
 | `<系统临时目录>/oup-share-*/usage.png` | 本机 | 正要放进剪贴板的分享图，放完就删 |

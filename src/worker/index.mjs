@@ -41,10 +41,10 @@ const DEFAULTS = {
   orcaVersion: async () => (await cliRun(['status'])).runtime.appVersion,
   latestTag: () => latestTag(),
   collectLocal: (tz) => collect({ tz }),
-  async collectEnv(envId, tz) {
+  async collectEnv(envId, tz, platform) {
     const wt = await firstWorktree(envId)
     if (!wt) { const e = new Error('no-workspace'); e.code = 'no-workspace'; throw e }
-    return collectRemote(cliTransport(envId, wt), { tz })
+    return collectRemote(cliTransport(envId, wt, { platform }), { tz, platform })
   }
 }
 
@@ -92,9 +92,10 @@ export function start(orca, deps = DEFAULTS) {
     const saved = {}
     let quota = (await store.get('quota')) || {}
     for (const m of state.machines) {
-      if (!m.summary) { saved[m.id] = { name: m.name }; continue } // 没读到过的也记个名字：下次启动时设备的顺序和颜色不变
+      const meta = { name: m.name, ...(m.platform ? { platform: m.platform } : {}), ...(m.wsl ? { wsl: true } : {}), ...(m.server ? { server: m.server } : {}) }
+      if (!m.summary) { saved[m.id] = meta; continue } // 没读到过的也记个名字：下次启动时设备的顺序和颜色不变
       const kept = await keepHistory(m)
-      saved[m.id] = { summary: kept ? { ...m.summary, cells: [], projects: [] } : m.summary, syncedAt: m.syncedAt, name: m.name }
+      saved[m.id] = { summary: kept ? { ...m.summary, cells: [], projects: [] } : m.summary, syncedAt: m.syncedAt, ...meta }
       quota = mergeQuota(quota, m.id, m.summary.quota)
     }
     await store.set('machines', saved)
@@ -128,7 +129,7 @@ export function start(orca, deps = DEFAULTS) {
     m.status = 'syncing'
     progress()
     try {
-      m.summary = m.kind === 'local' ? await deps.collectLocal(tz) : await deps.collectEnv(m.envId, tz)
+      m.summary = m.kind === 'local' ? await deps.collectLocal(tz) : await deps.collectEnv(m.envId, tz, m.platform)
       m.syncedAt = Date.now()
       m.status = 'ok'
       m.error = null
@@ -148,7 +149,16 @@ export function start(orca, deps = DEFAULTS) {
       if (!only) await loadMachines()
       const excluded = await excludedNow()
       const targets = state.machines.filter((m) => (!only || m.id === only) && !excluded[`m:${m.id}`])
-      await Promise.all(targets.map(syncOne))
+      const locals = targets.filter((m) => m.kind === 'local')
+      const remotes = targets.filter((m) => m.kind !== 'local')
+      const runRemotes = async () => {
+        const q = [...remotes]
+        const workers = Array.from({ length: Math.min(3, q.length) }, async () => {
+          while (q.length && !state.stopped) await syncOne(q.shift())
+        })
+        await Promise.all(workers)
+      }
+      await Promise.all([...locals.map(syncOne), runRemotes()])
       state.syncedAt = Date.now()
       await persist()
       if (!only) firstRound()
@@ -215,11 +225,20 @@ export function start(orca, deps = DEFAULTS) {
       const usd = per.reduce((a, x) => a + x.usd, 0)
       if (!tok && !state.fresh) return // 还没读完，别先报一个 0
       const lines = per.sort((a, b) => b.tok - a.tok).map((x) => `${x.name}  ${short(x.tok)}${tok ? `  ${Math.round((x.tok / tok) * 100)}%` : ''}${x.status === 'error' ? `  ${W.barStale}` : ''}`)
+      const allLines = [W.barTip(short(tok), `$${usd.toFixed(2)}`), ...lines]
+      let tooltip = ''
+      for (let i = 0; i < allLines.length; i++) {
+        const next = tooltip ? `${tooltip}\n${allLines[i]}` : allLines[i]
+        const left = allLines.length - i - 1
+        const more = left > 0 ? `\n+${left}` : ''
+        if (next.length + more.length <= 256) tooltip = next
+        else { if (tooltip) tooltip += `\n+${allLines.length - i}`; break }
+      }
       await orca.host.call('statusBar.update', {
         id: STATUS_ID,
         text: W.barToday(unit === 'usd' ? `≈$${Math.round(usd)}` : short(tok)),
         tone: per.some((x) => x.status === 'error') ? 'warning' : 'neutral',
-        tooltip: [W.barTip(short(tok), `$${usd.toFixed(2)}`), ...lines].join('\n')
+        tooltip: tooltip.slice(0, 256)
       })
     } catch (e) {
       orca.log(`Status bar update failed: ${e.message}`)
@@ -312,7 +331,7 @@ function manifestVersion() {
 }
 
 const userName = () => { try { return userInfo().username.slice(0, NAME_MAX) } catch { return '' } }
-const remembered = (saved) => [localMachine(), ...Object.entries(saved).filter(([id]) => id.startsWith('env:')).map(([id, m]) => ({ id, name: m.name, kind: 'remote', envId: id.slice(4) }))]
+const remembered = (saved) => [localMachine(), ...Object.entries(saved).filter(([id]) => id.startsWith('env:')).map(([id, m]) => ({ id, name: m.name, kind: 'remote', envId: id.slice(4), ...(m.platform ? { platform: m.platform } : {}), ...(m.wsl ? { wsl: true } : {}), ...(m.server ? { server: m.server } : {}) }))]
 
 function short(n) {
   if (n >= 1e9) return `${(n / 1e9).toFixed(n >= 1e10 ? 1 : 2).replace(/\.?0+$/, '')}B`

@@ -87,9 +87,33 @@ test('问不到环境列表：沿用存下的设备和数据', async () => {
   await t.worker.stop()
 })
 
-test('设备名单来自 `orca environment list`', async () => {
+test('设备名单优先来自 `orca host list --include-wsl`，包含 WSL 实例', async () => {
   const seen = []
-  const list = await discoverMachines(async (args) => { seen.push(args.join(' ')); return { environments: [{ id: 'x', name: '工作机', endpoints: [] }] } })
-  assert.deepEqual(seen, ['environment list'])
-  assert.deepEqual(list[1], { id: 'env:x', name: '工作机', kind: 'remote', envId: 'x' })
+  const list = await discoverMachines(async (args) => {
+    seen.push(args.join(' '))
+    return {
+      hosts: [
+        { kind: 'local', id: 'local', name: 'this machine', platform: 'darwin' },
+        { kind: 'ssh', id: 'ssh-1', name: 'github.com' },
+        { kind: 'environment', id: 'x', name: '工作机', platform: 'win32' },
+        { kind: 'wsl', id: 'relayed-wsl:x:wsl%3Aubuntu', name: 'Ubuntu on 工作机', platform: 'linux', server: '工作机' }
+      ]
+    }
+  })
+  assert.deepEqual(seen, ['host list --include-wsl'])
+  assert.deepEqual(list.slice(1), [
+    { id: 'env:x', name: '工作机', kind: 'remote', envId: 'x', platform: 'win32' },
+    { id: 'env:relayed-wsl:x:wsl%3Aubuntu', name: 'Ubuntu on 工作机', kind: 'remote', envId: 'relayed-wsl:x:wsl%3Aubuntu', platform: 'linux', wsl: true, server: '工作机' }
+  ])
+})
+
+test('旧版 Orca 问不到 host list 时回退到 `orca environment list`', async () => {
+  const seen = []
+  const list = await discoverMachines(async (args) => {
+    seen.push(args.join(' '))
+    if (args[0] === 'host') throw new Error('unknown command')
+    return { environments: [{ id: 'x', name: '工作机', hostPlatform: 'linux', endpoints: [] }] }
+  })
+  assert.deepEqual(seen, ['host list --include-wsl', 'environment list'])
+  assert.deepEqual(list[1], { id: 'env:x', name: '工作机', kind: 'remote', envId: 'x', platform: 'linux' })
 })

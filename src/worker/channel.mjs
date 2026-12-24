@@ -17,6 +17,8 @@ import { cliRun } from '../collect/orca-cli.mjs'
 const TAG = '@@OUP'
 const POLL_MS = 1000
 const TIMEOUT_MS = 180_000
+const WIN_CHUNK = 1200
+const WIN_UNZIP = '$r=[Convert]::FromBase64String(([IO.File]::ReadAllText($b) -replace \'[^A-Za-z0-9+/=]\',\'\'));$ms=[IO.MemoryStream]::new($r);$gz=[IO.Compression.GzipStream]::new($ms,[IO.Compression.CompressionMode]::Decompress);$o=[IO.File]::Create($f);$gz.CopyTo($o);$o.Dispose();$gz.Dispose();$ms.Dispose();Remove-Item -Force $b'
 
 // 采集脚本以明文提交（collector.cjs，由 scripts/build.mjs 打包）；要送去远程时才压缩
 let collector = null
@@ -44,16 +46,32 @@ function runScript(nonce, tz) {
 const pageScript = (nonce, k) => script(nonce, `"$N" "$F" page ${nonce} ${k}`)
 export const typed = (sh) => `printf %s ${Buffer.from(sh).toString('base64')} | base64 -d | sh`
 
+function winRunCmd(nonce, tz) {
+  const h = loadCollector().hash
+  const safeTz = tz.replace(/[^\w/+-]/g, '')
+  return `Remove-Module PSReadLine -ErrorAction SilentlyContinue;$d=Join-Path $HOME '.cache\\orca-usage-panel';$f=Join-Path $d 'collector-${h}.cjs';$n=(Get-Command node -ErrorAction SilentlyContinue).Source;if(-not $n){Write-Output ('@@'+'OUP ${nonce} ERROR no-node')}elseif(Test-Path $f){& $n $f run ${nonce} '${safeTz}'}else{New-Item -ItemType Directory -Force -Path $d|Out-Null;Write-Output ('@@'+'OUP ${nonce} NEED')}`
+}
+
+function winPageCmd(nonce, k) {
+  const h = loadCollector().hash
+  return `$d=Join-Path $HOME '.cache\\orca-usage-panel';$f=Join-Path $d 'collector-${h}.cjs';$n=(Get-Command node -ErrorAction SilentlyContinue).Source;if(-not $n){Write-Output ('@@'+'OUP ${nonce} ERROR no-node')}else{& $n $f page ${nonce} ${k}}`
+}
+
 // ---- 在终端输出里找第 k 页；没打印完返回 null ----
 export function parsePage(lines, nonce, k) {
-  const err = lines.find((l) => l.startsWith(`${TAG} ${nonce} ERROR`))
+  const clean = lines.map((l) => l.trim())
+  const err = clean.find((l) => l.startsWith(`${TAG} ${nonce} ERROR`))
   if (err) throw new Error(err.slice(`${TAG} ${nonce} ERROR `.length).trim() || 'collect-failed')
-  const begin = lines.findIndex((l) => l.startsWith(`${TAG} ${nonce} BEGIN ${k} `))
-  const end = lines.findIndex((l) => l.startsWith(`${TAG} ${nonce} END ${k}`))
+  const begin = clean.findIndex((l) => l.startsWith(`${TAG} ${nonce} BEGIN ${k} `))
+  const end = clean.findIndex((l) => l.startsWith(`${TAG} ${nonce} END ${k}`))
   if (begin < 0 || end < begin) return null
-  const pages = Number(lines[begin].trim().split(/\s+/)[4]) || 1
+  const pages = Number(clean[begin].split(/\s+/)[4]) || 1
   // 终端可能把长行折成几行：只留 base64 字符再拼起来
-  return { pages, text: lines.slice(begin + 1, end).join('').replace(/[^A-Za-z0-9+/=]/g, '') }
+  return { pages, text: clean.slice(begin + 1, end).join('').replace(/[^A-Za-z0-9+/=]/g, '') }
+}
+
+function parseNeed(lines, nonce) {
+  return lines.some((l) => l.trim() === `${TAG} ${nonce} NEED`)
 }
 
 export function decode(text) {
@@ -63,13 +81,28 @@ export function decode(text) {
 // ============================================================================
 //  传输：Orca CLI（真用）/ 任意实现了 create·read·close 的对象（测试用）
 // ============================================================================
-export function cliTransport(envId, worktreeId) {
+export function cliTransport(envId, worktreeId, { platform } = {}) {
   const env = ['--environment', envId]
   const cursors = {}
   return {
     async create(command) {
-      const r = await cliRun(['terminal', 'create', ...env, '--worktree', `id:${worktreeId}`, '--title', 'Usage collector', '--command', command])
+      const shell = platform === 'win32' ? ['--shell', 'powershell.exe'] : []
+      const r = await cliRun(['terminal', 'create', ...env, '--worktree', `id:${worktreeId}`, ...shell, '--title', 'Usage collector', '--command', command])
       return r.terminal.handle
+    },
+    async send(handle, text) {
+      let retry = []
+      for (let attempt = 0; ; attempt++) {
+        try {
+          await cliRun(['terminal', 'send', ...env, '--terminal', handle, '--text', text, '--enter', ...retry])
+          return
+        } catch (e) {
+          if (attempt >= 2 || !/Could not connect/i.test(e.message)) throw e
+          const m = e.message.match(/--retry-request\s+([0-9a-f-]+)/i)
+          if (m) retry = ['--retry-request', m[1]]
+          await sleep(800 * (attempt + 1))
+        }
+      }
     },
     // 不带游标的读取最多给 ~500 行尾巴；从 0 开始按游标往后读，读到的行不重叠，攒起来就是全部输出
     async read(handle) {
@@ -94,15 +127,31 @@ export async function firstWorktree(envId) {
   return ws.length ? ws[0].id : null
 }
 
-async function runInTerminal(t, sh, nonce, k, signal) {
-  const handle = await t.create(typed(sh))
+async function uploadAndRunWin(t, handle, nonce, tz) {
+  const { hash, b64 } = loadCollector()
+  const safeTz = tz.replace(/[^\w/+-]/g, '')
+  await t.send(handle, `$b=Join-Path $d 'collector-${hash}.cjs.b64';[IO.File]::WriteAllText($b,'')`)
+  for (let i = 0; i < b64.length; i += WIN_CHUNK) {
+    await t.send(handle, `[IO.File]::AppendAllText($b,'${b64.slice(i, i + WIN_CHUNK)}')`)
+  }
+  await t.send(handle, `try{${WIN_UNZIP};& $n $f run ${nonce} '${safeTz}'}catch{Write-Output ('@@'+'OUP ${nonce} ERROR upload-failed')}`)
+}
+
+async function runInTerminal(t, command, nonce, k, { signal, onNeed } = {}) {
+  const handle = await t.create(command)
+  let uploaded = false
   try {
     const until = Date.now() + TIMEOUT_MS
     while (Date.now() < until) {
       if (signal && signal.aborted) throw new Error('cancelled')
       await sleep(POLL_MS)
-      const page = parsePage(await t.read(handle), nonce, k)
+      const lines = await t.read(handle)
+      const page = parsePage(lines, nonce, k)
       if (page) return page
+      if (onNeed && !uploaded && parseNeed(lines, nonce)) {
+        uploaded = true
+        await onNeed(handle)
+      }
     }
     throw new Error('timeout')
   } finally {
@@ -110,11 +159,20 @@ async function runInTerminal(t, sh, nonce, k, signal) {
   }
 }
 
-export async function collectRemote(transport, { tz, signal } = {}) {
+export async function collectRemote(transport, { tz, signal, platform } = {}) {
   const nonce = randomBytes(6).toString('hex')
-  const first = await runInTerminal(transport, runScript(nonce, tz), nonce, 0, signal)
+  if (platform === 'win32') {
+    const first = await runInTerminal(transport, winRunCmd(nonce, tz), nonce, 0, {
+      signal,
+      onNeed: (handle) => uploadAndRunWin(transport, handle, nonce, tz)
+    })
+    let text = first.text
+    for (let k = 1; k < first.pages; k++) text += (await runInTerminal(transport, winPageCmd(nonce, k), nonce, k, { signal })).text
+    return decode(text)
+  }
+  const first = await runInTerminal(transport, typed(runScript(nonce, tz)), nonce, 0, { signal })
   let text = first.text
-  for (let k = 1; k < first.pages; k++) text += (await runInTerminal(transport, pageScript(nonce, k), nonce, k, signal)).text
+  for (let k = 1; k < first.pages; k++) text += (await runInTerminal(transport, typed(pageScript(nonce, k)), nonce, k, { signal })).text
   return decode(text)
 }
 

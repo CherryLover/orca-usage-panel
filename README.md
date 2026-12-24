@@ -143,7 +143,7 @@ This applies to this computer, and to a remote machine only after you turn it on
 | `<orcaUserData>/bot-work.sqlite`, `<orcaUserData>/orchestration.db` | Matching sessions to the bot that started them |
 | `<orcaUserData>/agy-sessions/*/conversations/*.db` | Usage of Antigravity sessions in Orca |
 
-The list of remote machines comes from `orca environment list --json`; `orca-environments.json` is not read directly.
+The list of remote machines comes from `orca host list --include-wsl --json` (falling back to `orca environment list --json` on older Orca versions); `orca-environments.json` is not read directly.
 
 **Agent transcripts (read-only)**
 
@@ -188,7 +188,8 @@ To tell you when a tool is left out of the numbers, the plugin lists these folde
 
 | Command | Where | What is kept |
 | --- | --- | --- |
-| `orca environment list --json` | This computer | Names of paired machines |
+| `orca host list --include-wsl --json` (fallback: `orca environment list --json`) | This computer | Names, ids and platforms of paired machines and relayed WSL instances |
+| `orca terminal create/send/read/close --environment` | This computer | Runs the collector script in a background terminal on remote machines you turned on (`--shell powershell.exe` and chunked `terminal send` on Windows) and reads back the gzip+base64 result |
 | `orca status --json` | This computer | Orca's version, filled in when you click **Feedback** |
 | `orca account list --json` | This computer and remote machines you turned on | For each provider: name, status, failure code, time of the reading, and for each limit window its name, percentage used, length and reset time. The output also contains account emails and IDs. They are dropped on that machine: never sent back, stored or logged. No refresh option is used and no credentials are read. |
 | `zstd -dcq` | This computer and remote machines you turned on, only when their Node can't unpack compressed sessions itself: it is older than 22.15, or its built-in zstd fails the plugin's self-check (seen on 22.18 and 24.11; fine from 24.22.1) | Nothing; it unpacks to memory, and no unpacked copy is written |
@@ -212,7 +213,7 @@ The computer's user name is read as the default name on share pictures. It stays
 | Path | Where | Notes |
 | --- | --- | --- |
 | `~/.cache/orca-usage-panel/collect-v1.json` | This computer and remote machines you turned on | Cache for incremental reads (a `.tmp` appears briefly while writing) |
-| `~/.cache/orca-usage-panel/collector-<hash>.cjs` | Remote machines you turned on | The collector script, identical to [`src/worker/collector.cjs`](src/worker/collector.cjs) |
+| `~/.cache/orca-usage-panel/collector-<hash>.cjs` | Remote machines you turned on | The collector script, identical to [`src/worker/collector.cjs`](src/worker/collector.cjs) (a `.b64` file appears briefly while uploading on Windows) |
 | `~/.cache/orca-usage-panel/out-<nonce>.txt` | Remote machines you turned on | The result waiting to be read; deleted after the last page |
 | `<system temp folder>/oup-*` | This computer and remote machines you turned on | Read-only snapshot copies of SQLite databases; deleted after use |
 | `<system temp folder>/oup-share-*/usage.png` | This computer | The share picture on its way to the clipboard; deleted right after |

@@ -6,8 +6,9 @@
 // ============================================================================
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
-const root = new URL('../', import.meta.url).pathname
+const root = fileURLToPath(new URL('../', import.meta.url))
 const out = process.argv[2] ? process.argv[2].replace(/\/?$/, '/') : root // 测试时构建到别处，和提交的产物比对
 const read = (p) => readFileSync(root + p, 'utf8')
 
