@@ -2,7 +2,7 @@
 //  内置价格快照：网络全挂时的最后兜底。取自各家官网（USD / 百万 Token）
 //  只放常见模型；别的模型靠联网拉取，或在面板里手动填
 // ============================================================================
-export const SNAPSHOT_DATE = '2026-12-20'
+export const SNAPSHOT_DATE = '2026-12-24'
 
 export const SNAPSHOT = {
   'claude-fable-5-2': { in: 8, out: 40, cr: 0.2, cw5: 10, cw1h: 16 },
@@ -25,5 +25,10 @@ export const SNAPSHOT = {
   // DeepSeek：2026-12-23 取自 api-docs.deepseek.com，高峰价；旧名 v4-flash 官方按 Flash 计费
   'deepseek-flash': { in: 0.3, out: 1.2, cr: 0.006, cw5: null, cw1h: null },
   'deepseek-v4-flash': { in: 0.3, out: 1.2, cr: 0.006, cw5: null, cw1h: null },
-  'deepseek-v4-pro': { in: 1.32, out: 3.96, cr: 0.044, cw5: null, cw1h: null }
+  'deepseek-v4-pro': { in: 1.32, out: 3.96, cr: 0.044, cw5: null, cw1h: null },
+  // MiniMax：2026-12-24 取自 platform.minimax.io 价格总览，标准价
+  'minimax-m4': { in: 0.8, out: 3.1, cr: 0.05, cw5: null, cw1h: null },
+  'minimax-m3.1-flash': { in: 0.15, out: 0.6, cr: 0.015, cw5: null, cw1h: null },
+  // OpenCode 限时免费模型
+  'deepseek-v4.1-flash-free': { in: 0, out: 0, cr: 0, cw5: null, cw1h: null }
 }

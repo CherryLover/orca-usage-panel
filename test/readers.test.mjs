@@ -192,6 +192,15 @@ test('DeepSeek 价格页：取高峰价，旧名按 Flash 计费；和内置快�
   assert.deepEqual([o['gpt-x'].cw5, o['gpt-y'].cw5], [2.5, null])
 })
 
+test('内置快照：MiniMax 和 OpenCode 免费模型的缺失价格', async () => {
+  const price = await createPriceBook({ get: async () => undefined, set: async () => {} }).resolver()
+  for (const [model, want] of [['MiniMax-M4', [0.8, 3.1, 0.05]], ['MiniMax-M3.1-Flash', [0.15, 0.6, 0.015]], ['opencode/deepseek-v4.1-flash-free', [0, 0, 0]]]) {
+    const p = price(model)
+    assert.equal(p.src, 'snapshot', model)
+    assert.deepEqual([p.in, p.out, p.cr], want, model)
+  }
+})
+
 test('升级后多出来的价格来源马上拉一次，官方价压过第三方转售价；拉失败的不反复重试', async () => {
   const third = { 'deepseek-flash': { in: 0.4, out: 1.6, cr: 0.01 } }
   const saved = { 'prices.fetched': { at: Date.now(), tables: { anthropic: {}, openai: {}, google: {}, litellm: third, modelsdev: {} }, errors: {} } }
