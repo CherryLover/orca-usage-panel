@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://cherrylover.github.io/orca-usage-panel/sitemap.xml
