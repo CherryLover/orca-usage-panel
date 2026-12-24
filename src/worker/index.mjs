@@ -161,7 +161,7 @@ export function start(orca, deps = DEFAULTS) {
     } finally {
       state.syncing = false
       progress()
-      if (changed) orca.panels.post('usage.changed', { at: state.syncedAt })
+      try { if (changed) orca.panels.post('usage.changed', { at: state.syncedAt }) } catch { /* 没有打开的面板 */ }
     }
     // 同步途中新开启的设备，接着读
     const [next] = state.queued

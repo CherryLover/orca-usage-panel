@@ -136,3 +136,19 @@ test('同步结束顺序：先置 syncing=false 并推送 sync.progress，再发
   assert.ok(lastProgressIdx >= 0 && lastChangedIdx > lastProgressIdx)
   await t.worker.stop()
 })
+
+test('同步结束时推送失败，不会变成没人接的异常，下一轮照常', async () => {
+  const lost = []
+  const onLost = (e) => lost.push(e)
+  process.on('unhandledRejection', onLost)
+  let broken = true
+  const t = setup({ onPost: (e) => { if (e === 'usage.changed' && broken) throw new Error('no panel') } })
+  await until(async () => (await t.get()).fresh && !(await t.get()).syncing)
+  broken = false
+  const before = t.posts.length
+  assert.deepEqual(await t.handlers['usage.refresh'](), { started: true })
+  await until(() => t.posts.slice(before).includes('usage.changed'))
+  process.off('unhandledRejection', onLost)
+  assert.deepEqual(lost, [])
+  await t.worker.stop()
+})
