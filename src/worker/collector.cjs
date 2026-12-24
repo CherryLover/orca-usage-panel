@@ -25,13 +25,13 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 // src/collect/cli.mjs
 var import_node_fs10 = require("node:fs");
 var import_node_os4 = require("node:os");
-var import_node_path13 = require("node:path");
+var import_node_path14 = require("node:path");
 var import_node_zlib = require("node:zlib");
 
 // src/collect/main.mjs
 var import_node_fs9 = require("node:fs");
 var import_node_os3 = require("node:os");
-var import_node_path12 = require("node:path");
+var import_node_path13 = require("node:path");
 
 // src/shared/cost.js
 var totalOf = (v) => v[0] + v[1] + v[2] + v[3] + v[4];
@@ -770,9 +770,55 @@ function settle(sessions) {
   }
 }
 
+// src/collect/readers/hermes.mjs
+var import_node_path9 = require("node:path");
+var KINDS = ["input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens"];
+var MAIN = ["", "voice_chat"];
+var hermes_default = {
+  id: "hermes",
+  mode: "file",
+  defaultHomes: (home) => [process.env.HERMES_HOME, (0, import_node_path9.join)(home, ".hermes"), process.env.LOCALAPPDATA && (0, import_node_path9.join)(process.env.LOCALAPPDATA, "hermes")],
+  files: (root) => [root, ...subdirs((0, import_node_path9.join)(root, "profiles"))].map((d) => (0, import_node_path9.join)(d, "state.db")).filter(stat),
+  stamp: walStamp,
+  read: (path) => withSnapshot(path, readAll)
+};
+function readAll(db) {
+  const columns = (table) => new Set(db.prepare(`pragma table_info(${table})`).all().map((c) => c.name));
+  const has = columns("sessions");
+  if (!has.size && !db.prepare("select count(*) as n from sqlite_master").get().n) return [];
+  if (!KINDS.every((k) => has.has(k))) throw new Error("unknown schema");
+  const pick = (name) => has.has(name) ? `s.${name}` : "null";
+  const rows = db.prepare(`select s.id, s.model, s.parent_session_id as parent, s.started_at as started, ${pick("title")} as title, ${pick("cwd")} as cwd, ${KINDS.map((k) => `s.${k}`).join(", ")},
+      (select min(timestamp) from messages m where m.session_id = s.id and m.role = 'assistant') as first,
+      (select substr(content, 1, 400) from messages m where m.session_id = s.id and m.role = 'user' order by m.id limit 1) as said
+    from sessions s`).all();
+  const used = usageRows(db, columns("session_model_usage"));
+  return rows.map((s) => session(s, used.get(s.id) || [])).filter((st) => st.entries.length);
+}
+function usageRows(db, has) {
+  const map = /* @__PURE__ */ new Map();
+  if (!has.size) return map;
+  const task = has.has("task") ? "coalesce(task, '')" : "''";
+  const sql = `select session_id as sid, model, ${task} as task, min(first_seen) as first, ${KINDS.map((k) => `sum(${k}) as ${k}`).join(", ")} from session_model_usage group by 1, 2, 3`;
+  for (const r of db.prepare(sql).all()) map.set(r.sid, [...map.get(r.sid) || [], r]);
+  return map;
+}
+var kinds = (r) => KINDS.map((k) => num(r[k]));
+function session(s, used) {
+  const start = Number(s.first || s.started);
+  const st = { sid: s.id, at: Number(s.started) * 1e3, proj: s.cwd || null, title: firstLine(s.title) || firstLine(s.said), main: !s.parent, parent: s.parent || null, entries: [] };
+  const add2 = (model, task, at, v) => {
+    if (v.some(Boolean)) st.entries.push([`hermes:${s.id}|${model}|${task}`, Math.round(at * 1e3), model, ...v, 0]);
+  };
+  for (const r of used) add2(r.model || "?", r.task, Math.max(start, Number(r.first) || 0), kinds(r));
+  const seen = used.filter((r) => MAIN.includes(r.task)).map(kinds);
+  add2(s.model || "?", "rest", start, kinds(s).map((v, i) => Math.max(0, v - seen.reduce((n, r) => n + r[i], 0))));
+  return st;
+}
+
 // src/collect/readers/opencode.mjs
 var import_node_fs7 = require("node:fs");
-var import_node_path9 = require("node:path");
+var import_node_path10 = require("node:path");
 var DB = /^opencode(-[\w.-]*)?\.db$/;
 var DEFAULT_TITLE = /^(New|Child) session - \d{4}-/;
 var opencode_default = {
@@ -782,30 +828,30 @@ var opencode_default = {
   mode: "file",
   // OPENCODE_DB 可以把库指到别处；Orca 里加的 OpenCode 账号各有一份数据目录
   defaultHomes: (home, orcaDirs2 = []) => {
-    const data = [process.env.XDG_DATA_HOME, (0, import_node_path9.join)(home, ".local", "share")].filter(Boolean).map((d) => (0, import_node_path9.join)(d, "opencode"));
-    const accounts = orcaDirs2.flatMap((d) => subdirs((0, import_node_path9.join)(d, "managed-data-accounts", "opencode"))).map((d) => (0, import_node_path9.join)(d, "data", "opencode"));
+    const data = [process.env.XDG_DATA_HOME, (0, import_node_path10.join)(home, ".local", "share")].filter(Boolean).map((d) => (0, import_node_path10.join)(d, "opencode"));
+    const accounts = orcaDirs2.flatMap((d) => subdirs((0, import_node_path10.join)(d, "managed-data-accounts", "opencode"))).map((d) => (0, import_node_path10.join)(d, "data", "opencode"));
     return [...data, ...accounts, customDb(data[0])];
   },
   files: databases,
   stamp: walStamp,
   // 新写的先进 -wal，主文件的大小和时间都不变
-  read: (path) => withSnapshot(path, readAll),
+  read: (path) => withSnapshot(path, readAll2),
   settle: settle2
 };
 function customDb(data) {
   const file = (process.env.OPENCODE_DB || "").trim();
   if (!file || file === ":memory:") return null;
-  return (0, import_node_path9.isAbsolute)(file) ? file : (0, import_node_path9.resolve)(data, file);
+  return (0, import_node_path10.isAbsolute)(file) ? file : (0, import_node_path10.resolve)(data, file);
 }
 function databases(root) {
   try {
     if ((0, import_node_fs7.statSync)(root).isFile()) return [root];
-    return (0, import_node_fs7.readdirSync)(root).filter((n) => DB.test(n)).sort().map((n) => (0, import_node_path9.join)(root, n));
+    return (0, import_node_fs7.readdirSync)(root).filter((n) => DB.test(n)).sort().map((n) => (0, import_node_path10.join)(root, n));
   } catch {
     return [];
   }
 }
-function readAll(db) {
+function readAll2(db) {
   const columns = (table) => new Set(db.prepare(`pragma table_info(${table})`).all().map((c) => c.name));
   const has = Object.fromEntries(["session_v2", "session", "session_message", "message"].map((t) => [t, columns(t)]));
   if (!has.session_message.size && !has.message.size) {
@@ -881,11 +927,11 @@ function settle2(sessions) {
 }
 
 // src/collect/readers/pi.mjs
-var import_node_path10 = require("node:path");
+var import_node_path11 = require("node:path");
 var pi_default = {
   id: "pi",
   mode: "lines",
-  defaultHomes: (home) => [(0, import_node_path10.join)(home, ".pi")],
+  defaultHomes: (home) => [(0, import_node_path11.join)(home, ".pi")],
   files: (root) => walk(root, (n) => n.endsWith(".jsonl")),
   parse(lines, st) {
     for (const line of lines) {
@@ -904,15 +950,14 @@ var pi_default = {
 };
 
 // src/collect/readers/index.mjs
-var READERS = Object.fromEntries([claude_default, codex_default, pi_default, antigravity_default, dsh_default, opencode_default, grok_default].map((r) => [r.id, r]));
+var READERS = Object.fromEntries([claude_default, codex_default, pi_default, antigravity_default, dsh_default, opencode_default, grok_default, hermes_default].map((r) => [r.id, r]));
 var ALIAS = Object.fromEntries(Object.values(READERS).flatMap((r) => (r.aliases || []).map((a) => [a, r.id])));
 
 // src/collect/unread.mjs
 var import_node_fs8 = require("node:fs");
-var import_node_path11 = require("node:path");
+var import_node_path12 = require("node:path");
 var JSONL = /\.jsonl$/;
 var RULES = {
-  hermes: [[".hermes", 0, /^state\.db$/], [".hermes/profiles", 1, /\/state\.db$/]],
   kiro: [[".kiro/sessions/cli", 0, /\.json$/], [".kiro/sessions", 2, /\/sess_[^/]+\/session\.json$/]],
   gemini: [[".gemini/tmp", 2, /\/chats\/[^/]+\.jsonl?$/]],
   copilot: [[".copilot/session-state", 3, JSONL]],
@@ -935,7 +980,7 @@ function unreadTools(home, known) {
   const out = {};
   for (const [id, rules] of Object.entries(RULES)) {
     if (known[id]) continue;
-    const last = Math.max(0, ...rules.map(([dir2, depth, like]) => newest((0, import_node_path11.join)(home, dir2), depth, like, "")));
+    const last = Math.max(0, ...rules.map(([dir2, depth, like]) => newest((0, import_node_path12.join)(home, dir2), depth, like, "")));
     if (last) out[id] = last;
   }
   return out;
@@ -951,8 +996,8 @@ function newest(dir2, depth, like, prefix) {
   for (const d of list) {
     const rel = prefix + d.name;
     if (d.isDirectory()) {
-      if (depth > 0) last = Math.max(last, newest((0, import_node_path11.join)(dir2, d.name), depth - 1, like, `${rel}/`));
-    } else if (like.test(rel)) last = Math.max(last, touched((0, import_node_path11.join)(dir2, d.name)));
+      if (depth > 0) last = Math.max(last, newest((0, import_node_path12.join)(dir2, d.name), depth - 1, like, `${rel}/`));
+    } else if (like.test(rel)) last = Math.max(last, touched((0, import_node_path12.join)(dir2, d.name)));
   }
   return last;
 }
@@ -997,7 +1042,7 @@ function bySession(units) {
   return flat;
 }
 function defaultCache(home) {
-  return (0, import_node_path12.join)(home, ".cache", "orca-usage-panel", `collect-v${CACHE_VERSION}.json`);
+  return (0, import_node_path13.join)(home, ".cache", "orca-usage-panel", `collect-v${CACHE_VERSION}.json`);
 }
 function count(records, id) {
   return records.filter((r) => r.provider === id).length;
@@ -1048,7 +1093,7 @@ function saveCache(file, cache, units) {
   const files = {};
   for (const u of units) if (!u.lost || u.keep) files[u.path] = { size: u.size, mtime: u.mtime, wal: u.wal, offset: u.offset, st: u.st };
   try {
-    (0, import_node_fs9.mkdirSync)((0, import_node_path12.dirname)(file), { recursive: true });
+    (0, import_node_fs9.mkdirSync)((0, import_node_path13.dirname)(file), { recursive: true });
     (0, import_node_fs9.writeFileSync)(file + ".tmp", JSON.stringify({ v: CACHE_VERSION, files }));
     (0, import_node_fs9.renameSync)(file + ".tmp", file);
   } catch {
@@ -1063,8 +1108,8 @@ function summarize({ orca, providers, units, tz }) {
   const best = fullest(units);
   const rootOf = parents(units);
   for (const u of [...units].sort((a, b) => (a.st.at || 0) - (b.st.at || 0))) {
-    const sid = rootOf(u.st.sid || (0, import_node_path12.basename)(u.path).replace(/\.\w+$/, ""));
-    const s = session(bySid, u, sid);
+    const sid = rootOf(u.st.sid || (0, import_node_path13.basename)(u.path).replace(/\.\w+$/, ""));
+    const s = session2(bySid, u, sid);
     for (const e of u.st.entries) {
       if (e[0]) {
         if (seen.has(e[0])) continue;
@@ -1137,13 +1182,13 @@ function projectsOf(sessions) {
   for (const s of sessions) for (const [k, v] of s.byModel) add(map, JSON.stringify([k.slice(0, 10), s.p, s.proj, k.slice(11)]), v);
   return [...map].map(([k, v]) => [...JSON.parse(k), ...v]);
 }
-function session(map, u, sid) {
+function session2(map, u, sid) {
   const key = `${u.provider}|${sid}`;
   let s = map.get(key);
   if (!s) map.set(key, s = { p: u.provider, sid, title: null, proj: null, days: {}, models: {}, byModel: /* @__PURE__ */ new Map(), total: 0, last: 0 });
-  const main2 = u.st.main ?? (0, import_node_path12.basename)(u.path).startsWith(sid);
+  const main2 = u.st.main ?? (0, import_node_path13.basename)(u.path).startsWith(sid);
   if (u.st.title && (main2 || !s.title)) s.title = u.st.title;
-  if (u.st.proj && (main2 || !s.proj)) s.proj = (0, import_node_path12.basename)(u.st.proj);
+  if (u.st.proj && (main2 || !s.proj)) s.proj = (0, import_node_path13.basename)(u.st.proj);
   return s;
 }
 function linkOrca(sessions, orca) {
@@ -1178,8 +1223,8 @@ function bucketer(tz) {
 var LINE = 76;
 var PAGE_LINES = 900;
 var TAG = ["@@", "OUP"].join("");
-var dir = (0, import_node_path13.join)((0, import_node_os4.homedir)(), ".cache", "orca-usage-panel");
-var outFile = (nonce) => (0, import_node_path13.join)(dir, `out-${nonce.replace(/[^\w-]/g, "")}.txt`);
+var dir = (0, import_node_path14.join)((0, import_node_os4.homedir)(), ".cache", "orca-usage-panel");
+var outFile = (nonce) => (0, import_node_path14.join)(dir, `out-${nonce.replace(/[^\w-]/g, "")}.txt`);
 function page(nonce, k) {
   const lines = (0, import_node_fs10.readFileSync)(outFile(nonce), "utf8").split("\n");
   const n = Math.max(1, Math.ceil(lines.length / PAGE_LINES));

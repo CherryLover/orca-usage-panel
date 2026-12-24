@@ -12,7 +12,6 @@ import { stat } from './util.mjs'
 // id → [目录, 往下几层, 相对路径要匹配的样子]
 const JSONL = /\.jsonl$/
 const RULES = {
-  hermes: [['.hermes', 0, /^state\.db$/], ['.hermes/profiles', 1, /\/state\.db$/]],
   kiro: [['.kiro/sessions/cli', 0, /\.json$/], ['.kiro/sessions', 2, /\/sess_[^/]+\/session\.json$/]],
   gemini: [['.gemini/tmp', 2, /\/chats\/[^/]+\.jsonl?$/]],
   copilot: [['.copilot/session-state', 3, JSONL]],
