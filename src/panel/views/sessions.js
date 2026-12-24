@@ -44,7 +44,7 @@ function line(R, r) {
   const badge = r.bot ? '<b class="badge bot">BOT</b>' : r.s.name ? '' : `<b class="badge" title="${L.firstMsgTip}">${L.firstMsg}</b>`
   const about = r.bot ? L.botMeta(r.bot.tasks, r.n) : r.s.proj || ''
   const meta = [m.name, about, modelLabel(R, r.s.model)].filter(Boolean).map(esc).join(' · ')
-  return `<div class="sess"><span class="stitle">${badge}<span>${esc(name)}</span></span><span class="num pair"><b>${fmtTok(r.tok)}</b><span class="soft">${fmtUsd(r.usd)}</span></span>
+  return `<div class="sess" data-key="${esc(JSON.stringify([m.id, r.bot ? 'bot' : r.s.p, r.bot ? r.bot.id : r.s.sid]))}"><span class="stitle">${badge}<span>${esc(name)}</span></span><span class="num pair"><b>${fmtTok(r.tok)}</b><span class="soft">${fmtUsd(r.usd)}</span></span>
     <span class="smeta mut"><i class="dot" style="background:${m.color}"></i><span class="cut">${meta}</span></span><span class="num mut last">${md(r.last)}</span></div>`
 }
 
@@ -52,7 +52,7 @@ export function sessionList(R, S, keys, P) {
   const live = liveSessions(R, keys, P)
   const rows = rowsOf(R, S, live)
   const kinds = seg([['all', L.kinds.all], ['sess', L.kinds.sess], ['bot', L.kinds.bot]], S.kind, 'kind')
-  return `<section class="tight"><div class="row-b"><div><h2>${L.sessions}</h2><div class="mut">${L.total(spanName(R, P), rows.length, sortWord(S, S.sortBy))}</div></div>${kinds}</div>
+  return `<section class="tight" data-key="sessions"><div class="row-b"><div><h2>${L.sessions}</h2><div class="mut">${L.total(spanName(R, P), rows.length, sortWord(S, S.sortBy))}</div></div>${kinds}</div>
     ${sortBar(S)}${rows.slice(0, S.more ? MANY : FEW).map((r) => line(R, r)).join('') || `<div class="empty">${live.length ? L.noSessions : L.sessionsGone}</div>`}
     ${rows.length > FEW ? `<button class="more" data-act="more">${S.more ? L.close : L.showMore(rows.length)}</button>` : ''}</section>`
 }

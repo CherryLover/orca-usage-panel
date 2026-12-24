@@ -61,6 +61,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .top .tools { flex: none; }
 .icon { width: 32px; height: 32px; padding: 0; border-radius: 8px; border: 1px solid var(--line); background: transparent; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 18px; transition: background .15s, border-color .15s, color .15s; }
 .icon:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 9%, var(--bg)); border-color: color-mix(in srgb, var(--fg) 26%, var(--bg)); color: var(--fg); }
+.icon[data-act=refresh] span { display: inline-flex; }
 .icon.busy { color: var(--link); }
 .back .icon { flex: none; }
 .icon:disabled { opacity: .4; color: var(--muted); }
@@ -90,15 +91,6 @@ section { padding: 16px; display: flex; flex-direction: column; gap: 10px; borde
 .big.small > .num:first-child { font-size: 20px; font-weight: 600; }
 .list { display: flex; flex-direction: column; gap: 6px; }
 i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: none; }
-
-/* ---- 刷新进度 ---- */
-.strip { margin: 12px 16px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); display: flex; flex-direction: column; gap: 6px; }
-.strip-head { display: flex; justify-content: space-between; font-size: 12px; }
-.strip-head button { border: 0; background: transparent; color: var(--muted); font-size: 12px; }
-.srow { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 8px; font-size: 12px; }
-.srow i { border-radius: 50%; }
-.srow { min-width: 0; } .srow > span { min-width: 0; }
-.srow > span:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---- 设置 ---- */
 .setrow { display: grid; grid-template-columns: 10px 1fr auto 20px; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid var(--accent); cursor: pointer; }

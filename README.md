@@ -109,7 +109,7 @@ Providers and models are not hard-coded; the lists follow whatever your Orca use
 
 Claude Code and others clean up old transcripts. After each read the plugin saves the daily numbers (by machine, hour, model and project) in its own storage, so they stay after the originals are gone. Reading the same day again never counts it twice, and a smaller reading never replaces a larger saved one. A year takes roughly 150 KB per machine at one real machine's pace, and about 1.2 MB in a deliberately extreme test. Orca gives each plugin 5 MB.
 
-Files are cached by size and modification time, and append-only logs are read from where the last read stopped, so later refreshes are fast. The plugin reads when Orca opens and every 15 minutes, reads this computer again when a local agent finishes, and refreshes on demand from the panel.
+Files are cached by size and modification time, and append-only logs are read from where the last read stopped, so later refreshes are fast. The plugin reads when Orca opens and every 15 minutes, reads this computer again when a local agent finishes, and refreshes on demand from the panel. The refresh icon spins while the last report stays visible. See settings for individual machines.
 
 ### Prices
 
@@ -228,6 +228,8 @@ node --test test/*.test.mjs     # unit and end-to-end tests (real collection, re
 node scripts/demo.mjs           # write demo pages to .orca/demo/*.html
 orca plugin dev watch . --check --json   # load this folder in Orca
 ```
+
+The refresh test runs headless Chrome or Chromium with a temporary profile and sample data. Set `CHROME_BIN` to the browser executable if it’s missing from `PATH`. Without a browser, only this test is skipped.
 
 `panel/index.html` and `src/worker/collector.cjs` are build output. They are committed so that installing from Git needs no build. See [CONTRIBUTING.md](CONTRIBUTING.md) before sending a change, and [CLAUDE.md](CLAUDE.md) (in Chinese) for the structure and design decisions.
 

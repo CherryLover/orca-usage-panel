@@ -67,6 +67,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .top .tools { flex: none; }
 .icon { width: 32px; height: 32px; padding: 0; border-radius: 8px; border: 1px solid var(--line); background: transparent; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 18px; transition: background .15s, border-color .15s, color .15s; }
 .icon:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 9%, var(--bg)); border-color: color-mix(in srgb, var(--fg) 26%, var(--bg)); color: var(--fg); }
+.icon[data-act=refresh] span { display: inline-flex; }
 .icon.busy { color: var(--link); }
 .back .icon { flex: none; }
 .icon:disabled { opacity: .4; color: var(--muted); }
@@ -96,15 +97,6 @@ section { padding: 16px; display: flex; flex-direction: column; gap: 10px; borde
 .big.small > .num:first-child { font-size: 20px; font-weight: 600; }
 .list { display: flex; flex-direction: column; gap: 6px; }
 i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: none; }
-
-/* ---- 刷新进度 ---- */
-.strip { margin: 12px 16px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); display: flex; flex-direction: column; gap: 6px; }
-.strip-head { display: flex; justify-content: space-between; font-size: 12px; }
-.strip-head button { border: 0; background: transparent; color: var(--muted); font-size: 12px; }
-.srow { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 8px; font-size: 12px; }
-.srow i { border-radius: 50%; }
-.srow { min-width: 0; } .srow > span { min-width: 0; }
-.srow > span:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---- 设置 ---- */
 .setrow { display: grid; grid-template-columns: 10px 1fr auto 20px; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid var(--accent); cursor: pointer; }
@@ -380,15 +372,11 @@ const zh = {
   refreshUsage: '刷新用量',
   settings: '数据来源与价格',
   reading: '读取中…',
-  syncedAt: (time) => `已同步 · ${time}`,
-  offline: (e) => `连不上 · ${e}`,
   noWorkspace: 'Orca 里没有这台的工作区',
-  queued: '排队',
   thisMachine: '本机',
-  viaOrca: '经 Orca 连接',
   remote: '远程环境',
   syncDone: (ok, bad) => `刷新完成 · ${ok} 台设备已同步${bad ? `，${bad} 台读不了` : ''}`,
-  syncRunning: '正在读取各设备的用量…',
+  refreshFailed: '刷新失败，保留上次数据',
   modeFailed: '额度显示偏好保存失败',
   close: '收起',
   unreadable: '读不了',
@@ -441,7 +429,6 @@ const zh = {
   machinesSub: (state) => `来自 Orca 的环境列表 · ${state}`,
   readingNow: '正在读取…',
   lastRefresh: (time) => `上次刷新 ${time}`,
-  refreshingBtn: '刷新中',
   notCounted: '不计入',
   off: '未开启',
   connectFailed: '连接失败',
@@ -717,15 +704,11 @@ const en = {
   refreshUsage: 'Refresh usage',
   settings: 'Sources and prices',
   reading: 'Reading…',
-  syncedAt: (time) => `Synced · ${time}`,
-  offline: (e) => `Can’t connect · ${e}`,
   noWorkspace: 'No workspace in Orca',
-  queued: 'Queued',
   thisMachine: 'This machine',
-  viaOrca: 'Via Orca',
   remote: 'Remote',
   syncDone: (ok, bad) => `Done · ${s(ok, 'machine')} synced${bad ? `, ${bad} can’t be read` : ''}`,
-  syncRunning: 'Reading usage from your machines…',
+  refreshFailed: 'Refresh failed. Showing the last reading.',
   modeFailed: 'Couldn’t save the limit display preference.',
   close: 'Dismiss',
   unreadable: 'No data',
@@ -775,7 +758,6 @@ const en = {
   machinesSub: (state) => `From Orca · ${state}`,
   readingNow: 'reading…',
   lastRefresh: (time) => `refreshed ${time}`,
-  refreshingBtn: 'Refreshing',
   notCounted: 'Not counted',
   off: 'Off',
   connectFailed: 'Can’t connect',
@@ -1325,16 +1307,39 @@ const sameKind = (a, b) => a.nodeType === b.nodeType && a.nodeName === b.nodeNam
 
 function patchChildren(old, next) {
   const a = [...old.childNodes], b = [...next.childNodes]
-  b.forEach((n, i) => {
-    if (!a[i]) old.appendChild(n)
-    else if (!sameKind(a[i], n)) a[i].replaceWith(n)
-    else patchNode(a[i], n)
-  })
-  a.slice(b.length).forEach((n) => n.remove())
+  if (!a.length) { for (const n of b) old.appendChild(n); return }
+  if (a.length === b.length && b.every((n, i) => sameKind(a[i], n))) {
+    b.forEach((n, i) => patchNode(a[i], n))
+    return
+  }
+  // 增删或重排时按同级 key 找回原节点。先移走消失的项，后面的卡片就不必搬家。
+  const keys = new Set(b.map((n) => n.dataset?.key))
+  const keyed = new Map()
+  for (const n of a) {
+    const key = n.dataset?.key
+    if (key === undefined) continue
+    if (keys.has(key)) keyed.set(key, n)
+    else n.remove()
+  }
+  let cursor = old.firstChild
+  for (const n of b) {
+    const match = keyed.get(n.dataset?.key) || cursor
+    if (!match || !sameKind(match, n)) { old.insertBefore(n, cursor); continue }
+    keyed.delete(n.dataset?.key)
+    if (match !== cursor) {
+      if (old.moveBefore) old.moveBefore(match, cursor)
+      else old.insertBefore(match, cursor)
+    }
+    patchNode(match, n)
+    cursor = match.nextSibling
+  }
+  while (cursor) { const rest = cursor.nextSibling; cursor.remove(); cursor = rest }
 }
 
 function patchNode(old, next) {
   if (old.nodeType !== 1) { if (old.data !== next.data) old.data = next.data; return }
+  // 滚动中的文本由动画持有，不要先写终值、再退回中间值。
+  if (old.rolling && old.dataset.roll === next.dataset.roll && old.dataset.fmt === next.dataset.fmt) return
   for (const { name } of [...old.attributes]) if (!next.hasAttribute(name)) old.removeAttribute(name)
   for (const { name, value } of next.attributes) if (old.getAttribute(name) !== value) old.setAttribute(name, value)
   patchField(old, next)
@@ -1359,12 +1364,12 @@ function settle(root) {
 
 // 数字从现在显示的值走到新值；第一次画、或系统要求减少动态时直接到位
 function roll(el, goal, fmt) {
-  if (el.goal === goal) { if (!el.rolling) el.shown = goal; else el.textContent = fmt(el.shown); return }
+  if (el.goal === goal) return
   const from = el.shown ?? goal
   const start = performance.now()
   el.goal = goal
   cancelAnimationFrame(el.rolling)
-  if (from === goal || still()) { el.shown = goal; el.rolling = 0; return }
+  if (from === goal || still() || fmt(from) === fmt(goal)) { el.shown = goal; el.rolling = 0; return }
   const step = (now) => {
     const k = Math.min(1, Math.max(0, (now - start) / 450))
     el.shown = from + (goal - from) * (1 - (1 - k) ** 3)
@@ -1856,7 +1861,7 @@ function cardSvg(R, d, { cost, name = '' }) {
 
 // ---- src/panel/views/frame.js
 // ============================================================================
-//  外壳：顶栏 → 页签 → 刷新进度，和几个到处都用的小零件
+//  外壳：顶栏（含刷新状态）、页签和几个到处都用的小零件
 // ============================================================================
 
 const icon = (size, body, w = 2) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" aria-hidden="true">${body}</svg>`
@@ -1880,14 +1885,18 @@ function deviceBar(machines, dev, max, of) {
 const deviceTips = (machines, dev, of, fmt) => machines.filter((m) => dev[m.id] && of(dev[m.id]) > 0).map((m) => ({ c: m.color, n: m.name, v: fmt(of(dev[m.id])) }))
 
 function header(R, S) {
-  const syncing = S.sync.syncing
-  const sub = S.modeError ? L.modeFailed : syncing ? L.refreshing : L.headline(R.machines.filter((m) => m.included).length, hm(S.sync.syncedAt || R.generatedAt))
+  const syncing = !!S.sync.syncing
+  const included = R.machines.filter((m) => m.included)
+  const live = new Map((S.sync.machines || []).map((m) => [m.id, m]))
+  const bad = included.filter((m) => ['error', 'no-workspace'].includes((live.get(m.id) || m).status)).length
+  const sub = S.modeError ? L.modeFailed : syncing ? L.refreshing : S.refreshError ? L.refreshFailed
+    : bad ? L.syncDone(included.length - bad, bad) : L.headline(included.length, hm(S.sync.syncedAt || R.generatedAt))
   const last = R.days.length - 1
   const wait = S.reading && !total(R, comboKeys(R, S), last, last, 'tok') // 今天的还没读出来，先不分享 0
-  return `<header class="top"><div><div class="title">${L.usage}</div><div class="sub">${sub}</div></div>
+  return `<header class="top"><div class="cut"><div class="title">${L.usage}</div><div class="sub cut${S.modeError || S.refreshError || (bad && !syncing) ? ' warn' : ''}" role="status" title="${sub}">${sub}</div></div>
     <div class="tools"><button class="icon" data-act="github" title="${L.githubTip}" aria-label="${L.githubTip}">${GITHUB}</button>
     <button class="icon" data-act="share"${wait ? ' disabled' : ''} title="${L.share.title}" aria-label="${L.share.title}">${SHARE}</button>
-    <button class="icon${syncing ? ' busy' : ''}" data-act="refresh" title="${L.refreshTip}" aria-label="${L.refreshUsage}"><span class="${syncing ? 'spin' : ''}">${REFRESH}</span></button>
+    <button class="icon${syncing ? ' busy' : ''}" data-act="refresh" aria-busy="${syncing}" title="${L.refreshTip}" aria-label="${L.refreshUsage}"><span class="${syncing ? 'spin' : ''}">${REFRESH}</span></button>
     <button class="icon" data-act="view" data-v="settings" title="${L.settings}" aria-label="${L.settings}">${GEAR}</button></div></header>`
 }
 
@@ -1914,27 +1923,6 @@ const tabBar = (S) => `<div class="tabs" role="tablist">${TABS.map((t) => `<butt
 
 // worker 报的错误是代号（no-node、timeout…），认识的翻成当前语言，其余原样显示
 const errorText = (e) => esc(L.errors[e] || e || '')
-
-function syncRows(R, S) {
-  const live = new Map((S.sync.machines || []).map((m) => [m.id, m]))
-  return R.machines.filter((m) => m.included).map((m) => {
-    const x = live.get(m.id) || m
-    const st = x.status
-    const text = st === 'syncing' ? L.reading : st === 'ok' ? L.syncedAt(hm(x.syncedAt)) : st === 'error' ? L.offline(errorText(x.error)) : st === 'no-workspace' ? L.noWorkspace : L.queued
-    const cls = st === 'error' || st === 'no-workspace' ? 'warn' : st === 'ok' ? 'good' : ''
-    return `<div class="srow"><i style="background:${m.color}"></i><span>${esc(m.name)} <em>${m.local ? L.thisMachine : L.viaOrca}</em></span><span class="num ${cls}">${text}</span></div>`
-  }).join('')
-}
-
-function syncStrip(R, S) {
-  if (!S.sync.syncing && !S.showStrip) return ''
-  const done = !S.sync.syncing
-  const on = new Set(R.machines.filter((m) => m.included).map((m) => m.id))
-  const ms = (S.sync.machines || []).filter((m) => on.has(m.id))
-  const bad = ms.filter((m) => m.status === 'error' || m.status === 'no-workspace').length
-  const title = done ? L.syncDone(ms.length - bad, bad) : L.syncRunning
-  return `<div class="strip" data-key="strip"><div class="strip-head"><b>${title}</b>${done ? `<button data-act="closeStrip">${L.close}</button>` : ''}</div>${syncRows(R, S)}</div>`
-}
 
 // ---- src/panel/share/dialog.js
 // ============================================================================
@@ -2151,7 +2139,7 @@ const big = (v, fmt, id) => `<span class="num big" data-roll="${v}" data-fmt="${
 function machineRow(m, tok, usd, all, reading) {
   const note = `${m.local ? L.thisMachine : L.remote}${m.status === 'error' ? ` · ${L.stale}` : ''}`
   const text = tok ? fmtTok(tok) : reading ? L.reading : m.status === 'no-workspace' || !m.syncedAt ? L.unreadable : L.noUse
-  return `<div class="drow"><i class="dot" style="background:${m.color}"></i><span class="cut">${esc(m.name)} <em>${note}</em></span><span class="num strong">${text}</span><span class="num soft">${tok ? fmtUsd(usd) : ''}</span><span class="num mut">${tok ? pct(tok, all) : ''}</span></div>`
+  return `<div class="drow" data-key="${esc(m.id)}"><i class="dot" style="background:${m.color}"></i><span class="cut">${esc(m.name)} <em>${note}</em></span><span class="num strong">${text}</span><span class="num soft">${tok ? fmtUsd(usd) : ''}</span><span class="num mut">${tok ? pct(tok, all) : ''}</span></div>`
 }
 
 const careCard = (c) => `<div class="care" data-key="care"><div class="care-art">${picture(CARE_ART[c.art].crop, careArt(c.art), 'preserveAspectRatio="xMidYMid slice"')}</div><div class="care-text"><b>${c.title}</b><span>${c.text}</span></div></div>`
@@ -2167,7 +2155,7 @@ function summary(R, S, keys, P, note) {
   return `<section class="roomy-gap"><div class="lead"><div class="mut">${periodTitle(R, P)}</div><div class="say">${headline(R, keys, P)}</div>${top ? `<div class="soft">${esc(top)}</div>` : ''}</div>
     <div class="two"><div>${big(tok, fmtTok, 'tok')}<span class="mut">${L.token}</span></div><div>${big(usd, fmtUsd, 'usd')}<span class="mut">${L.listPrice}</span></div></div>
     ${base ? `<div class="mut num">${L.base({ who: P.who, n: P.len }, fmtTok(base))}</div>` : ''}
-    <div class="list"><div class="split">${rows.filter((r) => r.tok).map((r) => `<div style="flex-grow:${r.tok};background:${r.m.color}"></div>`).join('')}</div>${rows.map((r) => machineRow(r.m, r.tok, r.usd, tok, S.reading)).join('')}</div>
+    <div class="list" data-key="machines"><div class="split">${rows.filter((r) => r.tok).map((r) => `<div style="flex-grow:${r.tok};background:${r.m.color}"></div>`).join('')}</div>${rows.map((r) => machineRow(r.m, r.tok, r.usd, tok, S.reading)).join('')}</div>
     ${usd ? `<div class="worth">${picture('0 0 120 120', goodArt(like.i))}<div><span class="mut">${L.worthCap}</span><b>${like.text}</b></div></div>` : ''}
     ${note ? careCard(note) : ''}</section>`
 }
@@ -2251,7 +2239,7 @@ function modelLine(R, S, m, ms, max, unpriced) {
   const info = R.prices.find((x) => x.model === m.id)
   const prov = (R.providers.find((x) => x.id === (info && info.provider)) || {}).name || ''
   const source = R.labels[m.id] ? esc(prov) : `${esc(prov)} <em class="warn">${L.notInOrca}</em>`
-  return `<div class="mrow" ${tip(modelLabel(R, m.id), `${fmtTok(m.tok)} · ${money}`, deviceTips(ms, m.dev, of, usd ? fmtUsd : fmtTok))}>
+  return `<div class="mrow" data-key="model:${esc(m.id)}" ${tip(modelLabel(R, m.id), `${fmtTok(m.tok)} · ${money}`, deviceTips(ms, m.dev, of, usd ? fmtUsd : fmtTok))}>
     <div class="row-b"><span class="cut strong">${esc(modelLabel(R, m.id))}</span><span class="num pair"><b>${usd ? money : fmtTok(m.tok)}</b><span class="soft">${usd ? fmtTok(m.tok) : money}</span></span></div>
     ${deviceBar(ms, m.dev, max, of)}<div class="row-b mut"><span>${source}</span><span class="num">${L.cacheHit} ${pct(m.v[2], m.v[0] + m.v[2] + m.v[3] + m.v[4])}</span></div></div>`
 }
@@ -2317,7 +2305,7 @@ function line(R, r) {
   const badge = r.bot ? '<b class="badge bot">BOT</b>' : r.s.name ? '' : `<b class="badge" title="${L.firstMsgTip}">${L.firstMsg}</b>`
   const about = r.bot ? L.botMeta(r.bot.tasks, r.n) : r.s.proj || ''
   const meta = [m.name, about, modelLabel(R, r.s.model)].filter(Boolean).map(esc).join(' · ')
-  return `<div class="sess"><span class="stitle">${badge}<span>${esc(name)}</span></span><span class="num pair"><b>${fmtTok(r.tok)}</b><span class="soft">${fmtUsd(r.usd)}</span></span>
+  return `<div class="sess" data-key="${esc(JSON.stringify([m.id, r.bot ? 'bot' : r.s.p, r.bot ? r.bot.id : r.s.sid]))}"><span class="stitle">${badge}<span>${esc(name)}</span></span><span class="num pair"><b>${fmtTok(r.tok)}</b><span class="soft">${fmtUsd(r.usd)}</span></span>
     <span class="smeta mut"><i class="dot" style="background:${m.color}"></i><span class="cut">${meta}</span></span><span class="num mut last">${md(r.last)}</span></div>`
 }
 
@@ -2325,7 +2313,7 @@ function sessionList(R, S, keys, P) {
   const live = liveSessions(R, keys, P)
   const rows = rowsOf(R, S, live)
   const kinds = seg([['all', L.kinds.all], ['sess', L.kinds.sess], ['bot', L.kinds.bot]], S.kind, 'kind')
-  return `<section class="tight"><div class="row-b"><div><h2>${L.sessions}</h2><div class="mut">${L.total(spanName(R, P), rows.length, sortWord(S, S.sortBy))}</div></div>${kinds}</div>
+  return `<section class="tight" data-key="sessions"><div class="row-b"><div><h2>${L.sessions}</h2><div class="mut">${L.total(spanName(R, P), rows.length, sortWord(S, S.sortBy))}</div></div>${kinds}</div>
     ${sortBar(S)}${rows.slice(0, S.more ? MANY : FEW).map((r) => line(R, r)).join('') || `<div class="empty">${live.length ? L.noSessions : L.sessionsGone}</div>`}
     ${rows.length > FEW ? `<button class="more" data-act="more">${S.more ? L.close : L.showMore(rows.length)}</button>` : ''}</section>`
 }
@@ -2419,11 +2407,11 @@ function projects(R, S, keys, P) {
   const line = (p) => {
     const name = p.id || L.noProject
     const n = count.get(p.id || null)
-    return `<div class="mrow" ${tip(name, `${fmtTok(p.tok)} · ${fmtUsd(p.usd)}`, deviceTips(ms, p.dev, tokOf, fmtTok), p.id ? '' : L.noProjectTip)}>
+    return `<div class="mrow" data-key="project:${esc(p.id || '')}" ${tip(name, `${fmtTok(p.tok)} · ${fmtUsd(p.usd)}`, deviceTips(ms, p.dev, tokOf, fmtTok), p.id ? '' : L.noProjectTip)}>
       <div class="row-b"><span class="cut ${p.id ? 'strong' : 'mut'}">${esc(name)}</span><span class="num pair"><b>${fmtTok(p.tok)}</b><span class="soft">${fmtUsd(p.usd)}</span></span></div>
       ${deviceBar(ms, p.dev, max, tokOf)}<div class="row-b mut num"><span>${n ? L.nSessions(n) : ''}</span><span>${pct(p.tok, all)}</span></div></div>`
   }
-  return `<section class="roomy-gap">${headRow(L.projects, L.nProjects(named.length))}${shown.map(line).join('')}</section>`
+  return `<section class="roomy-gap" data-key="projects">${headRow(L.projects, L.nProjects(named.length))}${shown.map(line).join('')}</section>`
 }
 
 function activityTab(R, S, keys, P) {
@@ -2560,7 +2548,7 @@ function quotaTab(R, S) {
 
 // ---- src/panel/views/settings.js
 // ============================================================================
-//  设置视图「数据来源与价格」（右上角进入）：语言 → 关怀 → 设备 → Provider → 价格
+//  设置视图「数据来源与价格」（右上角进入）：语言 → 额度显示 → 关怀 → 设备 → Provider → 价格
 // ============================================================================
 
 const FIELDS = ['in', 'out', 'cr', 'cw5', 'cw1h']
@@ -2579,7 +2567,7 @@ function source({ src, label }) {
   return (PUBLIC.includes(src) ? L.publicList : L.official)(esc(label))
 }
 
-function devices(R, S) {
+function deviceSettings(R, S) {
   const syncing = S.sync.syncing
   const live = new Map((S.sync.machines || []).map((m) => [m.id, m]))
   const rows = R.machines.map((m) => {
@@ -2590,10 +2578,10 @@ function devices(R, S) {
       <span class="grow"><span>${esc(m.name)}</span><em>${m.local ? L.thisMachine : L.remote}${m.included && x.error && x.status === 'error' ? ' · ' + errorText(x.error) : ''}</em></span>
       <span class="num ${warn ? 'warn' : 'muted'}">${state}</span><input type="checkbox" data-act="include" data-v="m:${esc(m.id)}" ${m.included ? 'checked' : ''} aria-label="${(m.local ? L.include : L.turnOn)(esc(m.name))}"></label>`
   }).join('')
-  return `<section><div class="row-b"><div><b>${L.machines}</b><div class="sub">${L.machinesSub(syncing ? L.readingNow : L.lastRefresh(hm(S.sync.syncedAt || R.generatedAt)))}</div></div>
-    <button class="btn" data-act="refresh"><span class="${syncing ? 'spin' : ''}">${REFRESH}</span>${syncing ? L.refreshingBtn : L.refreshUsage}</button></div>${rows}
+  return `<div class="row-b"><div><b>${L.machines}</b><div class="sub">${L.machinesSub(syncing ? L.readingNow : L.lastRefresh(hm(S.sync.syncedAt || R.generatedAt)))}</div></div>
+    <button class="btn" data-act="refresh" aria-busy="${!!syncing}"><span class="${syncing ? 'spin' : ''}">${REFRESH}</span>${L.refreshUsage}</button></div>${rows}
     <div class="foot">${L.machinesFoot('<span class="mono">~/.cache/orca-usage-panel/</span>')}</div>
-    <div class="foot${S.historyError ? ' warn' : ''}">${S.historyError ? L.historyFailed : L.historySince(dayLabel(R.days[0]))}</div></section>`
+    <div class="foot${S.historyError ? ' warn' : ''}">${S.historyError ? L.historyFailed : L.historySince(dayLabel(R.days[0]))}</div>${S.refreshError ? `<div class="foot warn">${L.refreshFailed}</div>` : ''}`
 }
 
 function providers(R) {
@@ -2659,7 +2647,8 @@ function prices(R, S) {
 function settingsView(R, S) {
   return `<header class="top"><div class="back"><button class="icon" data-act="view" data-v="main" aria-label="${L.back}">‹</button><div><div class="title">${L.settings}</div><div class="sub">${L.settingsSub}</div></div></div><div class="tools">${feedbackLink()}</div></header>
     ${linkFailure(S)}
-    ${S.sync.syncing ? `<div class="strip">${syncRows(R, S)}</div>` : ''}${language(S)}<section><div class="row-b"><b>${L.quota.mode}</b>${quotaSwitch(S)}</div>${S.modeError ? `<div class="foot warn">${L.modeFailed}</div>` : ''}</section>${careSwitch(S)}${devices(R, S)}${providers(R)}${prices(R, S)}`
+    ${language(S)}<section><div class="row-b"><b>${L.quota.mode}</b>${quotaSwitch(S)}</div>${S.modeError ? `<div class="foot warn">${L.modeFailed}</div>` : ''}</section>${careSwitch(S)}
+    <section class="devices">${deviceSettings(R, S)}</section>${providers(R)}${prices(R, S)}`
 }
 
 // ---- src/panel/views/main.js
@@ -2689,12 +2678,14 @@ function lostNote(R, S) {
     .map(([id, x]) => `<div class="warn">${esc(m.name)} · ${L[LOST[x.lost.why] || 'lostBroken'](esc(known.get(id)), x.lost.n)}</div>`)).join('')
 }
 
+const topBar = (R, S) => header(R, S) + tabBar(S) + linkFailure(S)
+
 function mainView(R, S) {
   const keys = comboKeys(R, S)
   const P = period(R, S)
   const body = { overview: overviewTab, activity: activityTab, quota: quotaTab }[S.tab](R, S, keys, P)
-  return `<div class="stick">${header(R, S)}${tabBar(S)}${linkFailure(S)}</div>${updateRow(S)}${syncStrip(R, S)}${S.tab === 'quota' ? '' : filterBar(R, S, P, keys)}
-    <div class="rise" data-key="${S.tab}">${body}</div>
+  return `<div class="stick">${topBar(R, S)}</div>${S.tab === 'quota' ? '' : filterBar(R, S, P, keys)}
+    <div class="rise" data-key="${S.tab}">${body}</div>${updateRow(S)}
     <div class="foot pad">${S.historyError ? `<div class="warn">${L.historyFailed}</div>` : ''}${S.tab === 'quota' ? '' : lostNote(R, S) + unreadNote(R, S)}${L.mainFoot}<div>${feedbackLink()}</div></div>${S.share ? shareDialog(R, S, keys, P) : ''}`
 }
 
@@ -2712,7 +2703,7 @@ const S = {
   // 时间段每次打开都从「今天」开始，不记忆；day 是 'YYYY-MM-DD'，calMonth 是月历正在看的 'YYYY-MM'，year 是年历正在看的年
   view: 'main', tab: 'overview', unit: 'tok', range: 'today', day: null, calOpen: false, calMonth: null, year: null,
   offDev: {}, offSrc: {}, srcOpen: false, kind: 'all', sortBy: 'use', sortDir: -1, more: false,
-  sync: { syncing: false, machines: [], syncedAt: null }, showStrip: false, historyError: false,
+  sync: { syncing: false, machines: [], syncedAt: null }, refreshError: false, historyError: false,
   quotaMode: 'remaining', modeError: false,
   editing: null, priceDiff: null, priceStatus: null,
   reading: false, about: {}, update: null, linkFailed: '', // reading：插件刚启动，这一轮还没读完
@@ -2721,6 +2712,7 @@ const S = {
 }
 let R = null
 let syncSeq = 0
+let loadSeq = 0
 let modeSeq = 0
 let modeWrite = null
 
@@ -2758,11 +2750,22 @@ function render() {
   settle(app)
 }
 
+// 同步过程只更新原有的顶栏或设置里的设备区，正文等完整报表到齐再修补。
+function renderSync() {
+  const settings = S.view === 'settings'
+  const target = app.querySelector?.(settings ? '.devices' : '.stick')
+  if (R && target) paint(target, settings ? deviceSettings(R, S) : topBar(R, S))
+  else render()
+}
+
 async function load() {
-  const seq = syncSeq, mode = modeSeq
+  const seq = syncSeq, id = ++loadSeq, mode = modeSeq
   const pendingMode = modeWrite
   try {
     const res = await request('usage.get', { locale: orcaLocale() })
+    if (id !== loadSeq) return
+    if (R && !res.report?.days?.length) { S.refreshError = true; renderSync(); return }
+    S.refreshError = false
     if (!pendingMode && mode === modeSeq) S.quotaMode = quotaModeOf(res.quotaMode)
     R = res.report || R // 刚启动时存着的数据还没读出来，是空的
     S.reading = res.fresh === false
@@ -2780,6 +2783,8 @@ async function load() {
     }
     if (R && !S.sync.machines.length) S.sync.machines = R.machines
   } catch (e) {
+    if (id !== loadSeq) return
+    if (R) { S.refreshError = true; renderSync(); return }
     paint(app, `<div class="empty pad">${L.loadFailed(errorText(String(e.message || e)))}</div>`)
     return
   }
@@ -2838,12 +2843,22 @@ const ACTIONS = {
   shareLine: () => { S.share = nextLine(R, shareData(R, comboKeys(R, S), period(R, S), S.share.kind), S.share) },
   shareX: () => deliver(sendToX),
   shareSave: () => deliver(saveImage),
-  refresh: () => { if (S.sync.syncing) return; syncSeq++; S.sync.syncing = true; S.showStrip = true; request('usage.refresh') },
+  refresh: () => {
+    if (S.sync.syncing) return
+    const seq = ++syncSeq
+    S.sync.syncing = true
+    S.refreshError = false
+    request('usage.refresh').catch(() => {
+      if (seq !== syncSeq) return
+      S.sync.syncing = false
+      S.refreshError = true
+      renderSync()
+    })
+  },
   // 打不开时写出来的是 shown：反馈的地址不带预填的那一长串
   github: () => visit(REPO_URL),
   update: () => visit(S.update.url),
   feedback: () => visit(issueUrl(S.about), ISSUE_URL),
-  closeStrip: () => { S.showStrip = false },
   include: async (v, el) => { await request('filter.set', { key: v, included: el.checked }); await load() },
   edit: (v) => { S.editing = v },
   closeEdit: () => { S.editing = null },
@@ -2899,6 +2914,7 @@ app.addEventListener('click', async (ev) => {
   const fn = ACTIONS[el.dataset.act]
   if (!fn) return
   await fn(el.dataset.v, el, ev)
+  if (el.dataset.act === 'refresh') return renderSync()
   savePrefs()
   render()
 })
@@ -2918,7 +2934,7 @@ if (host && host.plugin && host.plugin.on) {
     S.sync.machines = p.machines
     if (!p.syncing) S.sync.syncedAt = Date.now()
     if (!R) load()
-    render()
+    else renderSync()
   })
   host.plugin.on('usage.changed', () => load())
 }

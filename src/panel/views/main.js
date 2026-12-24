@@ -8,7 +8,7 @@ import { comboKeys, period } from '../core/model.js'
 import { shareDialog } from '../share/dialog.js'
 import { activityTab } from './activity.js'
 import { filterBar } from './filters.js'
-import { feedbackLink, header, linkFailure, syncStrip, tabBar, updateRow } from './frame.js'
+import { feedbackLink, header, linkFailure, tabBar, updateRow } from './frame.js'
 import { overviewTab } from './overview.js'
 import { quotaTab } from './quota.js'
 
@@ -34,11 +34,13 @@ function lostNote(R, S) {
     .map(([id, x]) => `<div class="warn">${esc(m.name)} · ${L[LOST[x.lost.why] || 'lostBroken'](esc(known.get(id)), x.lost.n)}</div>`)).join('')
 }
 
+export const topBar = (R, S) => header(R, S) + tabBar(S) + linkFailure(S)
+
 export function mainView(R, S) {
   const keys = comboKeys(R, S)
   const P = period(R, S)
   const body = { overview: overviewTab, activity: activityTab, quota: quotaTab }[S.tab](R, S, keys, P)
-  return `<div class="stick">${header(R, S)}${tabBar(S)}${linkFailure(S)}</div>${updateRow(S)}${syncStrip(R, S)}${S.tab === 'quota' ? '' : filterBar(R, S, P, keys)}
-    <div class="rise" data-key="${S.tab}">${body}</div>
+  return `<div class="stick">${topBar(R, S)}</div>${S.tab === 'quota' ? '' : filterBar(R, S, P, keys)}
+    <div class="rise" data-key="${S.tab}">${body}</div>${updateRow(S)}
     <div class="foot pad">${S.historyError ? `<div class="warn">${L.historyFailed}</div>` : ''}${S.tab === 'quota' ? '' : lostNote(R, S) + unreadNote(R, S)}${L.mainFoot}<div>${feedbackLink()}</div></div>${S.share ? shareDialog(R, S, keys, P) : ''}`
 }

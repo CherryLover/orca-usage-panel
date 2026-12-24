@@ -93,11 +93,11 @@ function projects(R, S, keys, P) {
   const line = (p) => {
     const name = p.id || L.noProject
     const n = count.get(p.id || null)
-    return `<div class="mrow" ${tip(name, `${fmtTok(p.tok)} · ${fmtUsd(p.usd)}`, deviceTips(ms, p.dev, tokOf, fmtTok), p.id ? '' : L.noProjectTip)}>
+    return `<div class="mrow" data-key="project:${esc(p.id || '')}" ${tip(name, `${fmtTok(p.tok)} · ${fmtUsd(p.usd)}`, deviceTips(ms, p.dev, tokOf, fmtTok), p.id ? '' : L.noProjectTip)}>
       <div class="row-b"><span class="cut ${p.id ? 'strong' : 'mut'}">${esc(name)}</span><span class="num pair"><b>${fmtTok(p.tok)}</b><span class="soft">${fmtUsd(p.usd)}</span></span></div>
       ${deviceBar(ms, p.dev, max, tokOf)}<div class="row-b mut num"><span>${n ? L.nSessions(n) : ''}</span><span>${pct(p.tok, all)}</span></div></div>`
   }
-  return `<section class="roomy-gap">${headRow(L.projects, L.nProjects(named.length))}${shown.map(line).join('')}</section>`
+  return `<section class="roomy-gap" data-key="projects">${headRow(L.projects, L.nProjects(named.length))}${shown.map(line).join('')}</section>`
 }
 
 export function activityTab(R, S, keys, P) {

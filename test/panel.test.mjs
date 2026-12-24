@@ -131,7 +131,45 @@ test('额度显示在设置和额度页同步，切换不重新拉取报表', as
   assert.deepEqual(p.sent.filter(([n]) => n === 'quotaMode.set').map(([, i]) => i.mode), ['used', 'remaining'])
 })
 
-test('慢返回的 usage.get 不会把已完成的同步进度条覆写回正在读取', async () => {
+test('后发的报表先到时丢弃旧分片，慢请求不能重置刚切换的额度模式', async () => {
+  const listeners = {}, events = {}, pending = []
+  const app = node({ addEventListener: (e, fn) => { events[e] ||= fn } })
+  const document = { getElementById: () => app, createElement: () => node(), body: node(), documentElement: {} }
+  const snapshot = (used) => {
+    const report = fixture()
+    report.quota[0].items[0].windows[0].used = used
+    return { report, syncing: false, fresh: true, quotaMode: 'remaining' }
+  }
+  let first = true
+  const plugin = {
+    on: (e, fn) => { listeners[e] = fn },
+    request: async (name) => {
+      if (name === 'usage.get' && first) { first = false; return snapshot(40) }
+      if (name === 'usage.get') return new Promise((resolve) => pending.push(resolve))
+      return { ok: true }
+    }
+  }
+  vm.runInNewContext(SCRIPT, {
+    document, addEventListener() {}, navigator: { language: 'zh-CN' }, window: { scrollTo() {} },
+    localStorage: { getItem: () => '{"tab":"quota"}', setItem() {} }, orca: { plugin }
+  })
+  await new Promise((r) => setImmediate(r))
+  const stale = listeners['usage.changed']()
+  const latest = listeners['usage.changed']()
+  await events.click({ target: { closest: () => ({ tagName: 'BUTTON', dataset: { act: 'quotaMode', v: 'used' } }) } })
+  pending[1](snapshot(51))
+  await latest
+  pending[0]({ __oup_json: JSON.stringify(snapshot(34)) })
+  await stale
+  assert.match(app.innerHTML, /本周已用 <b class="num">51%/)
+  const empty = listeners['usage.changed']()
+  pending[2]({ report: null })
+  await empty
+  assert.match(app.innerHTML, /刷新失败/)
+  assert.match(app.innerHTML, /本周已用 <b class="num">51%/)
+})
+
+test('慢返回的 usage.get 不会把已完成的同步覆写回正在读取', async () => {
   const on = {}
   const listeners = {}
   const app = node({ addEventListener: (e, fn) => { on[e] ||= fn } })
@@ -165,19 +203,18 @@ test('慢返回的 usage.get 不会把已完成的同步进度条覆写回正在
   await new Promise((r) => setTimeout(r, 20))
   const click = async (act, v) => { const el = { tagName: 'BUTTON', dataset: { act, v } }; await on.click({ target: { closest: () => el } }) }
   await click('refresh')
-  assert.doesNotMatch(app.innerHTML, /data-act="closeStrip"/)
+  assert.match(app.innerHTML, /aria-busy="true"/)
   // 模拟 usage.changed 触发了一次慢返回的 usage.get（携带旧的 syncing: true）
   listeners['usage.changed']()
   await new Promise((r) => setTimeout(r, 10))
   assert.ok(releaseStale)
-  // 同步结束推送先到达，关闭按钮出现
+  // 同步结束推送先到达，图标停止旋转
   listeners['sync.progress']({ syncing: false, machines: report.machines.map((m) => ({ ...m, status: 'ok', syncedAt: Date.now() })) })
-  assert.match(app.innerHTML, /data-act="closeStrip"/)
+  assert.match(app.innerHTML, /aria-busy="false"/)
   // 慢返回的旧 usage.get 此时才回来，不能把状态盖回 syncing=true
   releaseStale()
   await new Promise((r) => setTimeout(r, 20))
-  assert.match(app.innerHTML, /data-act="closeStrip"/)
-  assert.doesNotMatch(app.innerHTML, /正在读取各设备用量/)
-  await click('closeStrip')
+  assert.match(app.innerHTML, /aria-busy="false"/)
+  assert.doesNotMatch(app.innerHTML, /正在刷新|class="spin"/)
   assert.doesNotMatch(app.innerHTML, /data-key="strip"/)
 })

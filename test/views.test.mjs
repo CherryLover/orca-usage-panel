@@ -6,6 +6,7 @@ import { comboKeys, period, yearWeeks } from '../src/panel/core/model.js'
 import { cardSvg, shareData } from '../src/panel/share/card.js'
 import { LINK, NAME_MAX, newShare, nextLine, shareText, xLeft, xLen } from '../src/panel/share/dialog.js'
 import { goodArt } from '../src/panel/share/goods.js'
+import { feedbackLink } from '../src/panel/views/frame.js'
 import { mainView } from '../src/panel/views/main.js'
 import { useLang, WORDS } from '../src/shared/i18n.js'
 import { buildReport } from '../src/worker/report.mjs'
@@ -32,6 +33,20 @@ const view = (R, S = {}) => mainView(R, { ...base, ...S })
 const ask = (R, fn, S = {}) => { const s = { ...base, ...S }; return fn(R, comboKeys(R, s), period(R, s), s) }
 const careOf = (R, S) => ask(R, (r, k, p, s) => care(r, s, k, p), S)
 const every = (n, v) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i, v]))
+
+test('三个页签都在反馈上方保留原有说明，历史写入失败时仍有提示', () => {
+  const R = report({ 0: 1e6 })
+  for (const lang of ['en', 'zh']) {
+    useLang(lang)
+    const w = WORDS[lang]
+    for (const tab of ['overview', 'activity', 'quota']) {
+      const html = view(R, { tab })
+      assert.ok(html.includes(w.mainFoot) && html.indexOf(w.mainFoot) < html.indexOf(feedbackLink()))
+      assert.ok(!html.includes(w.historyFailed))
+      assert.ok(view(R, { tab, historyError: true }).includes(w.historyFailed))
+    }
+  }
+})
 
 test('结论：和平时比；记录还没有那么长时不比，不说假话', () => {
   useLang('zh')

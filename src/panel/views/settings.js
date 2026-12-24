@@ -1,10 +1,10 @@
 // ============================================================================
-//  设置视图「数据来源与价格」（右上角进入）：语言 → 关怀 → 设备 → Provider → 价格
+//  设置视图「数据来源与价格」（右上角进入）：语言 → 额度显示 → 关怀 → 设备 → Provider → 价格
 // ============================================================================
 import { L } from '../../shared/i18n.js'
 import { dayLabel, esc, fmtTok, fmtUsd, hm, priceText, shortDate } from '../core/format.js'
 import { modelLabel } from '../core/model.js'
-import { errorText, feedbackLink, linkFailure, REFRESH, seg, syncRows } from './frame.js'
+import { errorText, feedbackLink, linkFailure, REFRESH, seg } from './frame.js'
 import { quotaSwitch } from './quota.js'
 
 const FIELDS = ['in', 'out', 'cr', 'cw5', 'cw1h']
@@ -23,7 +23,7 @@ function source({ src, label }) {
   return (PUBLIC.includes(src) ? L.publicList : L.official)(esc(label))
 }
 
-function devices(R, S) {
+export function deviceSettings(R, S) {
   const syncing = S.sync.syncing
   const live = new Map((S.sync.machines || []).map((m) => [m.id, m]))
   const rows = R.machines.map((m) => {
@@ -34,10 +34,10 @@ function devices(R, S) {
       <span class="grow"><span>${esc(m.name)}</span><em>${m.local ? L.thisMachine : L.remote}${m.included && x.error && x.status === 'error' ? ' · ' + errorText(x.error) : ''}</em></span>
       <span class="num ${warn ? 'warn' : 'muted'}">${state}</span><input type="checkbox" data-act="include" data-v="m:${esc(m.id)}" ${m.included ? 'checked' : ''} aria-label="${(m.local ? L.include : L.turnOn)(esc(m.name))}"></label>`
   }).join('')
-  return `<section><div class="row-b"><div><b>${L.machines}</b><div class="sub">${L.machinesSub(syncing ? L.readingNow : L.lastRefresh(hm(S.sync.syncedAt || R.generatedAt)))}</div></div>
-    <button class="btn" data-act="refresh"><span class="${syncing ? 'spin' : ''}">${REFRESH}</span>${syncing ? L.refreshingBtn : L.refreshUsage}</button></div>${rows}
+  return `<div class="row-b"><div><b>${L.machines}</b><div class="sub">${L.machinesSub(syncing ? L.readingNow : L.lastRefresh(hm(S.sync.syncedAt || R.generatedAt)))}</div></div>
+    <button class="btn" data-act="refresh" aria-busy="${!!syncing}"><span class="${syncing ? 'spin' : ''}">${REFRESH}</span>${L.refreshUsage}</button></div>${rows}
     <div class="foot">${L.machinesFoot('<span class="mono">~/.cache/orca-usage-panel/</span>')}</div>
-    <div class="foot${S.historyError ? ' warn' : ''}">${S.historyError ? L.historyFailed : L.historySince(dayLabel(R.days[0]))}</div></section>`
+    <div class="foot${S.historyError ? ' warn' : ''}">${S.historyError ? L.historyFailed : L.historySince(dayLabel(R.days[0]))}</div>${S.refreshError ? `<div class="foot warn">${L.refreshFailed}</div>` : ''}`
 }
 
 function providers(R) {
@@ -103,5 +103,6 @@ function prices(R, S) {
 export function settingsView(R, S) {
   return `<header class="top"><div class="back"><button class="icon" data-act="view" data-v="main" aria-label="${L.back}">‹</button><div><div class="title">${L.settings}</div><div class="sub">${L.settingsSub}</div></div></div><div class="tools">${feedbackLink()}</div></header>
     ${linkFailure(S)}
-    ${S.sync.syncing ? `<div class="strip">${syncRows(R, S)}</div>` : ''}${language(S)}<section><div class="row-b"><b>${L.quota.mode}</b>${quotaSwitch(S)}</div>${S.modeError ? `<div class="foot warn">${L.modeFailed}</div>` : ''}</section>${careSwitch(S)}${devices(R, S)}${providers(R)}${prices(R, S)}`
+    ${language(S)}<section><div class="row-b"><b>${L.quota.mode}</b>${quotaSwitch(S)}</div>${S.modeError ? `<div class="foot warn">${L.modeFailed}</div>` : ''}</section>${careSwitch(S)}
+    <section class="devices">${deviceSettings(R, S)}</section>${providers(R)}${prices(R, S)}`
 }

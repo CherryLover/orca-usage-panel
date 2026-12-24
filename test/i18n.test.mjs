@@ -39,7 +39,7 @@ const summary = () => ({ machine: {}, orca: { catalog: {} }, providers: { claude
 test('英文界面的每种状态都不漏中文，中文界面仍是中文', () => {
   const machines = [['local', 'local', 'ok'], ['env:a', 'remote', 'error'], ['env:b', 'remote', 'no-workspace'], ['env:c', 'remote', 'idle']].map(([id, kind, status]) => ({ id, name: id, kind, status, error: status === 'error' ? 'timeout' : null, syncedAt: 1, summary: summary() }))
   const prices = [null, { src: 'manual' }, { src: 'snapshot', label: '2026-12-20', via: 'x' }, { src: 'litellm', label: 'LiteLLM' }, { src: 'openai', label: 'openai.com' }]
-  const S = { tab: 'overview', care: true, shareName: 'alex', unit: 'tok', lang: 'auto', offDev: {}, offSrc: {}, srcOpen: true, calOpen: true, kind: 'all', sortBy: 'use', sortDir: -1, showStrip: true, editing: 'm', priceStatus: { fetchedAt: 0 } }
+  const S = { tab: 'overview', care: true, shareName: 'alex', unit: 'tok', lang: 'auto', offDev: {}, offSrc: {}, srcOpen: true, calOpen: true, kind: 'all', sortBy: 'use', sortDir: -1, editing: 'm', priceStatus: { fetchedAt: 0 } }
   const all = () => prices.flatMap((p) => {
     const R = buildReport({ machines, price: () => p && { in: 1, out: 2, cr: 3, ...p }, tz: 'UTC', excluded: { 'm:env:c': true } })
     return [true, false].flatMap((syncing) => ['today', '7', 'all'].flatMap((range) => ['tok', 'usd'].flatMap((unit) => ['overview', 'activity', 'quota'].map((tab) => mainView(R, { ...S, tab, range, unit, quotaMode: syncing ? 'used' : 'remaining', historyError: syncing, sync: { syncing, machines: R.machines } })))).concat(

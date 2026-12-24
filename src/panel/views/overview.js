@@ -29,7 +29,7 @@ const big = (v, fmt, id) => `<span class="num big" data-roll="${v}" data-fmt="${
 function machineRow(m, tok, usd, all, reading) {
   const note = `${m.local ? L.thisMachine : L.remote}${m.status === 'error' ? ` · ${L.stale}` : ''}`
   const text = tok ? fmtTok(tok) : reading ? L.reading : m.status === 'no-workspace' || !m.syncedAt ? L.unreadable : L.noUse
-  return `<div class="drow"><i class="dot" style="background:${m.color}"></i><span class="cut">${esc(m.name)} <em>${note}</em></span><span class="num strong">${text}</span><span class="num soft">${tok ? fmtUsd(usd) : ''}</span><span class="num mut">${tok ? pct(tok, all) : ''}</span></div>`
+  return `<div class="drow" data-key="${esc(m.id)}"><i class="dot" style="background:${m.color}"></i><span class="cut">${esc(m.name)} <em>${note}</em></span><span class="num strong">${text}</span><span class="num soft">${tok ? fmtUsd(usd) : ''}</span><span class="num mut">${tok ? pct(tok, all) : ''}</span></div>`
 }
 
 const careCard = (c) => `<div class="care" data-key="care"><div class="care-art">${picture(CARE_ART[c.art].crop, careArt(c.art), 'preserveAspectRatio="xMidYMid slice"')}</div><div class="care-text"><b>${c.title}</b><span>${c.text}</span></div></div>`
@@ -45,7 +45,7 @@ function summary(R, S, keys, P, note) {
   return `<section class="roomy-gap"><div class="lead"><div class="mut">${periodTitle(R, P)}</div><div class="say">${headline(R, keys, P)}</div>${top ? `<div class="soft">${esc(top)}</div>` : ''}</div>
     <div class="two"><div>${big(tok, fmtTok, 'tok')}<span class="mut">${L.token}</span></div><div>${big(usd, fmtUsd, 'usd')}<span class="mut">${L.listPrice}</span></div></div>
     ${base ? `<div class="mut num">${L.base({ who: P.who, n: P.len }, fmtTok(base))}</div>` : ''}
-    <div class="list"><div class="split">${rows.filter((r) => r.tok).map((r) => `<div style="flex-grow:${r.tok};background:${r.m.color}"></div>`).join('')}</div>${rows.map((r) => machineRow(r.m, r.tok, r.usd, tok, S.reading)).join('')}</div>
+    <div class="list" data-key="machines"><div class="split">${rows.filter((r) => r.tok).map((r) => `<div style="flex-grow:${r.tok};background:${r.m.color}"></div>`).join('')}</div>${rows.map((r) => machineRow(r.m, r.tok, r.usd, tok, S.reading)).join('')}</div>
     ${usd ? `<div class="worth">${picture('0 0 120 120', goodArt(like.i))}<div><span class="mut">${L.worthCap}</span><b>${like.text}</b></div></div>` : ''}
     ${note ? careCard(note) : ''}</section>`
 }
@@ -129,7 +129,7 @@ function modelLine(R, S, m, ms, max, unpriced) {
   const info = R.prices.find((x) => x.model === m.id)
   const prov = (R.providers.find((x) => x.id === (info && info.provider)) || {}).name || ''
   const source = R.labels[m.id] ? esc(prov) : `${esc(prov)} <em class="warn">${L.notInOrca}</em>`
-  return `<div class="mrow" ${tip(modelLabel(R, m.id), `${fmtTok(m.tok)} · ${money}`, deviceTips(ms, m.dev, of, usd ? fmtUsd : fmtTok))}>
+  return `<div class="mrow" data-key="model:${esc(m.id)}" ${tip(modelLabel(R, m.id), `${fmtTok(m.tok)} · ${money}`, deviceTips(ms, m.dev, of, usd ? fmtUsd : fmtTok))}>
     <div class="row-b"><span class="cut strong">${esc(modelLabel(R, m.id))}</span><span class="num pair"><b>${usd ? money : fmtTok(m.tok)}</b><span class="soft">${usd ? fmtTok(m.tok) : money}</span></span></div>
     ${deviceBar(ms, m.dev, max, of)}<div class="row-b mut"><span>${source}</span><span class="num">${L.cacheHit} ${pct(m.v[2], m.v[0] + m.v[2] + m.v[3] + m.v[4])}</span></div></div>`
 }
