@@ -54,7 +54,8 @@
 | Antigravity | 支持，小时是估算的 |
 | Grok Build | 支持 |
 | Hermes | 支持；它只记每个会话的总数，跨天的会话算在开始用的那天 |
-| Kiro、Gemini、Copilot、Cursor、OpenClaw 等（[完整列表](#读写哪些文件)） | 还不支持；你用过的话，面板会写明没算进来 |
+| Gemini CLI | 支持 |
+| Kiro、Copilot、Cursor、OpenClaw 等（[完整列表](#读写哪些文件)） | 还不支持；你用过的话，面板会写明没算进来 |
 
 额度由 Orca 提供，Orca 能读到哪些账号的额度，这里就显示哪些。想要支持别的工具，[提个 issue](https://github.com/CherryLover/orca-usage-panel/issues/new/choose)。
 
@@ -162,6 +163,7 @@ Orca 数据目录 `<orcaUserData>` 是 macOS 的 `~/Library/Application Support/
 | `~/.local/share/opencode/`、`$XDG_DATA_HOME/opencode/`、Orca 自己的 OpenCode 账号目录（Orca 数据目录下的 `managed-data-accounts/opencode/*/data/opencode/`）里的 `opencode.db` 和 `opencode-*.db`；`$OPENCODE_DB` 指向的文件 | OpenCode |
 | `~/.grok/sessions/`、`$GROK_HOME/sessions/` | Grok Build |
 | `~/.hermes/` 和 `$HERMES_HOME`（Windows 上还有 `%LOCALAPPDATA%\hermes`）下的 `state.db`、`profiles/*/state.db` | Hermes |
+| `~/.gemini/tmp/*/chats/`，以及同一层的 `.project_root`；`$GEMINI_CLI_HOME/.gemini/` 下的同名目录 | Gemini CLI |
 
 Orca 会话记录里登记的其他账号目录，也按同样的结构读取。从记录里取的是用量、模型、时间、项目目录名，以及第一句用户输入（最多 80 个字，会话在 Orca 里没有名字时当标题用）。
 
@@ -172,7 +174,6 @@ Orca 会话记录里登记的其他账号目录，也按同样的结构读取。
 | 路径 | 工具 |
 | --- | --- |
 | `~/.kiro/sessions/` | Kiro |
-| `~/.gemini/tmp/*/chats/` | Gemini |
 | `~/.copilot/session-state/` | Copilot |
 | `~/.cursor/projects/` | Cursor |
 | `~/.qoder/projects/` | Qoder CLI |

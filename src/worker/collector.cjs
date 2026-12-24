@@ -23,15 +23,15 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 ));
 
 // src/collect/cli.mjs
-var import_node_fs10 = require("node:fs");
+var import_node_fs11 = require("node:fs");
 var import_node_os4 = require("node:os");
-var import_node_path14 = require("node:path");
+var import_node_path15 = require("node:path");
 var import_node_zlib = require("node:zlib");
 
 // src/collect/main.mjs
-var import_node_fs9 = require("node:fs");
+var import_node_fs10 = require("node:fs");
 var import_node_os3 = require("node:os");
-var import_node_path13 = require("node:path");
+var import_node_path14 = require("node:path");
 
 // src/shared/cost.js
 var totalOf = (v) => v[0] + v[1] + v[2] + v[3] + v[4];
@@ -697,23 +697,74 @@ function usage(o, d, st) {
   st.entries.push([id ? `dsh:${id}` : null, o.time, model || "?", num(u.inputTokens), num(u.outputTokens), num(u.cacheReadTokens), num(u.cacheWriteTokens), 0]);
 }
 
-// src/collect/readers/grok.mjs
+// src/collect/readers/gemini.mjs
 var import_node_fs6 = require("node:fs");
 var import_node_path8 = require("node:path");
+var gemini_default = {
+  id: "gemini",
+  mode: "lines",
+  defaultHomes: (home) => [process.env.GEMINI_CLI_HOME, home].filter(Boolean).map((h) => (0, import_node_path8.join)(h, ".gemini")),
+  files: (root) => subdirs((0, import_node_path8.join)(root, "tmp")).flatMap((d) => walk((0, import_node_path8.join)(d, "chats"), (name) => /\.jsonl?$/.test(name))),
+  readNew(path, offset, size) {
+    const read = path.endsWith(".json") ? { lines: [(0, import_node_fs6.readFileSync)(path, "utf8")], offset: 0 } : readNewLines(path, offset, size);
+    return { ...read, lines: [JSON.stringify({ where: whereOf(path) }), ...read.lines] };
+  },
+  parse(lines, st) {
+    const at = new Map(st.entries.map((e, i) => [e[0], i]));
+    for (const line of lines) {
+      const o = json(line);
+      if (!o) continue;
+      if (o.where) Object.assign(st, o.where);
+      const head = o.$set || o;
+      if (head.sessionId || head.summary) header2(head, st);
+      for (const m of head.messages || [o]) message(m, st, at);
+    }
+  }
+};
+function whereOf(path) {
+  const up = (0, import_node_path8.dirname)(path), nested = (0, import_node_path8.basename)(up) !== "chats";
+  const dir2 = (0, import_node_path8.dirname)(nested ? (0, import_node_path8.dirname)(up) : up);
+  let proj = null;
+  try {
+    proj = (0, import_node_fs6.readFileSync)((0, import_node_path8.join)(dir2, ".project_root"), "utf8").trim() || null;
+  } catch {
+  }
+  return { proj, main: !nested, parent: nested ? (0, import_node_path8.basename)(up) : null };
+}
+function header2(h, st) {
+  st.sid = h.sessionId || st.sid;
+  st.at = Date.parse(h.startTime) || st.at || 0;
+  st.title = firstLine(h.summary) || st.title;
+}
+function message(m, st, at) {
+  if (!m || !m.id) return;
+  if (m.type === "user") st.title = st.title || firstLine(said(m.content));
+  const t = m.type === "gemini" && m.tokens;
+  if (!t) return;
+  const cached = num(t.cached);
+  const entry = [`gemini:${m.id}`, Date.parse(m.timestamp), m.model || "?", Math.max(0, num(t.input) - cached) + num(t.tool), num(t.output) + num(t.thoughts), cached, 0, 0];
+  if (at.has(entry[0])) st.entries[at.get(entry[0])] = entry;
+  else at.set(entry[0], st.entries.push(entry) - 1);
+}
+var said = (c) => typeof c === "string" ? c : Array.isArray(c) ? c.map((x) => x && x.text || "").join(" ") : c && c.text;
+
+// src/collect/readers/grok.mjs
+var import_node_fs7 = require("node:fs");
+var import_node_path9 = require("node:path");
 var WANTED2 = /"sessionUpdate":\s?"(turn_completed|subagent_spawned|subagent_finished)"/;
 var LAG = 2e3;
 var grok_default = {
   id: "grok",
   mode: "lines",
-  defaultHomes: (home) => [process.env.GROK_HOME, (0, import_node_path8.join)(home, ".grok")],
-  files: (root) => subdirs((0, import_node_path8.join)(root, "sessions")).flatMap(subdirs).map((d) => (0, import_node_path8.join)(d, "updates.jsonl")).filter(stat),
+  defaultHomes: (home) => [process.env.GROK_HOME, (0, import_node_path9.join)(home, ".grok")],
+  files: (root) => subdirs((0, import_node_path9.join)(root, "sessions")).flatMap(subdirs).map((d) => (0, import_node_path9.join)(d, "updates.jsonl")).filter(stat),
   readNew(path, offset, size) {
     const { lines, ...rest } = readNewLines(path, offset, size);
     return { lines: [summaryOf(path), ...lines], ...rest };
   },
   parse(lines, st) {
     for (const line of lines) {
-      if (line.startsWith('{"summary":')) header2(json(line).summary, st);
+      if (line.startsWith('{"summary":')) header3(json(line).summary, st);
       else if (WANTED2.test(line.slice(0, 400))) take2(json(line), st);
     }
   },
@@ -721,12 +772,12 @@ var grok_default = {
 };
 function summaryOf(path) {
   try {
-    return JSON.stringify({ summary: JSON.parse((0, import_node_fs6.readFileSync)((0, import_node_path8.join)((0, import_node_path8.dirname)(path), "summary.json"), "utf8")) });
+    return JSON.stringify({ summary: JSON.parse((0, import_node_fs7.readFileSync)((0, import_node_path9.join)((0, import_node_path9.dirname)(path), "summary.json"), "utf8")) });
   } catch {
     return "";
   }
 }
-function header2(s, st) {
+function header3(s, st) {
   const sub = /^subagent/.test(s.session_kind || "");
   Object.assign(st, {
     sid: s.info && s.info.id || st.sid,
@@ -771,14 +822,14 @@ function settle(sessions) {
 }
 
 // src/collect/readers/hermes.mjs
-var import_node_path9 = require("node:path");
+var import_node_path10 = require("node:path");
 var KINDS = ["input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens"];
 var MAIN = ["", "voice_chat"];
 var hermes_default = {
   id: "hermes",
   mode: "file",
-  defaultHomes: (home) => [process.env.HERMES_HOME, (0, import_node_path9.join)(home, ".hermes"), process.env.LOCALAPPDATA && (0, import_node_path9.join)(process.env.LOCALAPPDATA, "hermes")],
-  files: (root) => [root, ...subdirs((0, import_node_path9.join)(root, "profiles"))].map((d) => (0, import_node_path9.join)(d, "state.db")).filter(stat),
+  defaultHomes: (home) => [process.env.HERMES_HOME, (0, import_node_path10.join)(home, ".hermes"), process.env.LOCALAPPDATA && (0, import_node_path10.join)(process.env.LOCALAPPDATA, "hermes")],
+  files: (root) => [root, ...subdirs((0, import_node_path10.join)(root, "profiles"))].map((d) => (0, import_node_path10.join)(d, "state.db")).filter(stat),
   stamp: walStamp,
   read: (path) => withSnapshot(path, readAll)
 };
@@ -817,8 +868,8 @@ function session(s, used) {
 }
 
 // src/collect/readers/opencode.mjs
-var import_node_fs7 = require("node:fs");
-var import_node_path10 = require("node:path");
+var import_node_fs8 = require("node:fs");
+var import_node_path11 = require("node:path");
 var DB = /^opencode(-[\w.-]*)?\.db$/;
 var DEFAULT_TITLE = /^(New|Child) session - \d{4}-/;
 var opencode_default = {
@@ -828,8 +879,8 @@ var opencode_default = {
   mode: "file",
   // OPENCODE_DB 可以把库指到别处；Orca 里加的 OpenCode 账号各有一份数据目录
   defaultHomes: (home, orcaDirs2 = []) => {
-    const data = [process.env.XDG_DATA_HOME, (0, import_node_path10.join)(home, ".local", "share")].filter(Boolean).map((d) => (0, import_node_path10.join)(d, "opencode"));
-    const accounts = orcaDirs2.flatMap((d) => subdirs((0, import_node_path10.join)(d, "managed-data-accounts", "opencode"))).map((d) => (0, import_node_path10.join)(d, "data", "opencode"));
+    const data = [process.env.XDG_DATA_HOME, (0, import_node_path11.join)(home, ".local", "share")].filter(Boolean).map((d) => (0, import_node_path11.join)(d, "opencode"));
+    const accounts = orcaDirs2.flatMap((d) => subdirs((0, import_node_path11.join)(d, "managed-data-accounts", "opencode"))).map((d) => (0, import_node_path11.join)(d, "data", "opencode"));
     return [...data, ...accounts, customDb(data[0])];
   },
   files: databases,
@@ -841,12 +892,12 @@ var opencode_default = {
 function customDb(data) {
   const file = (process.env.OPENCODE_DB || "").trim();
   if (!file || file === ":memory:") return null;
-  return (0, import_node_path10.isAbsolute)(file) ? file : (0, import_node_path10.resolve)(data, file);
+  return (0, import_node_path11.isAbsolute)(file) ? file : (0, import_node_path11.resolve)(data, file);
 }
 function databases(root) {
   try {
-    if ((0, import_node_fs7.statSync)(root).isFile()) return [root];
-    return (0, import_node_fs7.readdirSync)(root).filter((n) => DB.test(n)).sort().map((n) => (0, import_node_path10.join)(root, n));
+    if ((0, import_node_fs8.statSync)(root).isFile()) return [root];
+    return (0, import_node_fs8.readdirSync)(root).filter((n) => DB.test(n)).sort().map((n) => (0, import_node_path11.join)(root, n));
   } catch {
     return [];
   }
@@ -927,11 +978,11 @@ function settle2(sessions) {
 }
 
 // src/collect/readers/pi.mjs
-var import_node_path11 = require("node:path");
+var import_node_path12 = require("node:path");
 var pi_default = {
   id: "pi",
   mode: "lines",
-  defaultHomes: (home) => [(0, import_node_path11.join)(home, ".pi")],
+  defaultHomes: (home) => [(0, import_node_path12.join)(home, ".pi")],
   files: (root) => walk(root, (n) => n.endsWith(".jsonl")),
   parse(lines, st) {
     for (const line of lines) {
@@ -950,16 +1001,15 @@ var pi_default = {
 };
 
 // src/collect/readers/index.mjs
-var READERS = Object.fromEntries([claude_default, codex_default, pi_default, antigravity_default, dsh_default, opencode_default, grok_default, hermes_default].map((r) => [r.id, r]));
+var READERS = Object.fromEntries([claude_default, codex_default, pi_default, antigravity_default, dsh_default, opencode_default, grok_default, hermes_default, gemini_default].map((r) => [r.id, r]));
 var ALIAS = Object.fromEntries(Object.values(READERS).flatMap((r) => (r.aliases || []).map((a) => [a, r.id])));
 
 // src/collect/unread.mjs
-var import_node_fs8 = require("node:fs");
-var import_node_path12 = require("node:path");
+var import_node_fs9 = require("node:fs");
+var import_node_path13 = require("node:path");
 var JSONL = /\.jsonl$/;
 var RULES = {
   kiro: [[".kiro/sessions/cli", 0, /\.json$/], [".kiro/sessions", 2, /\/sess_[^/]+\/session\.json$/]],
-  gemini: [[".gemini/tmp", 2, /\/chats\/[^/]+\.jsonl?$/]],
   copilot: [[".copilot/session-state", 3, JSONL]],
   cursor: [[".cursor/projects", 4, /\/agent-transcripts\/.+\.jsonl$/]],
   qoder: [[".qoder/projects", 2, JSONL]],
@@ -980,7 +1030,7 @@ function unreadTools(home, known) {
   const out = {};
   for (const [id, rules] of Object.entries(RULES)) {
     if (known[id]) continue;
-    const last = Math.max(0, ...rules.map(([dir2, depth, like]) => newest((0, import_node_path12.join)(home, dir2), depth, like, "")));
+    const last = Math.max(0, ...rules.map(([dir2, depth, like]) => newest((0, import_node_path13.join)(home, dir2), depth, like, "")));
     if (last) out[id] = last;
   }
   return out;
@@ -988,7 +1038,7 @@ function unreadTools(home, known) {
 function newest(dir2, depth, like, prefix) {
   let list;
   try {
-    list = (0, import_node_fs8.readdirSync)(dir2, { withFileTypes: true });
+    list = (0, import_node_fs9.readdirSync)(dir2, { withFileTypes: true });
   } catch {
     return 0;
   }
@@ -996,8 +1046,8 @@ function newest(dir2, depth, like, prefix) {
   for (const d of list) {
     const rel = prefix + d.name;
     if (d.isDirectory()) {
-      if (depth > 0) last = Math.max(last, newest((0, import_node_path12.join)(dir2, d.name), depth - 1, like, `${rel}/`));
-    } else if (like.test(rel)) last = Math.max(last, touched((0, import_node_path12.join)(dir2, d.name)));
+      if (depth > 0) last = Math.max(last, newest((0, import_node_path13.join)(dir2, d.name), depth - 1, like, `${rel}/`));
+    } else if (like.test(rel)) last = Math.max(last, touched((0, import_node_path13.join)(dir2, d.name)));
   }
   return last;
 }
@@ -1042,7 +1092,7 @@ function bySession(units) {
   return flat;
 }
 function defaultCache(home) {
-  return (0, import_node_path13.join)(home, ".cache", "orca-usage-panel", `collect-v${CACHE_VERSION}.json`);
+  return (0, import_node_path14.join)(home, ".cache", "orca-usage-panel", `collect-v${CACHE_VERSION}.json`);
 }
 function count(records, id) {
   return records.filter((r) => r.provider === id).length;
@@ -1083,7 +1133,7 @@ function lostOf(units) {
 }
 function loadCache(file) {
   try {
-    const c = JSON.parse((0, import_node_fs9.readFileSync)(file, "utf8"));
+    const c = JSON.parse((0, import_node_fs10.readFileSync)(file, "utf8"));
     if (c.v === CACHE_VERSION) return c;
   } catch {
   }
@@ -1093,9 +1143,9 @@ function saveCache(file, cache, units) {
   const files = {};
   for (const u of units) if (!u.lost || u.keep) files[u.path] = { size: u.size, mtime: u.mtime, wal: u.wal, offset: u.offset, st: u.st };
   try {
-    (0, import_node_fs9.mkdirSync)((0, import_node_path13.dirname)(file), { recursive: true });
-    (0, import_node_fs9.writeFileSync)(file + ".tmp", JSON.stringify({ v: CACHE_VERSION, files }));
-    (0, import_node_fs9.renameSync)(file + ".tmp", file);
+    (0, import_node_fs10.mkdirSync)((0, import_node_path14.dirname)(file), { recursive: true });
+    (0, import_node_fs10.writeFileSync)(file + ".tmp", JSON.stringify({ v: CACHE_VERSION, files }));
+    (0, import_node_fs10.renameSync)(file + ".tmp", file);
   } catch {
   }
   cache.files = files;
@@ -1108,7 +1158,7 @@ function summarize({ orca, providers, units, tz }) {
   const best = fullest(units);
   const rootOf = parents(units);
   for (const u of [...units].sort((a, b) => (a.st.at || 0) - (b.st.at || 0))) {
-    const sid = rootOf(u.st.sid || (0, import_node_path13.basename)(u.path).replace(/\.\w+$/, ""));
+    const sid = rootOf(u.st.sid || (0, import_node_path14.basename)(u.path).replace(/\.\w+$/, ""));
     const s = session2(bySid, u, sid);
     for (const e of u.st.entries) {
       if (e[0]) {
@@ -1186,9 +1236,9 @@ function session2(map, u, sid) {
   const key = `${u.provider}|${sid}`;
   let s = map.get(key);
   if (!s) map.set(key, s = { p: u.provider, sid, title: null, proj: null, days: {}, models: {}, byModel: /* @__PURE__ */ new Map(), total: 0, last: 0 });
-  const main2 = u.st.main ?? (0, import_node_path13.basename)(u.path).startsWith(sid);
+  const main2 = u.st.main ?? (0, import_node_path14.basename)(u.path).startsWith(sid);
   if (u.st.title && (main2 || !s.title)) s.title = u.st.title;
-  if (u.st.proj && (main2 || !s.proj)) s.proj = (0, import_node_path13.basename)(u.st.proj);
+  if (u.st.proj && (main2 || !s.proj)) s.proj = (0, import_node_path14.basename)(u.st.proj);
   return s;
 }
 function linkOrca(sessions, orca) {
@@ -1223,10 +1273,10 @@ function bucketer(tz) {
 var LINE = 76;
 var PAGE_LINES = 900;
 var TAG = ["@@", "OUP"].join("");
-var dir = (0, import_node_path14.join)((0, import_node_os4.homedir)(), ".cache", "orca-usage-panel");
-var outFile = (nonce) => (0, import_node_path14.join)(dir, `out-${nonce.replace(/[^\w-]/g, "")}.txt`);
+var dir = (0, import_node_path15.join)((0, import_node_os4.homedir)(), ".cache", "orca-usage-panel");
+var outFile = (nonce) => (0, import_node_path15.join)(dir, `out-${nonce.replace(/[^\w-]/g, "")}.txt`);
 function page(nonce, k) {
-  const lines = (0, import_node_fs10.readFileSync)(outFile(nonce), "utf8").split("\n");
+  const lines = (0, import_node_fs11.readFileSync)(outFile(nonce), "utf8").split("\n");
   const n = Math.max(1, Math.ceil(lines.length / PAGE_LINES));
   process.stdout.write(`
 ${TAG} ${nonce} BEGIN ${k} ${n}
@@ -1235,15 +1285,15 @@ ${TAG} ${nonce} BEGIN ${k} ${n}
   process.stdout.write(`
 ${TAG} ${nonce} END ${k}
 `);
-  if (k >= n - 1) (0, import_node_fs10.rmSync)(outFile(nonce), { force: true });
+  if (k >= n - 1) (0, import_node_fs11.rmSync)(outFile(nonce), { force: true });
 }
 async function main([cmd, nonce, arg]) {
   try {
     if (cmd === "page") return page(nonce, Number(arg) || 0);
     const summary = await collect({ tz: arg || "UTC" });
     const b64 = (0, import_node_zlib.gzipSync)(JSON.stringify(summary)).toString("base64");
-    (0, import_node_fs10.mkdirSync)(dir, { recursive: true });
-    (0, import_node_fs10.writeFileSync)(outFile(nonce), b64.match(new RegExp(`.{1,${LINE}}`, "g")).join("\n"));
+    (0, import_node_fs11.mkdirSync)(dir, { recursive: true });
+    (0, import_node_fs11.writeFileSync)(outFile(nonce), b64.match(new RegExp(`.{1,${LINE}}`, "g")).join("\n"));
     page(nonce, 0);
   } catch (error) {
     process.stdout.write(`

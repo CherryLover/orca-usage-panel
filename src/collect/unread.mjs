@@ -13,7 +13,6 @@ import { stat } from './util.mjs'
 const JSONL = /\.jsonl$/
 const RULES = {
   kiro: [['.kiro/sessions/cli', 0, /\.json$/], ['.kiro/sessions', 2, /\/sess_[^/]+\/session\.json$/]],
-  gemini: [['.gemini/tmp', 2, /\/chats\/[^/]+\.jsonl?$/]],
   copilot: [['.copilot/session-state', 3, JSONL]],
   cursor: [['.cursor/projects', 4, /\/agent-transcripts\/.+\.jsonl$/]],
   qoder: [['.qoder/projects', 2, JSONL]],

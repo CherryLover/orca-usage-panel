@@ -54,7 +54,8 @@ And around them:
 | Antigravity | Yes; hours are estimated |
 | Grok Build | Yes |
 | Hermes | Yes. It only records a total per session, so a session that runs past midnight counts on the day it started being used |
-| Kiro, Gemini, Copilot, Cursor, OpenClaw and [others](#files-read-and-written) | Not yet. If you've used one, the panel says it isn't counted |
+| Gemini CLI | Yes |
+| Kiro, Copilot, Cursor, OpenClaw and [others](#files-read-and-written) | Not yet. If you've used one, the panel says it isn't counted |
 
 Limits come from Orca, so they appear for whichever accounts Orca can read a limit for. Need another tool? [Open an issue](https://github.com/CherryLover/orca-usage-panel/issues/new/choose).
 
@@ -163,6 +164,7 @@ The list of remote machines comes from `orca environment list --json`; `orca-env
 | `opencode.db` and `opencode-*.db` in `~/.local/share/opencode/`, `$XDG_DATA_HOME/opencode/` and Orca's own OpenCode account folders (`managed-data-accounts/opencode/*/data/opencode/` in Orca's data folder); the file `$OPENCODE_DB` points to | OpenCode |
 | `~/.grok/sessions/`, `$GROK_HOME/sessions/` | Grok Build |
 | `state.db` and `profiles/*/state.db` in `~/.hermes/` and `$HERMES_HOME` (also `%LOCALAPPDATA%\hermes` on Windows) | Hermes |
+| `~/.gemini/tmp/*/chats/` and the `.project_root` file beside it; the same folders in `$GEMINI_CLI_HOME/.gemini/` | Gemini CLI |
 
 Other account folders recorded in Orca's sessions are read with the same layout. The plugin takes usage, model, time, project folder name, and the first user message (up to 80 characters, used as the title when Orca has no name for the session).
 
@@ -173,7 +175,6 @@ To tell you when a tool is left out of the numbers, the plugin lists these folde
 | Path | Tool |
 | --- | --- |
 | `~/.kiro/sessions/` | Kiro |
-| `~/.gemini/tmp/*/chats/` | Gemini |
 | `~/.copilot/session-state/` | Copilot |
 | `~/.cursor/projects/` | Cursor |
 | `~/.qoder/projects/` | Qoder CLI |
