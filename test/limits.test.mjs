@@ -87,7 +87,7 @@ test('单 key 超 256KB 存储分片落盘 & usage.get 超 10000 对象分片 RP
       handle: (name, fn) => handlers.set(name, fn),
       post: () => {}
     },
-    events: { on: () => {} }
+    events: { on: () => {} }, commands: { register: () => {} }
   }
 
   const heavy = makeHeavySummary(3500)

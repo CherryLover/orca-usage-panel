@@ -18,6 +18,7 @@ import { cliTransport, collectRemote, firstWorktree } from './channel.mjs'
 import { createClipboard } from './clipboard.mjs'
 import { createHistory } from './history.mjs'
 import { discoverMachines, localMachine } from './machines.mjs'
+import { createOpener } from './open-panel.mjs'
 import { createPriceBook } from './prices.mjs'
 import { mergeQuota } from './quota-history.mjs'
 import { buildReport, providerName } from './report.mjs'
@@ -287,6 +288,8 @@ export function start(orca, deps = DEFAULTS) {
   orca.panels.handle('prices.apply', async () => { await prices.apply(); statusBar(); orca.panels.post('usage.changed', { at: Date.now() }); return { ok: true } })
   orca.panels.handle('prices.discard', async () => { prices.discard(); return { ok: true } })
   orca.panels.handle('prices.set', async ({ model, price }) => { await prices.setManual(model, price || null); statusBar(); orca.panels.post('usage.changed', { at: Date.now() }); return { ok: true } })
+
+  orca.commands.register('openPanel', deps.openPanel || createOpener({ log: (m) => orca.log(m) }))
 
   // ---------------------------------------------------------------- 事件 ----
   try {

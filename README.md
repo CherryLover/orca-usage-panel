@@ -31,7 +31,7 @@ And around them:
 - **Share**: a picture of today, 7 days, 30 days or the year. It shows usage, the cost if you want it, and a name you can edit or clear. It never shows machines, projects or sessions. **Share on X** copies the picture and opens X with the text filled in; you paste the picture and post it yourself. You can also save the picture.
 - **Costs** are estimates from API list prices, not a bill.
 - **English and Chinese**: the panel follows Orca's language (Chinese in Chinese, English for everything else), or pick one in settings. The plugin name, sidebar tab and command name live in the plugin manifest, which holds one language, so they stay in English.
-- **Status bar**: `Today 572M`; hover for the split by machine.
+- **Status bar**: `Today 572M`; hover for the split by machine. Click it to open the panel, even when the sidebar is showing something else.
 - **New versions**: when a newer release is out, one line under the tabs links to its notes. Updating is up to you, in Orca.
 
 <p align="center">
@@ -191,6 +191,7 @@ To tell you when a tool is left out of the numbers, the plugin lists these folde
 | `orca host list --include-wsl --json` (fallback: `orca environment list --json`) | This computer | Names, ids and platforms of paired machines and relayed WSL instances |
 | `orca terminal create/send/read/close --environment` | This computer | Runs the collector script in a background terminal on remote machines you turned on (`--shell powershell.exe` and chunked `terminal send` on Windows) and reads back the gzip+base64 result |
 | `orca status --json` | This computer | Orca's version, filled in when you click **Feedback** |
+| `orca plugin open <key> --panel usage --json` | This computer, only when you click the status bar item | Nothing; switches the right sidebar to this panel |
 | `orca account list --json` | This computer and remote machines you turned on | For each provider: name, status, failure code, time of the reading, and for each limit window its name, percentage used, length and reset time. The output also contains account emails and IDs. They are dropped on that machine: never sent back, stored or logged. No refresh option is used and no credentials are read. |
 | `zstd -dcq` | This computer and remote machines you turned on, only when their Node can't unpack compressed sessions itself: it is older than 22.15, or its built-in zstd fails the plugin's self-check (seen on 22.18 and 24.11; fine from 24.22.1) | Nothing; it unpacks to memory, and no unpacked copy is written |
 | `osascript` (macOS), `powershell` (Windows), `wl-copy` or `xclip` (Linux) | This computer, only when you click **Share on X** | Nothing; it puts the picture on the clipboard, replacing what was there |

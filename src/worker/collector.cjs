@@ -178,6 +178,11 @@ function orcaDirs(home) {
   ];
   return dirs.filter((d) => d && (0, import_node_fs2.existsSync)((0, import_node_path2.join)(d, "agent-session-domain.db")));
 }
+function titleOf(v) {
+  if (typeof v === "string") return v || null;
+  if (v && typeof v === "object" && typeof v.title === "string") return v.title || null;
+  return null;
+}
 async function sessionRecords(dir2) {
   const rows = await ask((0, import_node_path2.join)(dir2, "agent-session-domain.db"), (db) => db.prepare("select session_id, adopted_native_id as native, record_json from agent_session_records").all());
   return (rows || []).map((r) => {
@@ -194,7 +199,7 @@ async function sessionRecords(dir2) {
       orcaId: r.session_id,
       provider: o.provider,
       model: o.options && o.options.model,
-      name: o.conversationName || o.providerConversationTitle || null,
+      name: titleOf(o.conversationName) || titleOf(o.providerConversationTitle),
       home: o.accountHome && o.accountHome.path,
       natives: [...natives]
     };

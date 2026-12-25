@@ -16,7 +16,7 @@ function setup({ stored = {}, collectEnv = async () => summary(), discover } = {
   const handlers = {}
   const calls = []
   const orca = {
-    log() {}, events: { on() {} },
+    log() {}, events: { on() {} }, commands: { register() {} },
     panels: { handle: (n, fn) => { handlers[n] = fn }, post() {} },
     host: { call: async (m, { key, value } = {}) => { if (m === 'storage.get') return { value: store[key] ?? null }; if (m === 'storage.set') store[key] = structuredClone(value); return {} } }
   }
