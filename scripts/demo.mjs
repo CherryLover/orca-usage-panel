@@ -4,10 +4,11 @@
 //    node scripts/demo.mjs && 用浏览器打开 .orca/demo/main.en.html
 // ============================================================================
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { buildReport } from '../src/worker/report.mjs'
 import { SNAPSHOT } from '../src/worker/price-snapshot.mjs'
 
-const root = new URL('../', import.meta.url).pathname
+const root = fileURLToPath(new URL('../', import.meta.url))
 const today = new Date()
 const day = (n) => new Date(today.getTime() - n * 86400000).toISOString().slice(0, 10)
 let seed = 7
