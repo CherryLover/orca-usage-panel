@@ -126,7 +126,8 @@ test('额度显示在设置和额度页同步，切换不重新拉取报表', as
   await p.click('quotaMode', 'remaining')
   await p.click('view', 'main')
   assert.match(p.html(), /剩余时间/)
-  assert.doesNotMatch(p.html(), /class="pace"|预计还要用/)
+  assert.match(p.html(), /class="pace off"/)
+  assert.doesNotMatch(p.html(), /预计还要用/)
   assert.equal(p.sent.filter(([n]) => n === 'usage.get').length, 1)
   assert.deepEqual(p.sent.filter(([n]) => n === 'quotaMode.set').map(([, i]) => i.mode), ['used', 'remaining'])
 })
@@ -161,12 +162,12 @@ test('后发的报表先到时丢弃旧分片，慢请求不能重置刚切换�
   await latest
   pending[0]({ __oup_json: JSON.stringify(snapshot(34)) })
   await stale
-  assert.match(app.innerHTML, /本周已用 <b class="num">51%/)
+  assert.match(app.innerHTML, /本周已用 <b class="num" data-pct="51">51%/)
   const empty = listeners['usage.changed']()
   pending[2]({ report: null })
   await empty
   assert.match(app.innerHTML, /刷新失败/)
-  assert.match(app.innerHTML, /本周已用 <b class="num">51%/)
+  assert.match(app.innerHTML, /本周已用 <b class="num" data-pct="51">51%/)
 })
 
 test('慢返回的 usage.get 不会把已完成的同步覆写回正在读取', async () => {

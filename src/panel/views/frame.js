@@ -13,7 +13,7 @@ export const CAL = icon(13, '<rect x="3" y="5" width="18" height="16" rx="2"/><p
 export const CROSS = icon(12, '<path d="M5 5l14 14M19 5L5 19"/>', 2.5)
 export const REFRESH = icon(15, '<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>')
 
-export const seg = (items, cur, act) => `<div class="seg">${items.map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${cur === v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div>`
+export const seg = (items, cur, act, { slide = false, key = '' } = {}) => `<div class="seg${slide ? ' seg-slide' : ''}"${key ? ` data-key="${key}"` : ''}>${slide ? '<span class="seg-thumb" aria-hidden="true"></span>' : ''}${items.map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${cur === v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div>`
 export const headRow = (title, note = '') => `<div class="row-b"><h2>${title}</h2><span class="mut">${note}</span></div>`
 
 // 按设备分段的横条：颜色只代表设备

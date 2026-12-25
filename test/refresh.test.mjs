@@ -32,6 +32,7 @@ function host(report) {
     on: (name, fn) => { events[name] = fn },
     async request(name, input) {
       if (name === 'usage.refresh') { clicks++; return { started: true } }
+      if (name === 'quotaMode.set') return { ok: true }
       if (name === 'usage.chunk') { await pause(); if (fail) throw Error('expired'); return { part: parts[input.i] } }
       const json = JSON.stringify({ report, fresh: true, syncing: false })
       parts = [json.slice(0, 50), json.slice(50)]
@@ -95,7 +96,25 @@ function host(report) {
       observer.disconnect()
       rows.push({ tab, nodes: nodes.length, samples, shift, empty, replaced, removed: removed.size, rolls })
     }
-    return { rows, clicks, width: query('.track .fill').style.width }
+    // 切换剩余/已用：验证进度条与分段滑块原地复用且滑块位移正确
+    const fill = query('.track .fill'), pace = query('.track .pace'), nowLine = query('.gauge .now'), thumb = query('.seg-slide .seg-thumb')
+    const remThumb = { transform: thumb.style.transform, width: thumb.style.width }
+    query('[data-act=quotaMode][data-v=used]').click()
+    await pause()
+    const usedMode = {
+      sameNodes: query('.track .fill') === fill && query('.track .pace') === pace && query('.gauge .now') === nowLine && query('.seg-slide .seg-thumb') === thumb,
+      paceVisible: !pace.classList.contains('off'),
+      thumb: { transform: thumb.style.transform, width: thumb.style.width },
+      fillWidth: fill.style.width
+    }
+    query('[data-act=quotaMode][data-v=remaining]').click()
+    await pause()
+    const backMode = {
+      sameNodes: query('.track .fill') === fill && query('.track .pace') === pace && query('.gauge .now') === nowLine && query('.seg-slide .seg-thumb') === thumb,
+      paceHidden: pace.classList.contains('off'),
+      thumb: { transform: thumb.style.transform, width: thumb.style.width }
+    }
+    return { rows, clicks, width: query('.track .fill').style.width, remThumb, usedMode, backMode }
   }
 }
 
@@ -113,6 +132,13 @@ test('刷新：三页各 6 轮手动/后台同步、分片失败及恢复，正�
   t.diagnostic(JSON.stringify(result))
   assert.equal(result.clicks, 9)
   assert.equal(result.width, '42%')
+  assert.equal(result.usedMode.sameNodes, true)
+  assert.equal(result.usedMode.paceVisible, true)
+  assert.equal(result.usedMode.fillWidth, '58%')
+  assert.notEqual(result.usedMode.thumb.transform, result.remThumb.transform)
+  assert.equal(result.backMode.sameNodes, true)
+  assert.equal(result.backMode.paceHidden, true)
+  assert.deepEqual(result.backMode.thumb, result.remThumb)
   for (const row of result.rows) {
     assert.ok(row.nodes >= 5 && row.samples >= 42)
     assert.deepEqual([row.shift, row.empty, row.replaced, row.removed, row.rolls], [0, 0, 0, 0, 0], row.tab)

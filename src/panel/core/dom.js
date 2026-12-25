@@ -50,8 +50,10 @@ function patchChildren(old, next) {
 
 function patchNode(old, next) {
   if (old.nodeType !== 1) { if (old.data !== next.data) old.data = next.data; return }
+  // 滑块位置由 settle 维护，修补时不动其 inline style
+  if (old.classList?.contains('seg-thumb')) return
   // 滚动中的文本由动画持有，不要先写终值、再退回中间值。
-  if (old.rolling && old.dataset.roll === next.dataset.roll && old.dataset.fmt === next.dataset.fmt) return
+  if (old.rolling && old.dataset.roll === next.dataset.roll && old.dataset.fmt === next.dataset.fmt && old.dataset.pct === next.dataset.pct) return
   for (const { name } of [...old.attributes]) if (!next.hasAttribute(name)) old.removeAttribute(name)
   for (const { name, value } of next.attributes) if (old.getAttribute(name) !== value) old.setAttribute(name, value)
   patchField(old, next)
@@ -64,9 +66,13 @@ function patchField(old, next) {
   else if ('value' in next && old !== document.activeElement && old.value !== next.value && old.nodeName !== 'BUTTON') old.value = next.value
 }
 
+const fmtPct = (n) => `${Math.round(n)}%`
+
 // ---------------------------------------------------------------- 画完以后 ----
 export function settle(root) {
   for (const el of root.querySelectorAll('[data-roll]')) roll(el, Number(el.dataset.roll), el.dataset.fmt === 'usd' ? fmtUsd : fmtTok)
+  for (const el of root.querySelectorAll('[data-pct]')) roll(el, Number(el.dataset.pct), fmtPct, 320)
+  for (const el of root.querySelectorAll('.seg-slide')) slideSeg(el)
   for (const el of root.querySelectorAll('[data-scroll]')) {
     if (el.scrolledTo === el.dataset.scroll) continue
     el.scrolledTo = el.dataset.scroll
@@ -74,8 +80,31 @@ export function settle(root) {
   }
 }
 
+// 分段滑块：首次渲染和窗口缩放直接到位，切换选项时平滑滑过去；位置没变不碰 DOM
+function slideSeg(el, snap = false) {
+  const thumb = el.querySelector('.seg-thumb')
+  const on = el.querySelector('button.on')
+  if (!thumb || !on) return
+  const x = on.offsetLeft, w = on.offsetWidth
+  if (!w) return
+  const pos = `${x}:${w}`
+  if (el.segPos === pos) return
+  const immediate = snap || el.segPos === undefined || still()
+  el.segPos = pos
+  if (immediate) {
+    thumb.style.transition = 'none'
+    thumb.style.transform = `translateX(${x}px)`
+    thumb.style.width = `${w}px`
+    void thumb.offsetWidth
+    thumb.style.transition = ''
+    return
+  }
+  thumb.style.transform = `translateX(${x}px)`
+  thumb.style.width = `${w}px`
+}
+
 // 数字从现在显示的值走到新值；第一次画、或系统要求减少动态时直接到位
-function roll(el, goal, fmt) {
+function roll(el, goal, fmt, ms = 450) {
   if (el.goal === goal) return
   const from = el.shown ?? goal
   const start = performance.now()
@@ -83,7 +112,7 @@ function roll(el, goal, fmt) {
   cancelAnimationFrame(el.rolling)
   if (from === goal || still() || fmt(from) === fmt(goal)) { el.shown = goal; el.rolling = 0; return }
   const step = (now) => {
-    const k = Math.min(1, Math.max(0, (now - start) / 450))
+    const k = Math.min(1, Math.max(0, (now - start) / ms))
     el.shown = from + (goal - from) * (1 - (1 - k) ** 3)
     el.textContent = fmt(el.shown)
     el.rolling = k < 1 ? requestAnimationFrame(step) : 0
@@ -125,4 +154,5 @@ export function watchTips(root) {
   root.addEventListener('focusin', (ev) => { if (ev.target.matches(':focus-visible')) show(ev) })
   for (const e of ['mouseleave', 'focusout', 'click']) root.addEventListener(e, hide)
   addEventListener('scroll', hide, true)
+  addEventListener('resize', () => { for (const el of root.querySelectorAll('.seg-slide')) slideSeg(el, true) })
 }

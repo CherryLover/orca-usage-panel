@@ -50,24 +50,24 @@ function windowBlock(R, key, w, now, lead, usedMode) {
   if (w.resetsAt && w.resetsAt <= now) return `<div class="quota" data-key="${id}"><div>${windowName(w)}</div><div class="mut">${L.quota.expired(Math.round(clamp(w.used)))}</div></div>`
   const { value, time, risk, goal, stripeWidth } = gaugeValues(w, now, usedMode)
   const here = COUNTED.includes(w.kind) && w.minutes && w.resetsAt ? usedBetween(R, key, w.resetsAt - w.minutes * 60_000, now + HOUR) : null
-  const title = (usedMode ? L.quota.spent : L.quota.left)(windowName(w), `<b class="num">${Math.round(value)}%</b>`)
+  const title = (usedMode ? L.quota.spent : L.quota.left)(windowName(w), `<b class="num" data-pct="${Math.round(value)}">${Math.round(value)}%</b>`)
   const forecast = goal === null ? '' : goal > 100 ? L.quota.over : usedMode ? L.quota.pace(Math.round(goal)) : L.quota.paceLeft(Math.round(100 - goal))
   return `<div class="quota${lead ? ' lead-quota' : ''}" data-key="${id}" data-risk="${risk}">
     <div class="row-b quota-head"><span>${title}</span><span class="num mut">${w.resetsAt ? L.quota.resets(clock(w.resetsAt, now)) : ''}</span></div>
-    <div class="gauge"><div class="track"><div class="fill" style="width:${value.toFixed(1)}%"></div>${stripeWidth > 0 ? `<div class="pace" style="left:${value.toFixed(1)}%;width:${stripeWidth.toFixed(1)}%"></div>` : ''}</div>${time !== null ? `<div class="now" style="left:${time.toFixed(1)}%"></div>` : ''}</div>
+    <div class="gauge"><div class="track"><div class="fill" data-key="fill" style="width:${value.toFixed(1)}%"></div><div class="pace${stripeWidth > 0 ? '' : ' off'}" data-key="pace" style="left:${value.toFixed(1)}%;width:${stripeWidth.toFixed(1)}%"></div></div>${time !== null ? `<div class="now" data-key="now" style="left:${time.toFixed(1)}%"></div>` : ''}</div>
     ${lead || goal || risk === 'exhausted' ? `<div class="forecast"><span class="risk">${L.quota.risk[risk]}</span>${goal ? `<span>${forecast}</span>` : ''}</div>` : ''}
     ${here && here.tok ? `<div class="row-b"><span class="mut">${L.quota.here}</span><span class="num pair"><b>${fmtTok(here.tok)}</b><span class="soft">${fmtUsd(here.usd)}</span></span></div>` : ''}</div>`
 }
 
 export function quotaSwitch(S) {
-  return seg([['remaining', L.quota.remaining], ['used', L.quota.used]], quotaModeOf(S.quotaMode), 'quotaMode')
+  return seg([['remaining', L.quota.remaining], ['used', L.quota.used]], quotaModeOf(S.quotaMode), 'quotaMode', { slide: true, key: 'quota-mode' })
 }
 
 function quotaTools(S, usedMode, showLegend) {
   return `<div class="quota-tools"><div class="row-b"><b>${L.quota.mode}</b>${quotaSwitch(S)}</div>
-    ${showLegend ? `<div class="quota-legend mut"><span><i class="fill"></i>${usedMode ? L.quota.used : L.quota.quotaLeft}</span>
-      ${usedMode ? `<span><i class="pace"></i>${L.quota.future}</span>` : ''}
-      <span><i></i>${usedMode ? L.quota.timePassed : L.quota.timeLeft}</span></div>` : ''}</div>`
+    ${showLegend ? `<div class="quota-legend mut"><span data-key="fill"><i class="fill"></i>${usedMode ? L.quota.used : L.quota.quotaLeft}</span>
+      ${usedMode ? `<span data-key="pace"><i class="pace"></i>${L.quota.future}</span>` : ''}
+      <span data-key="time"><i></i>${usedMode ? L.quota.timePassed : L.quota.timeLeft}</span></div>` : ''}</div>`
 }
 
 // 过去几期：weekly 优先；一期里最后一次读到离重置还早，就说清楚是哪天读到的

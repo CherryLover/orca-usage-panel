@@ -81,6 +81,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .seg { display: flex; gap: 2px; padding: 2px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
 .seg button { border: 0; border-radius: 6px; padding: 5px 10px; white-space: nowrap; font-size: 12px; background: transparent; color: var(--muted); }
 .seg button.on { background: var(--on); color: var(--fg); }
+.seg-slide { position: relative; }
+.seg-slide button { position: relative; z-index: 1; transition: color .22s ease; }
+.seg-slide:has(.seg-thumb[style*="width"]) button.on { background: transparent; }
+.seg-thumb { position: absolute; top: 2px; bottom: 2px; left: 0; border-radius: 6px; background: var(--on); pointer-events: none; z-index: 0; transition: transform .28s cubic-bezier(.22, 1, .36, 1), width .28s cubic-bezier(.22, 1, .36, 1); }
 .btn { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--line2); background: var(--accent); font-size: 12px; }
 .btn.primary { background: var(--orca-primary, #e8e9ec); color: var(--orca-primary-foreground, #17181b); border-color: transparent; }
 .btn svg { width: 13px; height: 13px; }
@@ -251,7 +255,7 @@ i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: no
 .quota-head > span:last-child, .quota-head b { white-space: nowrap; }
 .lead-quota .quota-head b { font-size: 24px; font-weight: 700; line-height: 1.2; }
 .forecast { gap: 7px; color: var(--soft); font-size: 12px; }
-.risk { flex: none; color: var(--ink); background: color-mix(in srgb, var(--tone) 13%, var(--bg)); font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 5px; }
+.risk { flex: none; color: var(--ink); background: color-mix(in srgb, var(--tone) 13%, var(--bg)); font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 5px; transition: color .25s ease, background-color .25s ease; }
 .gauge { position: relative; padding: 3px 0; }
 .track { position: relative; height: 6px; border-radius: 5px; background: var(--line); overflow: hidden; }
 .lead-quota .track { height: 10px; }
@@ -262,7 +266,16 @@ i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: no
     color-mix(in srgb, var(--tone) 44%, var(--bg)) 0 1.5px,
     color-mix(in srgb, var(--tone) 10%, var(--bg)) 1.5px 5px);
 }
-.now { position: absolute; top: 0; bottom: 0; width: 2px; transform: translateX(-1px); background: var(--fg); box-shadow: 0 0 0 1px var(--bg); }
+.track > .fill {
+  transform-origin: left;
+  animation: grow-x .42s cubic-bezier(.22, 1, .36, 1);
+  transition: width .32s cubic-bezier(.22, 1, .36, 1), background-color .32s cubic-bezier(.22, 1, .36, 1);
+}
+.track > .pace {
+  transition: left .32s cubic-bezier(.22, 1, .36, 1), width .32s cubic-bezier(.22, 1, .36, 1), opacity .24s ease;
+}
+.track > .pace.off { opacity: 0; pointer-events: none; }
+.now { position: absolute; top: 0; bottom: 0; width: 2px; transform: translateX(-1px); background: var(--fg); box-shadow: 0 0 0 1px var(--bg); transition: left .32s cubic-bezier(.22, 1, .36, 1); }
 .past { display: flex; flex-direction: column; gap: 6px; }
 .prow { display: grid; grid-template-columns: 100px minmax(0, 1fr) 36px 50px 52px; gap: 8px; align-items: center; font-size: 12px; text-align: right; }
 .prow > span:first-child { text-align: left; white-space: nowrap; }
@@ -1338,8 +1351,10 @@ function patchChildren(old, next) {
 
 function patchNode(old, next) {
   if (old.nodeType !== 1) { if (old.data !== next.data) old.data = next.data; return }
+  // 滑块位置由 settle 维护，修补时不动其 inline style
+  if (old.classList?.contains('seg-thumb')) return
   // 滚动中的文本由动画持有，不要先写终值、再退回中间值。
-  if (old.rolling && old.dataset.roll === next.dataset.roll && old.dataset.fmt === next.dataset.fmt) return
+  if (old.rolling && old.dataset.roll === next.dataset.roll && old.dataset.fmt === next.dataset.fmt && old.dataset.pct === next.dataset.pct) return
   for (const { name } of [...old.attributes]) if (!next.hasAttribute(name)) old.removeAttribute(name)
   for (const { name, value } of next.attributes) if (old.getAttribute(name) !== value) old.setAttribute(name, value)
   patchField(old, next)
@@ -1352,9 +1367,13 @@ function patchField(old, next) {
   else if ('value' in next && old !== document.activeElement && old.value !== next.value && old.nodeName !== 'BUTTON') old.value = next.value
 }
 
+const fmtPct = (n) => `${Math.round(n)}%`
+
 // ---------------------------------------------------------------- 画完以后 ----
 function settle(root) {
   for (const el of root.querySelectorAll('[data-roll]')) roll(el, Number(el.dataset.roll), el.dataset.fmt === 'usd' ? fmtUsd : fmtTok)
+  for (const el of root.querySelectorAll('[data-pct]')) roll(el, Number(el.dataset.pct), fmtPct, 320)
+  for (const el of root.querySelectorAll('.seg-slide')) slideSeg(el)
   for (const el of root.querySelectorAll('[data-scroll]')) {
     if (el.scrolledTo === el.dataset.scroll) continue
     el.scrolledTo = el.dataset.scroll
@@ -1362,8 +1381,31 @@ function settle(root) {
   }
 }
 
+// 分段滑块：首次渲染和窗口缩放直接到位，切换选项时平滑滑过去；位置没变不碰 DOM
+function slideSeg(el, snap = false) {
+  const thumb = el.querySelector('.seg-thumb')
+  const on = el.querySelector('button.on')
+  if (!thumb || !on) return
+  const x = on.offsetLeft, w = on.offsetWidth
+  if (!w) return
+  const pos = `${x}:${w}`
+  if (el.segPos === pos) return
+  const immediate = snap || el.segPos === undefined || still()
+  el.segPos = pos
+  if (immediate) {
+    thumb.style.transition = 'none'
+    thumb.style.transform = `translateX(${x}px)`
+    thumb.style.width = `${w}px`
+    void thumb.offsetWidth
+    thumb.style.transition = ''
+    return
+  }
+  thumb.style.transform = `translateX(${x}px)`
+  thumb.style.width = `${w}px`
+}
+
 // 数字从现在显示的值走到新值；第一次画、或系统要求减少动态时直接到位
-function roll(el, goal, fmt) {
+function roll(el, goal, fmt, ms = 450) {
   if (el.goal === goal) return
   const from = el.shown ?? goal
   const start = performance.now()
@@ -1371,7 +1413,7 @@ function roll(el, goal, fmt) {
   cancelAnimationFrame(el.rolling)
   if (from === goal || still() || fmt(from) === fmt(goal)) { el.shown = goal; el.rolling = 0; return }
   const step = (now) => {
-    const k = Math.min(1, Math.max(0, (now - start) / 450))
+    const k = Math.min(1, Math.max(0, (now - start) / ms))
     el.shown = from + (goal - from) * (1 - (1 - k) ** 3)
     el.textContent = fmt(el.shown)
     el.rolling = k < 1 ? requestAnimationFrame(step) : 0
@@ -1413,6 +1455,7 @@ function watchTips(root) {
   root.addEventListener('focusin', (ev) => { if (ev.target.matches(':focus-visible')) show(ev) })
   for (const e of ['mouseleave', 'focusout', 'click']) root.addEventListener(e, hide)
   addEventListener('scroll', hide, true)
+  addEventListener('resize', () => { for (const el of root.querySelectorAll('.seg-slide')) slideSeg(el, true) })
 }
 
 // ---- src/panel/core/insight.js
@@ -1872,7 +1915,7 @@ const CAL = icon(13, '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="
 const CROSS = icon(12, '<path d="M5 5l14 14M19 5L5 19"/>', 2.5)
 const REFRESH = icon(15, '<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>')
 
-const seg = (items, cur, act) => `<div class="seg">${items.map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${cur === v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div>`
+const seg = (items, cur, act, { slide = false, key = '' } = {}) => `<div class="seg${slide ? ' seg-slide' : ''}"${key ? ` data-key="${key}"` : ''}>${slide ? '<span class="seg-thumb" aria-hidden="true"></span>' : ''}${items.map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${cur === v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div>`
 const headRow = (title, note = '') => `<div class="row-b"><h2>${title}</h2><span class="mut">${note}</span></div>`
 
 // 按设备分段的横条：颜色只代表设备
@@ -2467,24 +2510,24 @@ function windowBlock(R, key, w, now, lead, usedMode) {
   if (w.resetsAt && w.resetsAt <= now) return `<div class="quota" data-key="${id}"><div>${windowName(w)}</div><div class="mut">${L.quota.expired(Math.round(clamp(w.used)))}</div></div>`
   const { value, time, risk, goal, stripeWidth } = gaugeValues(w, now, usedMode)
   const here = COUNTED.includes(w.kind) && w.minutes && w.resetsAt ? usedBetween(R, key, w.resetsAt - w.minutes * 60_000, now + HOUR) : null
-  const title = (usedMode ? L.quota.spent : L.quota.left)(windowName(w), `<b class="num">${Math.round(value)}%</b>`)
+  const title = (usedMode ? L.quota.spent : L.quota.left)(windowName(w), `<b class="num" data-pct="${Math.round(value)}">${Math.round(value)}%</b>`)
   const forecast = goal === null ? '' : goal > 100 ? L.quota.over : usedMode ? L.quota.pace(Math.round(goal)) : L.quota.paceLeft(Math.round(100 - goal))
   return `<div class="quota${lead ? ' lead-quota' : ''}" data-key="${id}" data-risk="${risk}">
     <div class="row-b quota-head"><span>${title}</span><span class="num mut">${w.resetsAt ? L.quota.resets(clock(w.resetsAt, now)) : ''}</span></div>
-    <div class="gauge"><div class="track"><div class="fill" style="width:${value.toFixed(1)}%"></div>${stripeWidth > 0 ? `<div class="pace" style="left:${value.toFixed(1)}%;width:${stripeWidth.toFixed(1)}%"></div>` : ''}</div>${time !== null ? `<div class="now" style="left:${time.toFixed(1)}%"></div>` : ''}</div>
+    <div class="gauge"><div class="track"><div class="fill" data-key="fill" style="width:${value.toFixed(1)}%"></div><div class="pace${stripeWidth > 0 ? '' : ' off'}" data-key="pace" style="left:${value.toFixed(1)}%;width:${stripeWidth.toFixed(1)}%"></div></div>${time !== null ? `<div class="now" data-key="now" style="left:${time.toFixed(1)}%"></div>` : ''}</div>
     ${lead || goal || risk === 'exhausted' ? `<div class="forecast"><span class="risk">${L.quota.risk[risk]}</span>${goal ? `<span>${forecast}</span>` : ''}</div>` : ''}
     ${here && here.tok ? `<div class="row-b"><span class="mut">${L.quota.here}</span><span class="num pair"><b>${fmtTok(here.tok)}</b><span class="soft">${fmtUsd(here.usd)}</span></span></div>` : ''}</div>`
 }
 
 function quotaSwitch(S) {
-  return seg([['remaining', L.quota.remaining], ['used', L.quota.used]], quotaModeOf(S.quotaMode), 'quotaMode')
+  return seg([['remaining', L.quota.remaining], ['used', L.quota.used]], quotaModeOf(S.quotaMode), 'quotaMode', { slide: true, key: 'quota-mode' })
 }
 
 function quotaTools(S, usedMode, showLegend) {
   return `<div class="quota-tools"><div class="row-b"><b>${L.quota.mode}</b>${quotaSwitch(S)}</div>
-    ${showLegend ? `<div class="quota-legend mut"><span><i class="fill"></i>${usedMode ? L.quota.used : L.quota.quotaLeft}</span>
-      ${usedMode ? `<span><i class="pace"></i>${L.quota.future}</span>` : ''}
-      <span><i></i>${usedMode ? L.quota.timePassed : L.quota.timeLeft}</span></div>` : ''}</div>`
+    ${showLegend ? `<div class="quota-legend mut"><span data-key="fill"><i class="fill"></i>${usedMode ? L.quota.used : L.quota.quotaLeft}</span>
+      ${usedMode ? `<span data-key="pace"><i class="pace"></i>${L.quota.future}</span>` : ''}
+      <span data-key="time"><i></i>${usedMode ? L.quota.timePassed : L.quota.timeLeft}</span></div>` : ''}</div>`
 }
 
 // 过去几期：weekly 优先；一期里最后一次读到离重置还早，就说清楚是哪天读到的

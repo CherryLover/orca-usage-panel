@@ -292,16 +292,18 @@ test('额度：剩余只画实心条和时间线，已用额外画预测斜纹�
     ['used', '42.0', '62.0', '已用', '用到 68%', '已过时间']
   ]) {
     const html = quotaView(items, { mode })
-    assert.ok(html.includes(`本周${title} <b class="num">${parseInt(main)}%</b>`))
-    assert.ok(html.includes(`class="fill" style="width:${main}%"`))
+    assert.ok(html.includes(`本周${title} <b class="num" data-pct="${parseInt(main)}">${parseInt(main)}%</b>`))
+    assert.ok(html.includes(`class="fill" data-key="fill" style="width:${main}%"`))
+    assert.match(html, /class="seg seg-slide" data-key="quota-mode"><span class="seg-thumb" aria-hidden="true"><\/span>/)
     if (mode === 'remaining') {
       assert.match(html, /剩余额度/)
-      assert.doesNotMatch(html, /class="pace"|预计还要用/)
+      assert.ok(html.includes('class="pace off" data-key="pace" style="left:58.0%;width:0.0%"'))
+      assert.doesNotMatch(html, /预计还要用/)
     } else {
-      assert.ok(html.includes('class="pace" style="left:42.0%;width:25.7%"'))
+      assert.ok(html.includes('class="pace" data-key="pace" style="left:42.0%;width:25.7%"'))
       assert.match(html, /<i class="pace"><\/i>预计还要用/)
     }
-    assert.ok(html.includes(`class="now" style="left:${time}%"`))
+    assert.ok(html.includes(`class="now" data-key="now" style="left:${time}%"`))
     assert.ok(html.includes(end) && html.includes(legend))
     assert.equal((html.match(/class="quota-legend/g) || []).length, 1)
   }
@@ -321,8 +323,8 @@ test('额度：两种模式都按未取整的预测分级，85% 充裕、100% �
     assert.match(show(17, mode, 168 * .8), /data-risk="safe"/)
     assert.match(show(20, mode, 168 * .8), /data-risk="fast"/)
   }
-  assert.match(show(60), /data-risk="over"[\s\S]*class="fill" style="width:40\.0%"[\s\S]*重置前会用完/)
-  assert.doesNotMatch(show(60), /class="pace"/)
+  assert.match(show(60), /data-risk="over"[\s\S]*class="fill" data-key="fill" style="width:40\.0%"[\s\S]*重置前会用完/)
+  assert.match(show(60), /class="pace off" data-key="pace" style="left:40\.0%;width:0\.0%"/)
   assert.match(show(60, 'used'), /left:60.0%;width:40.0%/)
   assert.doesNotMatch(show(103), /重置前会用完|width:-|width:103/)
   assert.match(show(5, 'remaining', 167), /data-risk="safe"/)
