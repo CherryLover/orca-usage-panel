@@ -71,7 +71,7 @@ const fmtPct = (n) => `${Math.round(n)}%`
 // ---------------------------------------------------------------- 画完以后 ----
 export function settle(root) {
   for (const el of root.querySelectorAll('[data-roll]')) roll(el, Number(el.dataset.roll), el.dataset.fmt === 'usd' ? fmtUsd : fmtTok)
-  for (const el of root.querySelectorAll('[data-pct]')) roll(el, Number(el.dataset.pct), fmtPct, 320)
+  for (const el of root.querySelectorAll('[data-pct]')) roll(el, Number(el.dataset.pct), fmtPct)
   for (const el of root.querySelectorAll('.seg-slide')) slideSeg(el)
   for (const el of root.querySelectorAll('[data-scroll]')) {
     if (el.scrolledTo === el.dataset.scroll) continue
@@ -104,7 +104,7 @@ function slideSeg(el, snap = false) {
 }
 
 // 数字从现在显示的值走到新值；第一次画、或系统要求减少动态时直接到位
-function roll(el, goal, fmt, ms = 450) {
+function roll(el, goal, fmt) {
   if (el.goal === goal) return
   const from = el.shown ?? goal
   const start = performance.now()
@@ -112,7 +112,7 @@ function roll(el, goal, fmt, ms = 450) {
   cancelAnimationFrame(el.rolling)
   if (from === goal || still() || fmt(from) === fmt(goal)) { el.shown = goal; el.rolling = 0; return }
   const step = (now) => {
-    const k = Math.min(1, Math.max(0, (now - start) / ms))
+    const k = Math.min(1, Math.max(0, (now - start) / 450))
     el.shown = from + (goal - from) * (1 - (1 - k) ** 3)
     el.textContent = fmt(el.shown)
     el.rolling = k < 1 ? requestAnimationFrame(step) : 0
