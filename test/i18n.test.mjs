@@ -54,18 +54,26 @@ test('英文界面的每种状态都不漏中文，中文界面仍是中文', ()
   assert.match(all()[0], /Token 构成/)
 })
 
-test('状态栏：手选的语言优先，其次是面板报上来的 Orca 语言', async () => {
-  const store = { 'prices.fetched': { at: Date.now(), tables: {} }, locale: 'zh-CN' }
+test('状态栏：手选的语言优先，其次是面板报上来的 Orca 语言；悬停只显示今日总数与费用，不列多设备', async () => {
+  const store = { 'prices.fetched': { at: Date.now(), tables: {} }, locale: 'zh-CN', remotes: { 'env:r1': true } }
   const handlers = {}
-  let bar = ''
+  let bar = null
   const w = start({
     log() {}, events: { on() {} }, commands: { register() {} }, panels: { handle: (n, fn) => { handlers[n] = fn }, post() {} },
-    host: { call: async (m, p = {}) => { if (m === 'storage.get') return { value: store[p.key] ?? null }; if (m === 'storage.set') store[p.key] = p.value; if (m === 'statusBar.update') bar = p.text; return {} } }
-  }, { discover: async () => [{ id: 'local', name: 'x', kind: 'local' }], collectLocal: async () => summary() })
-  const shows = async (re) => { for (let i = 0; i < 200 && !re.test(bar); i++) await new Promise((r) => setTimeout(r, 5)); assert.match(bar, re) }
-  await shows(/^今日 5M/)
+    host: { call: async (m, p = {}) => { if (m === 'storage.get') return { value: store[p.key] ?? null }; if (m === 'storage.set') store[p.key] = p.value; if (m === 'statusBar.update') bar = p; return {} } }
+  }, {
+    discover: async () => [{ id: 'local', name: 'local-host', kind: 'local' }, { id: 'env:r1', name: 'remote-host', kind: 'remote', envId: 'r1' }],
+    collectLocal: async () => summary(),
+    collectEnv: async () => summary()
+  })
+  const shows = async (re) => { for (let i = 0; i < 200 && !(bar && re.test(bar.text)); i++) await new Promise((r) => setTimeout(r, 5)); assert.match(bar.text, re) }
+  await shows(/^今日 10M/)
+  assert.equal(bar.tooltip, '今天 10M，约 $0.00')
+  assert.equal('tone' in bar, false)
+  assert.doesNotMatch(bar.tooltip, /local-host|remote-host|\n/)
   await handlers['usage.get']({ locale: 'en' })
-  await shows(/^Today 5M/)
+  await shows(/^Today 10M/)
+  assert.equal(bar.tooltip, 'Today 10M, about $0.00')
   await handlers['lang.set']({ lang: 'zh' })
   await shows(/^今日 /)
   assert.equal((await handlers['usage.get']({ locale: 'en' })).lang, 'zh')

@@ -355,8 +355,7 @@ const zh = {
 
   // ---- 状态栏 ----
   barToday: (v) => `今日 ${v}`,
-  barTip: (tok, usd) => `今天 ${tok} · ≈${usd}`,
-  barStale: '（连不上，显示上次数据）'
+  barTip: (tok, usd) => `今天 ${tok}，约 ${usd}`
 }
 
 const en = {
@@ -670,8 +669,7 @@ const en = {
   historyFailed: 'The history couldn’t be saved. Days whose original records are cleaned up may be lost.',
 
   barToday: (v) => `Today ${v}`,
-  barTip: (tok, usd) => `Today ${tok} · ≈${usd}`,
-  barStale: '(can’t connect, showing last data)'
+  barTip: (tok, usd) => `Today ${tok}, about ${usd}`
 }
 
 export const WORDS = { zh, en }

@@ -31,7 +31,7 @@ And around them:
 - **Share**: a picture of today, 7 days, 30 days or the year. It shows usage, the cost if you want it, and a name you can edit or clear. It never shows machines, projects or sessions. **Share on X** copies the picture and opens X with the text filled in; you paste the picture and post it yourself. You can also save the picture.
 - **Costs** are estimates from API list prices, not a bill.
 - **English and Chinese**: the panel follows Orca's language (Chinese in Chinese, English for everything else), or pick one in settings. The plugin name, sidebar tab and command name live in the plugin manifest, which holds one language, so they stay in English.
-- **Status bar**: `Today 572M`; hover for the split by machine. Click it to open the panel, even when the sidebar is showing something else.
+- **Status bar**: `Today 572M`; hover for today's tokens and estimated cost. Click it to open the panel, even when the sidebar is showing something else.
 - **New versions**: when a newer release is out, one line under the tabs links to its notes. Updating is up to you, in Orca.
 
 <p align="center">

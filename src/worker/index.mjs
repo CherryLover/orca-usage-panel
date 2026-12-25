@@ -218,29 +218,14 @@ export function start(orca, deps = DEFAULTS) {
       const r = await report()
       const unit = (await store.get('unit')) || 'tok'
       const last = r.days.length - 1
-      const per = r.machines.filter((m) => m.included).map((m) => {
-        let tok = 0, usd = 0
-        for (const [k, c] of Object.entries(r.combos)) if (k.startsWith(m.id + '|')) { tok += c.tok[last]; usd += c.usd[last] }
-        return { name: m.name, tok, usd, status: m.status }
-      })
-      const tok = per.reduce((a, x) => a + x.tok, 0)
-      const usd = per.reduce((a, x) => a + x.usd, 0)
+      const on = new Set(r.machines.filter((m) => m.included).map((m) => m.id))
+      let tok = 0, usd = 0
+      for (const [k, c] of Object.entries(r.combos)) if (on.has(k.split('|')[0])) { tok += c.tok[last]; usd += c.usd[last] }
       if (!tok && !state.fresh) return // 还没读完，别先报一个 0
-      const lines = per.sort((a, b) => b.tok - a.tok).map((x) => `${x.name}  ${short(x.tok)}${tok ? `  ${Math.round((x.tok / tok) * 100)}%` : ''}${x.status === 'error' ? `  ${W.barStale}` : ''}`)
-      const allLines = [W.barTip(short(tok), `$${usd.toFixed(2)}`), ...lines]
-      let tooltip = ''
-      for (let i = 0; i < allLines.length; i++) {
-        const next = tooltip ? `${tooltip}\n${allLines[i]}` : allLines[i]
-        const left = allLines.length - i - 1
-        const more = left > 0 ? `\n+${left}` : ''
-        if (next.length + more.length <= 256) tooltip = next
-        else { if (tooltip) tooltip += `\n+${allLines.length - i}`; break }
-      }
       await orca.host.call('statusBar.update', {
         id: STATUS_ID,
         text: W.barToday(unit === 'usd' ? `≈$${Math.round(usd)}` : short(tok)),
-        tone: per.some((x) => x.status === 'error') ? 'warning' : 'neutral',
-        tooltip: tooltip.slice(0, 256)
+        tooltip: W.barTip(short(tok), `$${usd.toFixed(2)}`) // 只说今天的总数；分设备都在面板里
       })
     } catch (e) {
       orca.log(`Status bar update failed: ${e.message}`)
