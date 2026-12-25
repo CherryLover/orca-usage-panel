@@ -3,14 +3,15 @@
 //  面板只做展示和筛选，读文件、联网、开终端都在 worker 里
 // ============================================================================
 import { L, LANGS, langOf, useLang } from '../shared/i18n.js'
+import { quotaModeOf } from '../shared/quota.js'
 import { paint, resetTips, settle, watchTips } from './core/dom.js'
 import { comboKeys, period } from './core/model.js'
 import { shareData } from './share/card.js'
 import { saveImage, sendToX } from './share/deliver.js'
 import { leftText, newShare, nextLine, xLeft } from './share/dialog.js'
 import { errorText, ISSUE_URL, issueUrl, openLink, REPO_URL, TABS } from './views/frame.js'
-import { mainView } from './views/main.js'
-import { settingsView } from './views/settings.js'
+import { mainView, topBar } from './views/main.js'
+import { deviceSettings, settingsView } from './views/settings.js'
 
 const host = globalThis.orca
 const app = document.getElementById('app')
@@ -20,7 +21,8 @@ const S = {
   // 时间段每次打开都从「今天」开始，不记忆；day 是 'YYYY-MM-DD'，calMonth 是月历正在看的 'YYYY-MM'，year 是年历正在看的年
   view: 'main', tab: 'overview', unit: 'tok', range: 'today', day: null, calOpen: false, calMonth: null, year: null,
   offDev: {}, offSrc: {}, srcOpen: false, kind: 'all', sortBy: 'use', sortDir: -1, more: false,
-  sync: { syncing: false, machines: [], syncedAt: null }, showStrip: false, historyError: false,
+  sync: { syncing: false, machines: [], syncedAt: null }, refreshError: false, historyError: false,
+  quotaMode: 'remaining', modeError: false,
   editing: null, priceDiff: null, priceStatus: null,
   reading: false, about: {}, update: null, linkFailed: '', // reading：插件刚启动，这一轮还没读完
   care: true, share: null, shareName: '', // share 不为空就是分享弹层开着
@@ -28,6 +30,9 @@ const S = {
 }
 let R = null
 let syncSeq = 0
+let loadSeq = 0
+let modeSeq = 0
+let modeWrite = null
 
 async function rawRequest(name, input) {
   if (host && host.plugin && host.plugin.request) return host.plugin.request(name, input || {}, { timeoutMs: 120000 })
@@ -63,10 +68,23 @@ function render() {
   settle(app)
 }
 
+// 同步过程只更新原有的顶栏或设置里的设备区，正文等完整报表到齐再修补。
+function renderSync() {
+  const settings = S.view === 'settings'
+  const target = app.querySelector?.(settings ? '.devices' : '.stick')
+  if (R && target) paint(target, settings ? deviceSettings(R, S) : topBar(R, S))
+  else render()
+}
+
 async function load() {
-  const seq = syncSeq
+  const seq = syncSeq, id = ++loadSeq, mode = modeSeq
+  const pendingMode = modeWrite
   try {
     const res = await request('usage.get', { locale: orcaLocale() })
+    if (id !== loadSeq) return
+    if (R && !res.report?.days?.length) { S.refreshError = true; renderSync(); return }
+    S.refreshError = false
+    if (!pendingMode && mode === modeSeq) S.quotaMode = quotaModeOf(res.quotaMode)
     R = res.report || R // 刚启动时存着的数据还没读出来，是空的
     S.reading = res.fresh === false
     S.about = res.about || {}
@@ -83,6 +101,8 @@ async function load() {
     }
     if (R && !S.sync.machines.length) S.sync.machines = R.machines
   } catch (e) {
+    if (id !== loadSeq) return
+    if (R) { S.refreshError = true; renderSync(); return }
     paint(app, `<div class="empty pad">${L.loadFailed(errorText(String(e.message || e)))}</div>`)
     return
   }
@@ -98,6 +118,15 @@ async function loadPriceStatus() {
 const ACTIONS = {
   unit: (v) => { S.unit = v; request('unit.set', { unit: v }) },
   lang: (v) => { S.lang = v; request('lang.set', { lang: v }) },
+  quotaMode: (v) => {
+    S.quotaMode = quotaModeOf(v)
+    S.modeError = false
+    const id = ++modeSeq
+    // 连点时按点击顺序写入，异步返回的旧偏好不覆盖当前选择。
+    modeWrite = Promise.resolve(modeWrite).then(() => request('quotaMode.set', { mode: v }))
+      .catch(() => { if (id === modeSeq) { S.modeError = true; render() } })
+      .finally(() => { if (id === modeSeq) modeWrite = null })
+  },
   care: (v) => { S.care = v === 'on'; request('care.set', { on: S.care }) },
   tab: (v) => { S.tab = v; window.scrollTo(0, 0) },
   range: (v) => { S.range = v; S.day = null; S.more = false; S.calOpen = false },
@@ -132,12 +161,22 @@ const ACTIONS = {
   shareLine: () => { S.share = nextLine(R, shareData(R, comboKeys(R, S), period(R, S), S.share.kind), S.share) },
   shareX: () => deliver(sendToX),
   shareSave: () => deliver(saveImage),
-  refresh: () => { if (S.sync.syncing) return; syncSeq++; S.sync.syncing = true; S.showStrip = true; request('usage.refresh') },
+  refresh: () => {
+    if (S.sync.syncing) return
+    const seq = ++syncSeq
+    S.sync.syncing = true
+    S.refreshError = false
+    request('usage.refresh').catch(() => {
+      if (seq !== syncSeq) return
+      S.sync.syncing = false
+      S.refreshError = true
+      renderSync()
+    })
+  },
   // 打不开时写出来的是 shown：反馈的地址不带预填的那一长串
   github: () => visit(REPO_URL),
   update: () => visit(S.update.url),
   feedback: () => visit(issueUrl(S.about), ISSUE_URL),
-  closeStrip: () => { S.showStrip = false },
   include: async (v, el) => { await request('filter.set', { key: v, included: el.checked }); await load() },
   edit: (v) => { S.editing = v },
   closeEdit: () => { S.editing = null },
@@ -193,6 +232,7 @@ app.addEventListener('click', async (ev) => {
   const fn = ACTIONS[el.dataset.act]
   if (!fn) return
   await fn(el.dataset.v, el, ev)
+  if (el.dataset.act === 'refresh') return renderSync()
   savePrefs()
   render()
 })
@@ -212,7 +252,7 @@ if (host && host.plugin && host.plugin.on) {
     S.sync.machines = p.machines
     if (!p.syncing) S.sync.syncedAt = Date.now()
     if (!R) load()
-    render()
+    else renderSync()
   })
   host.plugin.on('usage.changed', () => load())
 }

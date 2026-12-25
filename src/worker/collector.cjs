@@ -311,7 +311,7 @@ function cliRun(args, { cli = orcaCli(), timeout = 6e4 } = {}) {
 var WINDOWS = ["session", "weekly", "fableWeekly", "monthly"];
 var TIMEOUT_MS = 1e4;
 var code = (v) => typeof v === "string" && /^[a-z][a-z0-9-]{0,39}$/.test(v) ? v : null;
-var label = (v) => typeof v === "string" && /^[\p{L}\p{N} .:+/()_-]{1,40}$/u.test(v) ? v : null;
+var label = (v) => typeof v === "string" && /^[\p{L}\p{N} .·:+/()_-]{1,40}$/u.test(v) ? v : null;
 var finite = (v) => Number.isFinite(v) ? v : null;
 function pickWindow(kind, w) {
   if (!w || finite(w.usedPercent) === null) return null;

@@ -4,6 +4,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { mergeQuota, windowKey } from '../src/worker/quota-history.mjs'
 import { collect } from '../src/collect/main.mjs'
 import { pickQuota, readQuota } from '../src/collect/quota.mjs'
 
@@ -33,6 +34,20 @@ test('只挑白名单字段', () => {
   assert.deepEqual(items[1].windows.map((w) => [w.kind, w.name, w.used]), [['bucket', 'Gemini Pro', 30], ['bucket', null, 2]], '重复的 weekly 去掉，可疑的名字丢掉')
   assert.deepEqual([items[2].status, items[2].failure, items[2].windows], ['error', 'stale-token', []])
   assert.deepEqual([items[3].status, items[3].failure, items[3].windows], ['unavailable', null, []])
+})
+
+test('分项名只放行中圆点，两个周池各自记历史，短窗口不记', () => {
+  const names = ['Gemini Models · Weekly', 'Gemini Models · Five Hour', 'Claude and GPT models · Weekly', 'Claude and GPT models · Five Hour']
+  const buckets = names.map((name, i) => ({ id: ID, name, group: MAIL, ...win(i + 1, i % 2 ? 300 : 10080, 10000) }))
+  const blocked = [MAIL, 'Models · ' + MAIL, '<img>', 'Models · "abc"', 'login\nfailed', '·'.repeat(41)]
+  buckets.push(...blocked.map((name) => ({ name, ...win(2, 300, 3) })))
+  const items = pickQuota({ rateLimits: { antigravity: { provider: 'antigravity', updatedAt: 5, status: 'ok', buckets, error: 'login failed' } } })
+  const windows = items[0].windows
+  assert.deepEqual(windows.map((w) => w.name), [...names, ...blocked.map(() => null)])
+  assert.doesNotMatch(JSON.stringify(items), /@|acct_|login/)
+  const past = mergeQuota({}, 'local', { items }).local.antigravity
+  assert.deepEqual(Object.keys(past), [`bucket:${names[0]}`, `bucket:${names[2]}`])
+  assert.deepEqual([0, 2].map((i) => past[windowKey(windows[i])][0][1]), [1, 3])
 })
 
 test('命令：只跑 account list，不带刷新参数；失败只给代号', async () => {

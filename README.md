@@ -22,7 +22,7 @@ Three tabs:
 
 - **Overview**: one sentence on how the period compares with what came before, tokens and cost side by side, the split by machine, and what the cost would buy (21 things, from a coffee to a small island). Below that: the token mix (cache read, cache write, new input, output) by count and by cost, the trend, and the models.
 - **Activity**: a calendar of the whole year (half a year fits on screen; scroll for the rest), the hours you use it, projects, and sessions and bots. Click a day to see only that day. Sessions sort by usage or by last used; click again to reverse. A bot's sessions are combined in its row.
-- **Limits**: how much of each provider's limit is left on each machine, when it resets, and roughly where you'll end up at the current pace. Providers without a limit are listed with the reason, never as zero. Earlier periods appear once the plugin has recorded them itself.
+- **Limits**: switch between **Remaining** (default) and **Used** here or in settings. Each machine and provider has its own bar. In Remaining, the solid bar shows the quota left, the line marks the time left, and the text below forecasts the balance at reset. In Used, the line marks elapsed time and light stripes extend beyond the solid bar to show expected additional use. Forecasts start 10% into the period. Projected use up to 85% is on track. Above 85% through 100%, the bar turns amber. It turns red if projected use exceeds 100% or the limit is already used up. Providers without a limit are listed with the reason, never as zero. Earlier periods appear once the plugin has recorded them itself.
 
 And around them:
 
@@ -109,7 +109,7 @@ Providers and models are not hard-coded; the lists follow whatever your Orca use
 
 Claude Code and others clean up old transcripts. After each read the plugin saves the daily numbers (by machine, hour, model and project) in its own storage, so they stay after the originals are gone. Reading the same day again never counts it twice, and a smaller reading never replaces a larger saved one. A year takes roughly 150 KB per machine at one real machine's pace, and about 1.2 MB in a deliberately extreme test. Orca gives each plugin 5 MB.
 
-Files are cached by size and modification time, and append-only logs are read from where the last read stopped, so later refreshes are fast. The plugin reads when Orca opens and every 15 minutes, reads this computer again when a local agent finishes, and refreshes on demand from the panel.
+Files are cached by size and modification time, and append-only logs are read from where the last read stopped, so later refreshes are fast. The plugin reads when Orca opens and every 15 minutes, reads this computer again when a local agent finishes, and refreshes on demand from the panel. The refresh icon spins while the last report stays visible. See settings for individual machines.
 
 ### Prices
 
@@ -204,6 +204,7 @@ The computer's user name is read as the default name on share pictures. It stays
 | `history.<machine>.<YYYY-MM>` | Daily numbers by hour, provider, model and project |
 | `machines` | The latest summary of each machine, including session titles and limits |
 | `quota` | The last 12 periods of each limit: reset time, highest percentage seen, time of the reading |
+| `quotaMode` | Limit display, `remaining` or `used` |
 | `remotes`, `excluded`, `unit`, `lang`, `locale`, `care`, `shareName` | Your choices |
 | `prices.*` | Price lists and your own prices |
 | `update` | When the plugin last checked for a new version, and the latest version it found |
@@ -228,6 +229,8 @@ node --test test/*.test.mjs     # unit and end-to-end tests (real collection, re
 node scripts/demo.mjs           # write demo pages to .orca/demo/*.html
 orca plugin dev watch . --check --json   # load this folder in Orca
 ```
+
+The refresh test runs headless Chrome or Chromium with a temporary profile and sample data. Set `CHROME_BIN` to the browser executable if it’s missing from `PATH`. Without a browser, only this test is skipped.
 
 `panel/index.html` and `src/worker/collector.cjs` are build output. They are committed so that installing from Git needs no build. See [CONTRIBUTING.md](CONTRIBUTING.md) before sending a change, and [CLAUDE.md](CLAUDE.md) (in Chinese) for the structure and design decisions.
 

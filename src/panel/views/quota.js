@@ -4,9 +4,10 @@
 //    预测只在这一期过了一成以上才说；过去几期只有插件自己记到的，没记到就不显示
 // ============================================================================
 import { L } from '../../shared/i18n.js'
-import { dayLabel, esc, fmtTok, fmtUsd, hm } from '../core/format.js'
+import { quotaModeOf, windowKey } from '../../shared/quota.js'
+import { esc, fmtTok, fmtUsd, hm } from '../core/format.js'
 import { splitKey, total, usedBetween } from '../core/model.js'
-import { headRow } from './frame.js'
+import { headRow, seg } from './frame.js'
 import { readingPage } from './overview.js'
 
 const HOUR = 3600_000
@@ -28,30 +29,51 @@ function windowName(w) {
 const clock = (ms, now) => (Math.abs(ms - now) < DAY && new Date(ms).getDate() === new Date(now).getDate() ? hm(ms) : L.quota.at(L.week[new Date(ms).getDay()], hm(ms)))
 const dateOf = (ms) => { const d = new Date(ms); return L.date(d.getMonth() + 1, d.getDate()) }
 
-// 这一期过了几成；不知道窗口多长或什么时候重置就没有
-function elapsed(w, now) {
-  if (!w.minutes || !w.resetsAt) return null
-  const share = 1 - (w.resetsAt - now) / (w.minutes * 60_000)
-  return share >= 0 && share <= 1 ? share : null
+// 风险和预测都按消耗量计算。剩余条只画当前余量，预测留在文字里。
+function gaugeValues(w, now, usedMode) {
+  const used = clamp(w.used)
+  // 先用毫秒算出已过时间，最后再除，避免 1 - 剩余比例的浮点误差使预测跨档。
+  const span = w.minutes * 60_000
+  const elapsed = span - (w.resetsAt - now)
+  const passed = w.resetsAt && span > 0 && elapsed >= 0 && elapsed <= span ? elapsed / span : null
+  const goal = passed >= ENOUGH && used > 0 && used < 100 ? used * span / elapsed : null
+  const risk = used >= 100 ? 'exhausted' : goal > 100 ? 'over' : goal > 85 ? 'fast' : 'safe'
+  const axis = (value) => usedMode ? value : 100 - value
+  const value = axis(used)
+  const time = passed === null ? null : axis(passed * 100)
+  const stripeWidth = usedMode && goal !== null ? clamp(goal) - used : 0
+  return { value, time, risk, goal, stripeWidth }
 }
 
-function windowBlock(R, key, color, w, now, lead) {
-  const gone = w.resetsAt && w.resetsAt <= now
-  if (gone) return `<div class="quota"><div class="row-b"><span>${windowName(w)}</span></div><div class="mut">${L.quota.expired(Math.round(w.used))}</div></div>`
-  const passed = elapsed(w, now)
-  const goal = lead && passed >= ENOUGH && w.used > 0 ? w.used / passed : null
+function windowBlock(R, key, w, now, lead, usedMode) {
+  const id = esc(windowKey(w))
+  if (w.resetsAt && w.resetsAt <= now) return `<div class="quota" data-key="${id}"><div>${windowName(w)}</div><div class="mut">${L.quota.expired(Math.round(clamp(w.used)))}</div></div>`
+  const { value, time, risk, goal, stripeWidth } = gaugeValues(w, now, usedMode)
   const here = COUNTED.includes(w.kind) && w.minutes && w.resetsAt ? usedBetween(R, key, w.resetsAt - w.minutes * 60_000, now + HOUR) : null
-  const left = L.quota.left(windowName(w), `<b class="num">${Math.round(100 - clamp(w.used))}%</b>`)
-  return `<div class="quota${lead ? ' lead-quota' : ''}"><div class="row-b"><span>${left}</span><span class="num mut">${w.resetsAt ? L.quota.resets(clock(w.resetsAt, now)) : ''}</span></div>
-    <div class="gauge"><div class="track">${goal ? `<div class="pace" style="width:${clamp(goal).toFixed(1)}%"></div>` : ''}<div class="fill" style="width:${clamp(w.used).toFixed(1)}%;background:${color}"></div></div>${lead && passed !== null ? `<div class="now" style="left:${(passed * 100).toFixed(1)}%"></div>` : ''}</div>
-    ${goal ? `<div>${goal > 100 ? L.quota.over : L.quota.pace(Math.round(goal))}</div><div class="mut">${L.quota.legend}</div>` : ''}
+  const title = (usedMode ? L.quota.spent : L.quota.left)(windowName(w), `<b class="num">${Math.round(value)}%</b>`)
+  const forecast = goal === null ? '' : goal > 100 ? L.quota.over : usedMode ? L.quota.pace(Math.round(goal)) : L.quota.paceLeft(Math.round(100 - goal))
+  return `<div class="quota${lead ? ' lead-quota' : ''}" data-key="${id}" data-risk="${risk}">
+    <div class="row-b quota-head"><span>${title}</span><span class="num mut">${w.resetsAt ? L.quota.resets(clock(w.resetsAt, now)) : ''}</span></div>
+    <div class="gauge"><div class="track"><div class="fill" style="width:${value.toFixed(1)}%"></div>${stripeWidth > 0 ? `<div class="pace" style="left:${value.toFixed(1)}%;width:${stripeWidth.toFixed(1)}%"></div>` : ''}</div>${time !== null ? `<div class="now" style="left:${time.toFixed(1)}%"></div>` : ''}</div>
+    ${lead || goal || risk === 'exhausted' ? `<div class="forecast"><span class="risk">${L.quota.risk[risk]}</span>${goal ? `<span>${forecast}</span>` : ''}</div>` : ''}
     ${here && here.tok ? `<div class="row-b"><span class="mut">${L.quota.here}</span><span class="num pair"><b>${fmtTok(here.tok)}</b><span class="soft">${fmtUsd(here.usd)}</span></span></div>` : ''}</div>`
+}
+
+export function quotaSwitch(S) {
+  return seg([['remaining', L.quota.remaining], ['used', L.quota.used]], quotaModeOf(S.quotaMode), 'quotaMode')
+}
+
+function quotaTools(S, usedMode, showLegend) {
+  return `<div class="quota-tools"><div class="row-b"><b>${L.quota.mode}</b>${quotaSwitch(S)}</div>
+    ${showLegend ? `<div class="quota-legend mut"><span><i class="fill"></i>${usedMode ? L.quota.used : L.quota.quotaLeft}</span>
+      ${usedMode ? `<span><i class="pace"></i>${L.quota.future}</span>` : ''}
+      <span><i></i>${usedMode ? L.quota.timePassed : L.quota.timeLeft}</span></div>` : ''}</div>`
 }
 
 // 过去几期：weekly 优先；一期里最后一次读到离重置还早，就说清楚是哪天读到的
 function pastBlock(R, key, past, main, now) {
-  const list = ((past && past[main.name ? `${main.kind}:${main.name}` : main.kind]) || []).filter((x) => x[0] <= now).slice(-PAST).reverse()
-  if (!list.length) return `<div class="past mut">${L.quota.pastSoon}</div>`
+  const list = ((past && past[windowKey(main)]) || []).filter((x) => x[0] <= now).slice(-PAST).reverse()
+  if (!list.length) return ''
   const span = main.minutes * 60_000
   const line = ([reset, used, at]) => {
     const u = COUNTED.includes(main.kind) ? usedBetween(R, key, reset - span, reset) : { tok: 0, usd: 0 }
@@ -65,13 +87,13 @@ function pastBlock(R, key, past, main, now) {
 const providerLabel = (R, id) => esc((R.providers.find((p) => p.id === id) || {}).name || id.replace(/(^|-)(\w)/g, (_, a, b) => (a ? ' ' : '') + b.toUpperCase()))
 const machineTag = (m) => `<span class="mut tag"><i class="dot" style="background:${m.color}"></i>${esc(m.name)}</span>`
 
-function card(R, m, item, past, now) {
+function card(R, m, item, past, now, usedMode) {
   const windows = [...item.windows].sort((a, b) => rank(a) - rank(b))
   const key = `${m.id}|${item.provider}`
   const old = Math.floor((now - item.updatedAt) / HOUR)
-  return `<section class="roomy-gap"><div class="row-b"><h2 class="large">${providerLabel(R, item.provider)}</h2>${machineTag(m)}</div>
+  return `<section class="roomy-gap quota-card" data-key="${esc(key)}" style="--device:${m.color}"><div class="row-b"><h2 class="large">${providerLabel(R, item.provider)}</h2>${machineTag(m)}</div>
     ${old >= STALE_HOURS ? `<div class="warn small">${L.quota.old(old)}</div>` : ''}
-    ${windows.map((w, i) => windowBlock(R, key, m.color, w, now, i === 0)).join('')}
+    ${windows.map((w, i) => windowBlock(R, key, w, now, i === 0, usedMode)).join('')}
     ${windows[0].minutes * 60_000 >= DAY ? pastBlock(R, key, past[item.provider], windows[0], now) : ''}</section>`
 }
 
@@ -85,8 +107,8 @@ function reason(q, item) {
 
 function noneList(R, rows) {
   if (!rows.length) return ''
-  const line = ({ m, p, tok, usd, why }) => `<div class="none"><span class="strong">${providerLabel(R, p)} ${machineTag(m)}</span><span class="num pair"><b>${fmtTok(tok)}</b><span class="soft">${fmtUsd(usd)}</span></span><span class="mut">${why}</span></div>`
-  return `<section class="tight">${headRow(L.quota.none, L.quota.noneNote)}${rows.map(line).join('')}</section>`
+  const line = ({ m, p, tok, usd, why }) => `<div class="none" data-key="${esc(m.id)}|${esc(p)}"><span class="strong">${providerLabel(R, p)} ${machineTag(m)}</span><span class="num pair"><b>${fmtTok(tok)}</b><span class="soft">${fmtUsd(usd)}</span></span><span class="mut">${why}</span></div>`
+  return `<section class="tight" data-key="none">${headRow(L.quota.none, L.quota.noneNote)}${rows.map(line).join('')}</section>`
 }
 
 export function quotaTab(R, S) {
@@ -101,6 +123,8 @@ export function quotaTab(R, S) {
     return { m, p, tok: total(R, [k], last - 6, last, 'tok'), usd: total(R, [k], last - 6, last, 'usd'), why: reason(q, q.items.find((x) => x.provider === p)) }
   })).filter((x) => x.tok > 0)
   if (!shown.length && !none.length && S.reading) return readingPage()
-  if (!shown.length && !none.length) return `<section class="blank"><span>${L.quota.empty}</span></section>`
-  return `${all.length > 1 && shown.length ? `<div class="foot pad line">${L.quota.note}</div>` : ''}${shown.map(({ q, m, item }) => card(R, m, item, q.past, now)).join('')}${noneList(R, none)}`
+  const usedMode = S.quotaMode === 'used'
+  const tools = quotaTools(S, usedMode, shown.some(({ item }) => item.windows.some((w) => !w.resetsAt || w.resetsAt > now)))
+  if (!shown.length && !none.length) return `${tools}<section class="blank"><span>${L.quota.empty}</span></section>`
+  return `${tools}${all.length > 1 && shown.length ? `<div class="foot pad line">${L.quota.note}</div>` : ''}${shown.map(({ q, m, item }) => card(R, m, item, q.past, now, usedMode)).join('')}${noneList(R, none)}`
 }

@@ -11,6 +11,7 @@
 import { readFileSync } from 'node:fs'
 import { userInfo } from 'node:os'
 import { LANGS, WORDS, langOf } from '../shared/i18n.js'
+import { quotaModeOf } from '../shared/quota.js'
 import { collect } from '../collect/main.mjs'
 import { cliRun } from '../collect/orca-cli.mjs'
 import { cliTransport, collectRemote, firstWorktree } from './channel.mjs'
@@ -253,10 +254,11 @@ export function start(orca, deps = DEFAULTS) {
     if (typeof locale === 'string' && locale !== (await store.get('locale'))) { await store.set('locale', locale); statusBar() }
     return pack({
       report: state.ready ? await report() : null, fresh: state.fresh, about: { ...ABOUT, orca: state.orcaVersion }, update: await updates.found(), syncing: state.syncing, syncedAt: state.syncedAt, historyError: state.historyError,
-      unit: (await store.get('unit')) || 'tok', lang: (await store.get('lang')) || 'auto', care: (await store.get('care')) !== false, shareName: (await store.get('shareName')) ?? userName()
+      quotaMode: quotaModeOf(await store.get('quotaMode')), unit: (await store.get('unit')) || 'tok', lang: (await store.get('lang')) || 'auto', care: (await store.get('care')) !== false, shareName: (await store.get('shareName')) ?? userName()
     })
   })
   orca.panels.handle('lang.set', async ({ lang }) => { await store.set('lang', LANGS.includes(lang) ? lang : 'auto'); statusBar(); orca.panels.post('usage.changed', { at: Date.now() }); return { ok: true } })
+  orca.panels.handle('quotaMode.set', async ({ mode }) => { await store.set('quotaMode', quotaModeOf(mode)); return { ok: true } })
   orca.panels.handle('care.set', async ({ on }) => { await store.set('care', on !== false); return { ok: true } })
   // 分享图上的名字：没改过就是电脑的用户名；清空也是一种选择，存空字符串
   orca.panels.handle('shareName.set', async ({ name }) => { await store.set('shareName', String(name ?? '').slice(0, NAME_MAX)); return { ok: true } })

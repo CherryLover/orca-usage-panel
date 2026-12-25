@@ -33,15 +33,16 @@ test('语言判断', () => {
 
 const today = new Date().toISOString().slice(0, 10)
 const summary = () => ({ machine: {}, orca: { catalog: {} }, providers: { claude: { status: 'ok', orcaSessions: 1 }, grok: { status: 'no-reader', orcaSessions: 2 } }, cells: [[today, 0, 'claude', 'm', 5e6, 0, 0, 0, 0]],
+  quota: { items: [{ provider: 'claude', status: 'ok', updatedAt: Date.now(), windows: [{ kind: 'weekly', minutes: 10080, resetsAt: Date.now() + 84 * 3600000, used: 45 }] }] },
   sessions: [{ p: 'claude', sid: 's', name: null, title: 'hello', proj: 'x', model: 'm', days: { [today]: [5e6, 0, 0, 0, 0] }, last: Date.now() }], bots: [] })
 
 test('英文界面的每种状态都不漏中文，中文界面仍是中文', () => {
   const machines = [['local', 'local', 'ok'], ['env:a', 'remote', 'error'], ['env:b', 'remote', 'no-workspace'], ['env:c', 'remote', 'idle']].map(([id, kind, status]) => ({ id, name: id, kind, status, error: status === 'error' ? 'timeout' : null, syncedAt: 1, summary: summary() }))
   const prices = [null, { src: 'manual' }, { src: 'snapshot', label: '2026-12-20', via: 'x' }, { src: 'litellm', label: 'LiteLLM' }, { src: 'openai', label: 'openai.com' }]
-  const S = { tab: 'overview', care: true, shareName: 'alex', unit: 'tok', lang: 'auto', offDev: {}, offSrc: {}, srcOpen: true, calOpen: true, kind: 'all', sortBy: 'use', sortDir: -1, showStrip: true, editing: 'm', priceStatus: { fetchedAt: 0 } }
+  const S = { tab: 'overview', care: true, shareName: 'alex', unit: 'tok', lang: 'auto', offDev: {}, offSrc: {}, srcOpen: true, calOpen: true, kind: 'all', sortBy: 'use', sortDir: -1, editing: 'm', priceStatus: { fetchedAt: 0 } }
   const all = () => prices.flatMap((p) => {
     const R = buildReport({ machines, price: () => p && { in: 1, out: 2, cr: 3, ...p }, tz: 'UTC', excluded: { 'm:env:c': true } })
-    return [true, false].flatMap((syncing) => ['today', '7', 'all'].flatMap((range) => ['tok', 'usd'].flatMap((unit) => ['overview', 'activity', 'quota'].map((tab) => mainView(R, { ...S, tab, range, unit, historyError: syncing, sync: { syncing, machines: R.machines } })))).concat(
+    return [true, false].flatMap((syncing) => ['today', '7', 'all'].flatMap((range) => ['tok', 'usd'].flatMap((unit) => ['overview', 'activity', 'quota'].map((tab) => mainView(R, { ...S, tab, range, unit, quotaMode: syncing ? 'used' : 'remaining', historyError: syncing, sync: { syncing, machines: R.machines } })))).concat(
       [null, { loading: true }, { applied: true }, { rows: [], errors: { all: 'x' } }, { rows: [{ model: 'm', field: 'in', from: 1, to: 2, src: 'google', label: 'ai.google.dev' }], errors: {} }].map((priceDiff) => settingsView(R, { ...S, priceDiff, sync: { syncing, machines: R.machines } }))))
   })
   useLang('en')
