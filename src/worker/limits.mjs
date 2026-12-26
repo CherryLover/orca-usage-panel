@@ -30,10 +30,13 @@ export function spanOf(w) {
 }
 export const whenText = (W, w) => ({ hours: W.quota.hours(hoursLong(w)), week: W.quota.weekly, month: W.quota.monthly })[spanOf(w)] || ''
 export const whoOf = (W, name, w) => (partOf(w) ? W.limits.part(name, partOf(w)) : name)
-export const limitLeft = (W, name, w) => W.limits.left(whoOf(W, name, w), whenText(W, w), leftOf(w))
+// 现在到哪了：按额度页选的「剩余 / 已用」说
+export const shownOf = (mode, w) => (mode === 'used' ? 100 - leftOf(w) : leftOf(w))
+export const limitNow = (W, mode, name, w) => W.limits.now[mode](whoOf(W, name, w), whenText(W, w), shownOf(mode, w))
 export const limitText = (W, name, w) => W.limits[partOf(w) ? 'ofPart' : 'of'](whoOf(W, name, w), ({ hours: W.limits.hours(hoursLong(w)), week: W.limits.weekly, month: W.limits.monthly })[spanOf(w)] || W.limits.plain)
 
-export const leftOf = (w) => Math.round(100 - Math.min(100, Math.max(0, w.used)))
+// 没用完就不说「剩 0%」
+export const leftOf = (w) => (w.used >= 100 ? 0 : Math.max(1, Math.round(100 - Math.max(0, w.used))))
 
 // 这一期过了几成；不知道窗口多长或什么时候重置就没有
 export function elapsed(w, now) {

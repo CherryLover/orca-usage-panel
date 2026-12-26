@@ -6,7 +6,7 @@
 // ============================================================================
 import { esc, fmtTok, fmtUsd } from './format.js'
 
-const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+export const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // ---------------------------------------------------------------- 修补 ----
 export function paint(root, html) {
@@ -50,6 +50,8 @@ function patchChildren(old, next) {
 
 function patchNode(old, next) {
   if (old.nodeType !== 1) { if (old.data !== next.data) old.data = next.data; return }
+  // 有自己的控制器的那一块（提醒滑块）：正拖着、正走着都不能动它
+  if (old.dataset?.own && old.dataset.own === next.dataset?.own) return
   // 滑块位置由 settle 维护，修补时不动其 inline style
   if (old.classList?.contains('seg-thumb')) return
   // 滚动中的文本由动画持有，不要先写终值、再退回中间值。

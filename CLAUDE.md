@@ -25,8 +25,9 @@ Fable 用完别的模型还能用，账号的用完 Fable 也用不了；提醒�
 额度页有「剩余 / 已用」两种看法（storage: `quotaMode`），风险四级按预测的用量分，两种看法结论一致；还不能预测时按已用多少分（同样 85 / 100）；读数超过 2 小时不预测、不分级，只有这一期已经用完的照说。
 额度跟着账号走，按「设备 + provider」各显示各的，绝不相加；没有额度的说原因，不当成 0；前几期只画自己记到的。
 
-**提醒宁可少说，不说错。** 每个额度的每一期记成一个 track（storage: `alerts`），同一期同一档只说一次，先记再发，发失败才撤回。
-第一次读到、换档位、关掉期间都只悄悄记下（told = 0），不补发；重置要等到读到新一期、而且那一期真说过才说；超过 2 小时的读数不算。
+**提醒宁可少说，不说错。** 比例只存「已用百分比」（storage: `alertAt`，50–100 的整数字符串，`off` 是关；`alertLast` 是关掉前的比例）。
+「剩余 / 已用」只是说法，跟着 `quotaMode`，切换不改提醒点。每个额度的每一期记成一个 track（storage: `alerts`），同一期同一比例只说一次，先记再发，发失败才撤回。
+第一次读到、换比例、关掉期间都只悄悄记下（told = 0），不补发；换比例时连读数旧的设备一起记，先记下再存比例，但不碰「用完」那一条；重置要等到读到新一期、而且那一期真说过才说；超过 2 小时的读数不算。
 认同一个额度靠「来源 + 种类 + 重置时间相差不到 5 分钟」，不读账号；同一台设备上允许漂 1 小时。规则逐条守在 `test/alerts.test.mjs`。
 通知在同步结束、面板已经收到新数据之后才发，不等它。`notifications:show` 只用来说额度。
 
@@ -80,7 +81,7 @@ src/collect/            在每台机器上跑；只用 Node 内置模块
 src/shared/i18n.js      中英文案、语言判断；面板和 worker（状态栏）共用
 src/shared/goods.js     等价物的商品、售价、汇率；发版前按「等价物」一节复查
 src/shared/cost.js      价格 → 费用公式；五类 Token 的顺序 [输入, 输出, 缓存读, 缓存写5m, 缓存写1h] 全仓库一致
-src/shared/quota.js     额度页和往期共用的键、剩余 / 已用、提醒的档位
+src/shared/quota.js     额度页和往期共用的键、剩余 / 已用、提醒的比例（校验、剩余和已用互换）
 src/worker/
   index.mjs             组合根：同步调度（启动 / 15 分钟 / 手动 / 本机 agent 完成）、面板接口、状态栏
   machines.mjs          设备发现与命名
@@ -91,7 +92,7 @@ src/worker/
   report.mjs            合并成面板数据集
   history.mjs           历史：分组、合并、按月读写
   quota-history.mjs     额度的历史（storage: quota）
-  alerts.mjs            额度提醒的规则、措辞和发送（storage: alerts、alertAt）
+  alerts.mjs            额度提醒的规则、措辞和发送（storage: alerts、alertAt、alertLast）
   limits.mjs            提醒用的算法：认哪一项额度、几点用完、还有什么能用、时间写法
   open-panel.mjs        点「今日」打开面板
   clipboard.mjs         图片进系统剪贴板（osascript / powershell / wl-copy、xclip）
@@ -102,12 +103,13 @@ src/worker/
   collector.cjs         生成文件，勿手改
 src/panel/              构建时按 build.mjs 里的顺序拼成一个脚本，所以顶层名字不能重复、常量要先于使用者
   app.js                控制器：状态 S、向 worker 要数据、data-act 委托
-  core/                 不认识具体页面：format 格式、model 数据运算、insight 结论/等价物/关怀该说哪句、dom 修补 + 数字滚动 + 悬停详情
-  views/                页签和设置：frame 外壳与小件、filters 筛选区、overview、activity、sessions、quota、settings、main 组装
+  core/                 不认识具体页面：format 格式、model 数据运算、insight 结论/等价物/关怀该说哪句、dom 修补 + 数字滚动 + 悬停详情；提醒滑块：slider 交互、motion 时间线、odometer 逐位进位的数字、save 连着存时最后一次为准
+                        滑块那一块带 `data-own`，重绘时 dom 不碰它，位置和文字只由 slider.js 改；新值经 sync() 交给它，正拖着就等松手
+  views/                页签和设置：frame 外壳与小件、filters 筛选区、overview、activity、sessions、quota、alerts 额度显示和提醒、settings、main 组装
   share/                shapes 画图小件、goods + rides 等价物插画（日常物件 / 车船飞机）、care 5 张关怀、card 分享图 SVG、dialog 弹层、挑哪句文案、文案长度、deliver 送出去
 test/                   units（解析、分页、费用）+ readers（dsh、Claude 去重、漏统计提示、DeepSeek 价格）+ opencode（新旧表、-wal、分叉、读取失败）+ grok（分叉、子代理、xAI 价格）+ hermes（新旧库、差额、算在哪天）+ gemini（新旧文件、重写的消息）+ history（历史）+ quota（额度白名单）+ alerts（额度提醒、状态栏提示、点击打开面板）+ clipboard（剪贴板）+ limits（存储 / 应答 / 分页上限）
                         + views（结论、关怀、年历、额度页、分享）+ panel（运行面板成品、模拟点击）+ i18n（中英文案一致、不漏翻）
-                        + startup（启动时的读取状态、反馈链接）+ refresh（真浏览器里刷新不闪、不位移，要 CHROME_BIN，没设就跳过）+ channel（Windows 远程通道）+ limits（应答的对象数）+ updates（新版本提醒、GitHub 入口）+ consent（远程默认关闭）+ build（提交的产物和源码一致）+ e2e（假宿主，真采集，真 sh 通道）
+                        + startup（启动时的读取状态、反馈链接）+ slider（进位、换算、连着存、拖动中来新值）+ refresh（真浏览器里刷新不闪、不位移，拖动中重绘不打断，要 CHROME_BIN，没设就跳过）+ channel（Windows 远程通道）+ limits（应答的对象数）+ updates（新版本提醒、GitHub 入口）+ consent（远程默认关闭）+ build（提交的产物和源码一致）+ e2e（假宿主，真采集，真 sh 通道）
 .gstack/pregate.json     提交前检查：src/panel 挪走的旧文件由哪些测试接着守
 scripts/demo.mjs        虚构数据的演示页，README 截图用
 images/                 README 截图（演示数据，*.zh.png 是中文版）；hero*.png 是 README 主图；store/ 是官网插件页的图标、封面、截图，写在清单里，随版本 tag 生效（Orca 限制：封面和截图 ≤1 / 1.5 MB，说明 ≤120 字符，alt ≤160）

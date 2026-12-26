@@ -351,14 +351,22 @@ const zh = {
   },
 
   // ---- 设置里新增的 ----
-  alertSetting: '额度提醒',
-  alertSub: '用到多少时发一条系统通知。用完和重置时也会说',
-  alertAt: { 80: '80%', 90: '90%', 100: '用完时', off: '关' },
+  // 滑块：mode 是「剩余 / 已用」，x 是按这个模式显示的数，end 是拉到了用完那一头
+  alert: {
+    title: '额度提醒', modeSub: '额度页和下面的提醒都按这个来', sub: '每周、每月的额度到这个数时通知。用完和重置后也会说', on: '开', off: '关',
+    lead: { remaining: '剩', used: '用到' }, tail: (mode, end) => (end ? '（用完）时才通知' : '时通知'),
+    ends: (mode) => (mode === 'used' ? ['50%', '用完时'] : ['用完时', '50%']),
+    aria: { remaining: '剩多少时通知', used: '用到多少时通知' },
+    say: (mode, x) => (x === (mode === 'used' ? 100 : 0) ? '用完时才通知' : mode === 'used' ? `用到 ${x}% 时通知` : `剩 ${x}% 时通知`),
+    passed: (mode, who, when, x) => `${who} ${when}${mode === 'used' ? '用到' : '只剩'} ${x}%`,
+    over: (lines, n) => `${lines.join('，')}${n > lines.length ? `，等 ${n} 个额度` : ''}${n > 1 ? '，都' : '，'}已经过线了。这一期不再提醒，用完时照样会说。`,
+    failed: '没有存上，已经回到原来的设置。再试一次。'
+  },
   alertFoot: '通知由 Orca 发出。在系统设置里关掉了 Orca 的通知就不会弹；配对了 Orca 手机端的，手机也会收到。',
   alertTry: '发一条试试',
   alertSent: '发出去了。没看到的话，看看系统设置里 Orca 的通知有没有打开。',
   alertFailed: 'Orca 没有发出这条通知，看看系统设置里 Orca 的通知有没有打开。',
-  news: { title: '新功能：额度快用完时通知你', body: '默认用到 80% 提醒一次，用完和重置时也说一声。这就是更新时多要的「显示桌面通知」权限，不会用来发别的。', ok: '知道了', settings: '改设置' },
+  news: { title: '新功能：额度快用完时通知你', body: (mode) => `默认${mode === 'used' ? '用到 80%' : '剩 20%'} 时提醒一次，用完和重置时也说一声。这就是更新时多要的「显示桌面通知」权限，不会用来发别的。`, ok: '知道了', settings: '改设置' },
   careSetting: '关怀',
   careSettingSub: '歇着、熬夜、用多了的时候说一句，一天最多一句',
   careOn: '开',
@@ -375,18 +383,19 @@ const zh = {
     weekly: '本周的额度', monthly: '本月的额度', plain: '的额度', hours: (n) => `的 ${n} 小时额度`,
     part: (name, part) => `${name} 的 ${part}`,
     of: (name, what) => `${name} ${what}`, ofPart: (who, what) => `${who} ${what.replace(/的 ?/, '')}`, // 前面已经有一个「的」了
-    left: (who, when, pct) => `${who} ${when}还剩 ${pct}%`,
-    ownLeft: (when, pct) => `${when}还剩 ${pct}%。`, othersLeft: (when, pct) => `其他模型${when}还剩 ${pct}%。`,
+    now: { remaining: (who, when, x) => `${who} ${when}还剩 ${x}%`, used: (who, when, x) => `${who} ${when}用到 ${x}%` },
+    own: { remaining: (when, x) => `${when}还剩 ${x}%。`, used: (when, x) => `${when}用到 ${x}%。` },
+    others: { remaining: (when, x) => `其他模型${when}还剩 ${x}%。`, used: (when, x) => `其他模型${when}用到 ${x}%。` },
     usedUp: (what, reset) => `${what}用完了${reset && `，${reset} 重置`}`,
     wasReset: (what) => `${what}重置了，可以接着用。`,
-    near: (left, out, sure, reset) => (out ? `${left}。照现在的速度，${out}左右用完，${reset} 才重置。` : sure ? `${left}，照现在的速度够用到${reset} 重置。` : `${left}${reset && `，${reset} 重置`}。`),
-    nearShort: (name, when, pct, out, sure) => `${name} ${when}还剩 ${pct}%${out ? `，${out}左右用完` : sure ? '，够用到重置' : ''}。`,
+    near: (line, out, sure, reset) => (out ? `${line}。照现在的速度，${out}左右用完，${reset} 才重置。` : sure ? `${line}，照现在的速度够用到${reset} 重置。` : `${line}${reset && `，${reset} 重置`}。`),
+    nearShort: (line, out, sure) => `${line}${out ? `，${out}左右用完` : sure ? '，够用到重置' : ''}。`,
     stop: (line) => `${line}。`,
     hourAt: (weekday, h) => `周${weekday} ${h} 点`, hourToday: (h) => `今天 ${h} 点`, hourOn: (date, h) => `${date} ${h} 点`,
     gap: '',
-    title: { near: (name) => `${name} 快用完了`, full: (name) => `${name} 用完了`, reset: (name) => `${name} 重置了` },
-    titles: { near: (n) => `${n} 个额度快用完了`, full: (n) => `${n} 个额度用完了`, reset: (n) => `${n} 个额度重置了`, mixed: (n) => `${n} 个额度有变化` },
-    test: { title: '额度提醒', body: '这是一条试发的通知。额度快用完时，会像这样告诉你。' }
+    title: { near: { remaining: (name, x) => `${name} 只剩 ${x}% 了`, used: (name, x) => `${name} 用到 ${x}% 了` }, full: (name) => `${name} 用完了`, reset: (name) => `${name} 重置了` },
+    titles: { near: (n) => `${n} 个额度到了提醒点`, full: (n) => `${n} 个额度用完了`, reset: (n) => `${n} 个额度重置了`, mixed: (n) => `${n} 个额度有变化` },
+    test: (mode, x, end) => ({ title: '额度提醒', body: `这是一条试发的通知。额度${end ? '用完' : mode === 'used' ? `用到 ${x}%` : `剩 ${x}%`}时，会像这样告诉你。` })
   }
 }
 
@@ -700,14 +709,21 @@ const en = {
     }
   },
 
-  alertSetting: 'Limit alerts',
-  alertSub: 'A system notification at this much used. Also when it’s used up and after a reset.',
-  alertAt: { 80: '80%', 90: '90%', 100: 'Used up', off: 'Off' },
+  alert: {
+    title: 'Limit alerts', modeSub: 'Used on the Limits page and for the alert below', sub: 'A notification when a weekly or monthly limit gets here. Also when it’s used up and after a reset', on: 'On', off: 'Off',
+    lead: { remaining: 'Notify at', used: 'Notify at' }, tail: (mode, end) => (end ? 'only when used up' : mode === 'used' ? 'used' : 'left'),
+    ends: (mode) => (mode === 'used' ? ['50%', 'Used up'] : ['Used up', '50%']),
+    aria: { remaining: 'Notify when this much is left', used: 'Notify when this much is used' },
+    say: (mode, x) => (x === (mode === 'used' ? 100 : 0) ? 'Notify only when used up' : `Notify at ${x}% ${mode === 'used' ? 'used' : 'left'}`),
+    passed: (mode, who, when, x) => `${who} ${mode === 'used' ? `has used ${x}%` : `has ${x}% left`}${when && ` ${when}`}`,
+    over: (lines, n) => `Already past this point: ${lines.join(', ')}${n > lines.length ? ` and ${n - lines.length} more` : ''}. No alert for this period, but you’ll still hear when it’s used up.`,
+    failed: 'Couldn’t save that, so it’s back to the previous setting. Try again.'
+  },
   alertFoot: 'Orca sends the notifications. They won’t show if Orca is turned off in your system’s notification settings. If you paired the Orca mobile app, your phone gets them too.',
   alertTry: 'Send a test',
   alertSent: 'Sent. If you didn’t see it, check that notifications for Orca are on in your system settings.',
   alertFailed: 'Orca didn’t show the notification. Check that notifications for Orca are on in your system settings.',
-  news: { title: 'New: a notification when a limit runs low', body: 'By default once at 80% used, then when it’s used up and after a reset. This is why the update asked to show desktop notifications. It’s used for nothing else.', ok: 'Got it', settings: 'Settings' },
+  news: { title: 'New: a notification when a limit runs low', body: (mode) => `By default once at ${mode === 'used' ? '80% used' : '20% left'}, then when it’s used up and after a reset. This is why the update asked to show desktop notifications. It’s used for nothing else.`, ok: 'Got it', settings: 'Settings' },
   careSetting: 'Kind words',
   careSettingSub: 'A short note when you rest, stay up late or work a lot. One a day at most.',
   careOn: 'On',
@@ -722,18 +738,19 @@ const en = {
     weekly: 'weekly limit', monthly: 'monthly limit', plain: 'limit', hours: (n) => `${n}-hour limit`,
     part: (name, part) => `${name} ${part}`,
     of: (name, what) => `${name}’s ${what}`, ofPart: (who, what) => `${who}’s ${what}`,
-    left: (who, when, pct) => `${who} has ${pct}% left${when && ` ${when}`}`,
-    ownLeft: (when, pct) => `${pct}% is left ${when}.`, othersLeft: (when, pct) => `Other models have ${pct}% left ${when}.`,
+    now: { remaining: (who, when, x) => `${who} has ${x}% left${when && ` ${when}`}`, used: (who, when, x) => `${who} is ${x}% used${when && ` ${when}`}` },
+    own: { remaining: (when, x) => `${x}% is left ${when}.`, used: (when, x) => `${x}% is used ${when}.` },
+    others: { remaining: (when, x) => `Other models have ${x}% left ${when}.`, used: (when, x) => `Other models have used ${x}% ${when}.` },
     usedUp: (what, reset) => `${what} is used up${reset && ` and resets ${/^\d/.test(reset) ? 'at ' : ''}${reset}`}`,
     wasReset: (what) => `${what} has reset. You can keep going.`,
-    near: (left, out, sure, reset) => (out ? `${left}. At this pace it runs out around ${out}. It resets ${reset}.` : sure ? `${left}. At this pace it lasts until the reset, ${reset}.` : `${left}.${reset && ` It resets ${reset}.`}`),
-    nearShort: (name, when, pct, out, sure) => `${name}: ${pct}% left${when && ` ${when}`}${out ? `, runs out around ${out}` : sure ? ', lasts until the reset' : ''}.`,
+    near: (line, out, sure, reset) => (out ? `${line}. At this pace it runs out around ${out}. It resets ${reset}.` : sure ? `${line}. At this pace it lasts until the reset, ${reset}.` : `${line}.${reset && ` It resets ${reset}.`}`),
+    nearShort: (line, out, sure) => `${line}${out ? `, runs out around ${out}` : sure ? ', lasts until the reset' : ''}.`,
     stop: (line) => `${line}.`,
     hourAt: (weekday, h) => `${weekday} ${h}:00`, hourToday: (h) => `${h}:00 today`, hourOn: (date, h) => `${date} ${h}:00`,
     gap: ' ',
-    title: { near: (name) => `${name} is running low`, full: (name) => `${name} is used up`, reset: (name) => `${name} has reset` },
-    titles: { near: (n) => `${n} limits are running low`, full: (n) => `${n} limits are used up`, reset: (n) => `${n} limits have reset`, mixed: (n) => `${n} limits have changed` },
-    test: { title: 'Limit alerts', body: 'This is a test. When a limit runs low, you’ll be told like this.' }
+    title: { near: { remaining: (name, x) => `${name} has ${x}% left`, used: (name, x) => `${name} is ${x}% used` }, full: (name) => `${name} is used up`, reset: (name) => `${name} has reset` },
+    titles: { near: (n) => `${n} limits reached your alert point`, full: (n) => `${n} limits are used up`, reset: (n) => `${n} limits have reset`, mixed: (n) => `${n} limits have changed` },
+    test: (mode, x, end) => ({ title: 'Limit alerts', body: `This is a test. When a limit ${end ? 'is used up' : mode === 'used' ? `is ${x}% used` : `has ${x}% left`}, you’ll be told like this.` })
   }
 }
 

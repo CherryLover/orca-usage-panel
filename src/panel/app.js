@@ -3,12 +3,15 @@
 //  面板只做展示和筛选，读文件、联网、开终端都在 worker 里
 // ============================================================================
 import { L, LANGS, langOf, useLang } from '../shared/i18n.js'
-import { quotaModeOf } from '../shared/quota.js'
+import { alertOf, quotaModeOf } from '../shared/quota.js'
 import { paint, resetTips, settle, watchTips } from './core/dom.js'
 import { comboKeys, period } from './core/model.js'
+import { createSaver } from './core/save.js'
+import { createSlider } from './core/slider.js'
 import { shareData } from './share/card.js'
 import { saveImage, sendToX } from './share/deliver.js'
 import { leftText, newShare, nextLine, xLeft } from './share/dialog.js'
+import { sliderState } from './views/alerts.js'
 import { errorText, ISSUE_URL, issueUrl, openLink, REPO_URL, TABS } from './views/frame.js'
 import { mainView, topBar } from './views/main.js'
 import { deviceSettings, settingsView } from './views/settings.js'
@@ -25,7 +28,7 @@ const S = {
   quotaMode: 'remaining', modeError: false,
   editing: null, priceDiff: null, priceStatus: null,
   reading: false, about: {}, update: null, linkFailed: '', // reading：插件刚启动，这一轮还没读完
-  alerts: { at: '80', news: false }, alertTest: null,
+  alerts: { ...alertOf(), news: false }, alertTest: null, alertError: false,
   care: true, share: null, shareName: '', // share 不为空就是分享弹层开着
   lang: 'auto' // auto 跟随 Orca；worker 存着正本（状态栏也要用），本地记一份免得打开时闪一下
 }
@@ -34,6 +37,18 @@ let syncSeq = 0
 let loadSeq = 0
 let modeSeq = 0
 let modeWrite = null
+let slider = null
+// 没存上就回到确实存下的那个；滑块自己滑回去
+const alertSaver = createSaver((v) => request('alerts.set', v), (saved) => {
+  S.alerts = { ...S.alerts, ...saved }
+  S.alertError = true
+  render()
+})
+function setAlert(change, wait) {
+  S.alerts = { ...S.alerts, ...change }
+  S.alertError = false
+  alertSaver.push(alertOf(S.alerts.at, S.alerts.last), wait)
+}
 
 async function rawRequest(name, input) {
   if (host && host.plugin && host.plugin.request) return host.plugin.request(name, input || {}, { timeoutMs: 120000 })
@@ -67,6 +82,20 @@ function render() {
   resetTips()
   paint(app, !R || !R.days.length ? `<div class="empty pad">${R ? L.nothing : L.loading}</div>` : S.view === 'settings' ? settingsView(R, S) : mainView(R, S))
   settle(app)
+  tendSlider()
+}
+
+// 设置页的提醒滑块：新出现就接手，还在就把现在的设置告诉它，不在了就放手
+function tendSlider() {
+  const box = app.querySelector?.('.alert-live')
+  if (slider && slider.box !== box) { slider.destroy(); slider = null }
+  if (!box) return
+  if (slider) slider.sync(sliderState(R, S))
+  else slider = createSlider(box, sliderState(R, S), (used, wait) => {
+    const failed = S.alertError
+    setAlert({ at: String(used), last: String(used) }, wait)
+    if (failed) render() // 收走上次「没存上」那句
+  })
 }
 
 // 同步过程只更新原有的顶栏或设置里的设备区，正文等完整报表到齐再修补。
@@ -78,7 +107,7 @@ function renderSync() {
 }
 
 async function load() {
-  const seq = syncSeq, id = ++loadSeq, mode = modeSeq
+  const seq = syncSeq, id = ++loadSeq, mode = modeSeq, alertVersion = alertSaver.pending ? -1 : alertSaver.version
   const pendingMode = modeWrite
   try {
     const res = await request('usage.get', { locale: orcaLocale() })
@@ -93,7 +122,11 @@ async function load() {
     S.unit = res.unit || S.unit
     S.lang = res.lang || S.lang
     S.care = res.care !== false
-    S.alerts = res.alerts || S.alerts
+    if (res.alerts) {
+      const { news, at, last } = res.alerts
+      S.alerts = { ...S.alerts, news }
+      if (alertVersion === alertSaver.version && !alertSaver.pending) { const saved = alertOf(at, last); Object.assign(S.alerts, saved); alertSaver.confirm(saved) }
+    }
     S.historyError = !!res.historyError
     if (!S.share) S.shareName = res.shareName || ''
     // 往返期间若已有更新的同步进度或手动刷新，别用旧快照把 syncing 覆写回去
@@ -130,8 +163,9 @@ const ACTIONS = {
       .finally(() => { if (id === modeSeq) modeWrite = null })
   },
   care: (v) => { S.care = v === 'on'; request('care.set', { on: S.care }) },
-  alertAt: (v) => { S.alerts = { ...S.alerts, at: v }; request('alerts.set', { at: v }) },
+  alertOn: (v) => setAlert({ at: v === 'off' ? 'off' : S.alerts.last }),
   alertTry: async () => {
+    alertSaver.flush()
     S.alertTest = { busy: true }
     render()
     S.alertTest = await request('alerts.test').catch(() => ({ ok: false }))
@@ -161,7 +195,7 @@ const ACTIONS = {
   backAll: () => { S.offDev = {}; S.offSrc = {} },
   srcOpen: () => { S.srcOpen = !S.srcOpen },
   more: () => { S.more = !S.more },
-  view: (v) => { S.view = v; S.editing = null; S.alertTest = null; if (v === 'settings') loadPriceStatus(); window.scrollTo(0, 0) },
+  view: (v) => { S.view = v; S.editing = null; S.alertTest = null; S.alertError = false; if (v === 'settings') loadPriceStatus(); window.scrollTo(0, 0) },
   // ---- 分享 ----
   share: () => { S.share = newShare(S) },
   shareClose: () => { S.share = null },
@@ -267,6 +301,7 @@ if (host && host.plugin && host.plugin.on) {
   host.plugin.on('usage.changed', () => load())
 }
 
+addEventListener('pagehide', () => alertSaver.flush()) // 方向键刚调完就关面板，也存上
 loadPrefs()
 watchTips(app)
 render()

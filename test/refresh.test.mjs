@@ -118,18 +118,25 @@ function host(report) {
   }
 }
 
-test('刷新：三页各 6 轮手动/后台同步、分片失败及恢复，正文零位移，节点复用，不白屏、不重滚', { skip: !chrome && '请用 CHROME_BIN 指定 Chrome 或 Chromium' }, (t) => {
+// 把成品面板放进真浏览器跑一段 probe，拿回它的结果
+function browse(t, setup, probe) {
   const dir = mkdtempSync(join(tmpdir(), 'oup-browser-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const panel = readFileSync(new URL('../panel/index.html', import.meta.url), 'utf8')
-  const page = panel.replace('<script>', () => `<script>(${host})(${JSON.stringify(fixture())})</script><script>`)
-    .replace('</body>', '<script>probe().then(r => document.body.textContent = JSON.stringify(r)).catch(e => document.body.textContent = e.stack)</script></body>')
-  const file = join(dir, 'refresh.html')
+  const page = panel.replace('<script>', () => `<script>(${setup})(${JSON.stringify(fixture())})</script><script>`)
+    .replace('</body>', () => `<script>${probe}().then(r => document.body.textContent = JSON.stringify(r)).catch(e => document.body.textContent = e.stack)</script></body>`)
+  const file = join(dir, 'page.html')
   writeFileSync(file, page)
   const output = execFileSync(chrome, ['--headless', '--no-first-run', '--disable-background-networking', '--user-data-dir=' + join(dir, 'profile'),
     '--window-size=360,900', '--virtual-time-budget=7000', '--dump-dom', pathToFileURL(file).href], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] })
   const result = JSON.parse(output.match(/<body>([\s\S]+?)<\/body>/)[1])
   t.diagnostic(JSON.stringify(result))
+  return result
+}
+const needsChrome = { skip: !chrome && '请用 CHROME_BIN 指定 Chrome 或 Chromium' }
+
+test('刷新：三页各 6 轮手动/后台同步、分片失败及恢复，正文零位移，节点复用，不白屏、不重滚', needsChrome, (t) => {
+  const result = browse(t, host, 'probe')
   assert.equal(result.clicks, 9)
   assert.equal(result.width, '42%')
   assert.equal(result.usedMode.sameNodes, true)
@@ -143,4 +150,47 @@ test('刷新：三页各 6 轮手动/后台同步、分片失败及恢复，正�
     assert.ok(row.nodes >= 5 && row.samples >= 42)
     assert.deepEqual([row.shift, row.empty, row.replaced, row.removed, row.rolls], [0, 0, 0, 0, 0], row.tab)
   }
+})
+
+// 提醒滑块：拖着的时候同步、重绘、推来新值，手里的位置和节点都不能动；松手才存
+function sliderHost(report) {
+  const events = {}, saves = []
+  let alerts = { at: '80', last: '80' }, fail = false
+  const pause = (ms = 25) => new Promise((r) => setTimeout(r, ms))
+  window.orca = { locale: 'zh-CN', plugin: { on: (name, fn) => { events[name] = fn }, async request(name, input) {
+    if (name === 'usage.get') return { report, fresh: true, syncing: false, alerts: { ...alerts, news: false } }
+    if (name === 'alerts.set') { saves.push(input.at); if (fail) throw Error('disk'); alerts = input }
+    return { ok: true, rows: [] }
+  } } }
+  window.probeSlider = async () => {
+    const query = (s) => document.querySelector(s)
+    await pause(100)
+    query('[data-act=view][data-v=settings]').click()
+    await pause(600)
+    const input = query('.slide input'), odo = query('.odo')
+    const at = () => [Number(query('.slide').style.getPropertyValue('--p')).toFixed(2), input.getAttribute('aria-valuetext')].join(' ')
+    const drag = (v) => { input.value = v; input.dispatchEvent(new Event('input', { bubbles: true })) }
+    const start = at()
+    input.dispatchEvent(new PointerEvent('pointerdown', { button: 0 }))
+    drag(37.2)
+    const held = at()
+    alerts = { at: '55', last: '55' }
+    events['sync.progress']({ syncing: true, machines: [{ id: 'local', status: 'syncing' }] })
+    events['sync.progress']({ syncing: false, machines: [{ id: 'local', status: 'ok' }] })
+    await events['usage.changed']()
+    await pause(600)
+    const after = at(), same = query('.slide input') === input && query('.odo') === odo && input.isConnected, before = saves.length
+    input.dispatchEvent(new PointerEvent('pointerup'))
+    await pause(700)
+    const landed = at()
+    fail = true
+    query('[data-act=alertOn][data-v=off]').click()
+    await pause(700)
+    return { start, held, after, same, before, landed, saves, back: query('[data-act=alertOn].on').dataset.v, said: !!query('[data-key=alert-error]') }
+  }
+}
+
+test('提醒滑块：拖动中重绘不打断，松手存一次；没存上就回到原来的', needsChrome, (t) => {
+  assert.deepEqual(browse(t, sliderHost, 'probeSlider'), { start: '0.40 剩 20% 时通知', held: '0.74 剩 37% 时通知', after: '0.74 剩 37% 时通知', same: true, before: 0,
+    landed: '0.74 剩 37% 时通知', saves: ['63', 'off'], back: 'on', said: true })
 })

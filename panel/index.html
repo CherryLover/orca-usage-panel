@@ -284,9 +284,7 @@ i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: no
 .none { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .none > .mut { grid-column: 1 / -1; }
 
-/* ---- 设置里的额度提醒、新功能说明 ---- */
-.setline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
-.setline > div:first-child { flex: 1 1 170px; }
+/* ---- 新功能说明 ---- */
 .try { align-self: flex-start; }
 .news { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--accent); font-size: 12px; }
 .news b { font-size: 13px; font-weight: 600; }
@@ -345,6 +343,42 @@ textarea { width: 100%; resize: vertical; padding: 10px 12px; border-radius: 8px
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+/* ==========================================================================
+   设置里的额度提醒滑块（core/slider.js、core/odometer.js）
+   ========================================================================== */
+.level { display: flex; flex-wrap: wrap; align-items: center; column-gap: 5px; line-height: 26px; }
+.level > span:not(.odo) { position: relative; top: 2px; }
+.odo { display: flex; height: 26px; overflow: hidden; font-size: 20px; font-weight: 700; line-height: 26px; -webkit-mask-image: linear-gradient(transparent, #000 4px 22px, transparent); mask-image: linear-gradient(transparent, #000 4px 22px, transparent); }
+.wheel { flex: none; height: 26px; overflow: hidden; }
+.wheel > span { display: block; width: 1ch; will-change: transform; }
+.wheel b { display: block; height: 26px; font-weight: 700; text-align: center; }
+.odo.under10 > .wheel:nth-child(2) b:first-child, .odo.under100 > .wheel:nth-child(1) b:first-child { visibility: hidden; }
+.slide { --p: 0; --knob: 18px; position: relative; height: 36px; touch-action: none; }
+.slide .rail { position: absolute; left: 0; right: 0; top: 15px; height: 6px; border-radius: 3px; background: var(--line2); overflow: hidden; }
+.slide .bar-on { height: 100%; width: calc(var(--knob) / 2 + (100% - var(--knob)) * var(--p)); background: var(--link); border-radius: 3px 0 0 3px; }
+.slide .marks { position: absolute; left: 9px; right: 9px; top: 26px; height: 4px; pointer-events: none; }
+.slide .marks i { position: absolute; width: 1px; height: 4px; margin-left: -.5px; border-radius: 0; background: var(--off); }
+.slide .marks i.def { transition: left .45s cubic-bezier(.2,.8,.2,1); height: 7px; width: 2px; margin-left: -1px; background: var(--muted); }
+.slide .knob { position: absolute; top: 9px; left: calc((100% - var(--knob)) * var(--p)); width: var(--knob); height: var(--knob); pointer-events: none; }
+.slide .knob::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: #fff; border: 1px solid rgba(0,0,0,.28); box-shadow: 0 1px 4px rgba(0,0,0,.4); transition: transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s cubic-bezier(.2,.8,.2,1); }
+.slide:hover .knob::before { box-shadow: 0 1px 4px rgba(0,0,0,.4), 0 0 0 5px color-mix(in srgb, var(--link) 18%, transparent); }
+.slide.hold .knob::before { transform: scale(1.28); box-shadow: 0 2px 8px rgba(0,0,0,.45), 0 0 0 6px color-mix(in srgb, var(--link) 26%, transparent); }
+.slide.land .knob::before { animation: knob-land .45s cubic-bezier(.2,.8,.2,1); }
+@keyframes knob-land { 0% { transform: scale(1.28); } 45% { transform: scale(.88); } 100% { transform: scale(1); } }
+.slide input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: grab; touch-action: none; }
+.slide.hold input { cursor: grabbing; }
+.slide input::-webkit-slider-runnable-track { height: 36px; }
+.slide input::-webkit-slider-thumb { width: 18px; height: 36px; }
+.slide:has(input:focus-visible) .knob { outline: 2px solid var(--link); outline-offset: 3px; border-radius: 50%; }
+.ends { display: flex; justify-content: space-between; margin-top: -4px; font-size: 11px; color: var(--muted); }
+.fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .45s cubic-bezier(.2,.8,.2,1), opacity .3s cubic-bezier(.2,.8,.2,1), margin .45s cubic-bezier(.2,.8,.2,1), visibility 0s; }
+.fold.shut { grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition-delay: 0s, 0s, 0s, .45s; }
+.fold > div { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 10px; margin: 0 -8px; padding: 0 8px; }
+.fold.shut { margin-top: -10px; }
+.linked { gap: 14px; }
+.linked > .row-b > div:first-child { flex: 1 1 0; }
+.over { font-size: 12px; color: var(--soft); line-height: 1.55; overflow-wrap: anywhere; }
+.alert-live { display: flex; flex-direction: column; gap: 10px; }
 </style>
 </head>
 <body>
@@ -758,14 +792,22 @@ const zh = {
   },
 
   // ---- 设置里新增的 ----
-  alertSetting: '额度提醒',
-  alertSub: '用到多少时发一条系统通知。用完和重置时也会说',
-  alertAt: { 80: '80%', 90: '90%', 100: '用完时', off: '关' },
+  // 滑块：mode 是「剩余 / 已用」，x 是按这个模式显示的数，end 是拉到了用完那一头
+  alert: {
+    title: '额度提醒', modeSub: '额度页和下面的提醒都按这个来', sub: '每周、每月的额度到这个数时通知。用完和重置后也会说', on: '开', off: '关',
+    lead: { remaining: '剩', used: '用到' }, tail: (mode, end) => (end ? '（用完）时才通知' : '时通知'),
+    ends: (mode) => (mode === 'used' ? ['50%', '用完时'] : ['用完时', '50%']),
+    aria: { remaining: '剩多少时通知', used: '用到多少时通知' },
+    say: (mode, x) => (x === (mode === 'used' ? 100 : 0) ? '用完时才通知' : mode === 'used' ? `用到 ${x}% 时通知` : `剩 ${x}% 时通知`),
+    passed: (mode, who, when, x) => `${who} ${when}${mode === 'used' ? '用到' : '只剩'} ${x}%`,
+    over: (lines, n) => `${lines.join('，')}${n > lines.length ? `，等 ${n} 个额度` : ''}${n > 1 ? '，都' : '，'}已经过线了。这一期不再提醒，用完时照样会说。`,
+    failed: '没有存上，已经回到原来的设置。再试一次。'
+  },
   alertFoot: '通知由 Orca 发出。在系统设置里关掉了 Orca 的通知就不会弹；配对了 Orca 手机端的，手机也会收到。',
   alertTry: '发一条试试',
   alertSent: '发出去了。没看到的话，看看系统设置里 Orca 的通知有没有打开。',
   alertFailed: 'Orca 没有发出这条通知，看看系统设置里 Orca 的通知有没有打开。',
-  news: { title: '新功能：额度快用完时通知你', body: '默认用到 80% 提醒一次，用完和重置时也说一声。这就是更新时多要的「显示桌面通知」权限，不会用来发别的。', ok: '知道了', settings: '改设置' },
+  news: { title: '新功能：额度快用完时通知你', body: (mode) => `默认${mode === 'used' ? '用到 80%' : '剩 20%'} 时提醒一次，用完和重置时也说一声。这就是更新时多要的「显示桌面通知」权限，不会用来发别的。`, ok: '知道了', settings: '改设置' },
   careSetting: '关怀',
   careSettingSub: '歇着、熬夜、用多了的时候说一句，一天最多一句',
   careOn: '开',
@@ -782,18 +824,19 @@ const zh = {
     weekly: '本周的额度', monthly: '本月的额度', plain: '的额度', hours: (n) => `的 ${n} 小时额度`,
     part: (name, part) => `${name} 的 ${part}`,
     of: (name, what) => `${name} ${what}`, ofPart: (who, what) => `${who} ${what.replace(/的 ?/, '')}`, // 前面已经有一个「的」了
-    left: (who, when, pct) => `${who} ${when}还剩 ${pct}%`,
-    ownLeft: (when, pct) => `${when}还剩 ${pct}%。`, othersLeft: (when, pct) => `其他模型${when}还剩 ${pct}%。`,
+    now: { remaining: (who, when, x) => `${who} ${when}还剩 ${x}%`, used: (who, when, x) => `${who} ${when}用到 ${x}%` },
+    own: { remaining: (when, x) => `${when}还剩 ${x}%。`, used: (when, x) => `${when}用到 ${x}%。` },
+    others: { remaining: (when, x) => `其他模型${when}还剩 ${x}%。`, used: (when, x) => `其他模型${when}用到 ${x}%。` },
     usedUp: (what, reset) => `${what}用完了${reset && `，${reset} 重置`}`,
     wasReset: (what) => `${what}重置了，可以接着用。`,
-    near: (left, out, sure, reset) => (out ? `${left}。照现在的速度，${out}左右用完，${reset} 才重置。` : sure ? `${left}，照现在的速度够用到${reset} 重置。` : `${left}${reset && `，${reset} 重置`}。`),
-    nearShort: (name, when, pct, out, sure) => `${name} ${when}还剩 ${pct}%${out ? `，${out}左右用完` : sure ? '，够用到重置' : ''}。`,
+    near: (line, out, sure, reset) => (out ? `${line}。照现在的速度，${out}左右用完，${reset} 才重置。` : sure ? `${line}，照现在的速度够用到${reset} 重置。` : `${line}${reset && `，${reset} 重置`}。`),
+    nearShort: (line, out, sure) => `${line}${out ? `，${out}左右用完` : sure ? '，够用到重置' : ''}。`,
     stop: (line) => `${line}。`,
     hourAt: (weekday, h) => `周${weekday} ${h} 点`, hourToday: (h) => `今天 ${h} 点`, hourOn: (date, h) => `${date} ${h} 点`,
     gap: '',
-    title: { near: (name) => `${name} 快用完了`, full: (name) => `${name} 用完了`, reset: (name) => `${name} 重置了` },
-    titles: { near: (n) => `${n} 个额度快用完了`, full: (n) => `${n} 个额度用完了`, reset: (n) => `${n} 个额度重置了`, mixed: (n) => `${n} 个额度有变化` },
-    test: { title: '额度提醒', body: '这是一条试发的通知。额度快用完时，会像这样告诉你。' }
+    title: { near: { remaining: (name, x) => `${name} 只剩 ${x}% 了`, used: (name, x) => `${name} 用到 ${x}% 了` }, full: (name) => `${name} 用完了`, reset: (name) => `${name} 重置了` },
+    titles: { near: (n) => `${n} 个额度到了提醒点`, full: (n) => `${n} 个额度用完了`, reset: (n) => `${n} 个额度重置了`, mixed: (n) => `${n} 个额度有变化` },
+    test: (mode, x, end) => ({ title: '额度提醒', body: `这是一条试发的通知。额度${end ? '用完' : mode === 'used' ? `用到 ${x}%` : `剩 ${x}%`}时，会像这样告诉你。` })
   }
 }
 
@@ -1107,14 +1150,21 @@ const en = {
     }
   },
 
-  alertSetting: 'Limit alerts',
-  alertSub: 'A system notification at this much used. Also when it’s used up and after a reset.',
-  alertAt: { 80: '80%', 90: '90%', 100: 'Used up', off: 'Off' },
+  alert: {
+    title: 'Limit alerts', modeSub: 'Used on the Limits page and for the alert below', sub: 'A notification when a weekly or monthly limit gets here. Also when it’s used up and after a reset', on: 'On', off: 'Off',
+    lead: { remaining: 'Notify at', used: 'Notify at' }, tail: (mode, end) => (end ? 'only when used up' : mode === 'used' ? 'used' : 'left'),
+    ends: (mode) => (mode === 'used' ? ['50%', 'Used up'] : ['Used up', '50%']),
+    aria: { remaining: 'Notify when this much is left', used: 'Notify when this much is used' },
+    say: (mode, x) => (x === (mode === 'used' ? 100 : 0) ? 'Notify only when used up' : `Notify at ${x}% ${mode === 'used' ? 'used' : 'left'}`),
+    passed: (mode, who, when, x) => `${who} ${mode === 'used' ? `has used ${x}%` : `has ${x}% left`}${when && ` ${when}`}`,
+    over: (lines, n) => `Already past this point: ${lines.join(', ')}${n > lines.length ? ` and ${n - lines.length} more` : ''}. No alert for this period, but you’ll still hear when it’s used up.`,
+    failed: 'Couldn’t save that, so it’s back to the previous setting. Try again.'
+  },
   alertFoot: 'Orca sends the notifications. They won’t show if Orca is turned off in your system’s notification settings. If you paired the Orca mobile app, your phone gets them too.',
   alertTry: 'Send a test',
   alertSent: 'Sent. If you didn’t see it, check that notifications for Orca are on in your system settings.',
   alertFailed: 'Orca didn’t show the notification. Check that notifications for Orca are on in your system settings.',
-  news: { title: 'New: a notification when a limit runs low', body: 'By default once at 80% used, then when it’s used up and after a reset. This is why the update asked to show desktop notifications. It’s used for nothing else.', ok: 'Got it', settings: 'Settings' },
+  news: { title: 'New: a notification when a limit runs low', body: (mode) => `By default once at ${mode === 'used' ? '80% used' : '20% left'}, then when it’s used up and after a reset. This is why the update asked to show desktop notifications. It’s used for nothing else.`, ok: 'Got it', settings: 'Settings' },
   careSetting: 'Kind words',
   careSettingSub: 'A short note when you rest, stay up late or work a lot. One a day at most.',
   careOn: 'On',
@@ -1129,18 +1179,19 @@ const en = {
     weekly: 'weekly limit', monthly: 'monthly limit', plain: 'limit', hours: (n) => `${n}-hour limit`,
     part: (name, part) => `${name} ${part}`,
     of: (name, what) => `${name}’s ${what}`, ofPart: (who, what) => `${who}’s ${what}`,
-    left: (who, when, pct) => `${who} has ${pct}% left${when && ` ${when}`}`,
-    ownLeft: (when, pct) => `${pct}% is left ${when}.`, othersLeft: (when, pct) => `Other models have ${pct}% left ${when}.`,
+    now: { remaining: (who, when, x) => `${who} has ${x}% left${when && ` ${when}`}`, used: (who, when, x) => `${who} is ${x}% used${when && ` ${when}`}` },
+    own: { remaining: (when, x) => `${x}% is left ${when}.`, used: (when, x) => `${x}% is used ${when}.` },
+    others: { remaining: (when, x) => `Other models have ${x}% left ${when}.`, used: (when, x) => `Other models have used ${x}% ${when}.` },
     usedUp: (what, reset) => `${what} is used up${reset && ` and resets ${/^\d/.test(reset) ? 'at ' : ''}${reset}`}`,
     wasReset: (what) => `${what} has reset. You can keep going.`,
-    near: (left, out, sure, reset) => (out ? `${left}. At this pace it runs out around ${out}. It resets ${reset}.` : sure ? `${left}. At this pace it lasts until the reset, ${reset}.` : `${left}.${reset && ` It resets ${reset}.`}`),
-    nearShort: (name, when, pct, out, sure) => `${name}: ${pct}% left${when && ` ${when}`}${out ? `, runs out around ${out}` : sure ? ', lasts until the reset' : ''}.`,
+    near: (line, out, sure, reset) => (out ? `${line}. At this pace it runs out around ${out}. It resets ${reset}.` : sure ? `${line}. At this pace it lasts until the reset, ${reset}.` : `${line}.${reset && ` It resets ${reset}.`}`),
+    nearShort: (line, out, sure) => `${line}${out ? `, runs out around ${out}` : sure ? ', lasts until the reset' : ''}.`,
     stop: (line) => `${line}.`,
     hourAt: (weekday, h) => `${weekday} ${h}:00`, hourToday: (h) => `${h}:00 today`, hourOn: (date, h) => `${date} ${h}:00`,
     gap: ' ',
-    title: { near: (name) => `${name} is running low`, full: (name) => `${name} is used up`, reset: (name) => `${name} has reset` },
-    titles: { near: (n) => `${n} limits are running low`, full: (n) => `${n} limits are used up`, reset: (n) => `${n} limits have reset`, mixed: (n) => `${n} limits have changed` },
-    test: { title: 'Limit alerts', body: 'This is a test. When a limit runs low, you’ll be told like this.' }
+    title: { near: { remaining: (name, x) => `${name} has ${x}% left`, used: (name, x) => `${name} is ${x}% used` }, full: (name) => `${name} is used up`, reset: (name) => `${name} has reset` },
+    titles: { near: (n) => `${n} limits reached your alert point`, full: (n) => `${n} limits are used up`, reset: (n) => `${n} limits have reset`, mixed: (n) => `${n} limits have changed` },
+    test: (mode, x, end) => ({ title: 'Limit alerts', body: `This is a test. When a limit ${end ? 'is used up' : mode === 'used' ? `is ${x}% used` : `has ${x}% left`}, you’ll be told like this.` })
   }
 }
 
@@ -1176,8 +1227,22 @@ const totalOf = (v) => v[0] + v[1] + v[2] + v[3] + v[4]
 // ---- src/shared/quota.js
 // 历史和面板用同一个原始窗口名取键，只在写入 HTML 时转义。
 const windowKey = (w) => (w.name ? `${w.kind}:${w.name}` : w.kind)
-const ALERT_AT = ['80', '90', '100', 'off'] // 用到多少时通知
 const quotaModeOf = (value) => value === 'used' ? 'used' : 'remaining'
+
+// ---- 额度提醒：只存「已用百分比」，50 到 100 的整数，100 是用完时才说；'off' 是关。存成字符串，早先的 80 / 90 / 100 / off 原样能用 ----
+const ALERT_DEFAULT = 80
+const ALERT_SPAN = 50
+const isRatio = (v) => typeof v === 'string' && /^(?:[5-9]\d|100)$/.test(v)
+// last 是关掉之前的比例，再打开时用
+const alertOf = (at, last) => {
+  const kept = isRatio(at) ? at : isRatio(last) ? last : String(ALERT_DEFAULT)
+  return { at: at === 'off' ? 'off' : kept, last: kept }
+}
+
+// ---- 「剩余 / 已用」是同一个数的两种说法：剩 20% = 用到 80% ----
+const flipFor = (mode, used) => (mode === 'used' ? used : 100 - used)
+const lowOf = (mode) => (mode === 'used' ? ALERT_SPAN : 0) // 滑块左端显示的数；右端总是大 50
+const nearest = (mode, x) => Math.min(lowOf(mode) + ALERT_SPAN, Math.max(lowOf(mode), Math.round(x)))
 
 // ---- src/panel/core/format.js
 // ============================================================================
@@ -1499,6 +1564,8 @@ function patchChildren(old, next) {
 
 function patchNode(old, next) {
   if (old.nodeType !== 1) { if (old.data !== next.data) old.data = next.data; return }
+  // 有自己的控制器的那一块（提醒滑块）：正拖着、正走着都不能动它
+  if (old.dataset?.own && old.dataset.own === next.dataset?.own) return
   // 滑块位置由 settle 维护，修补时不动其 inline style
   if (old.classList?.contains('seg-thumb')) return
   // 滚动中的文本由动画持有，不要先写终值、再退回中间值。
@@ -1701,6 +1768,230 @@ function lastUse(R, keys, P) {
 }
 
 const todayPeriod = (R) => period(R, { range: 'today' })
+
+// ---- src/panel/core/motion.js
+// ============================================================================
+//  手柄位置 p 和数字 q 共用一条时间线，只有这里改它们
+//    glide 走到终点；follow 跟手：手柄就在手下，数字追最近的整数，手停下就停准
+// ============================================================================
+
+const CHASE_MS = 40
+const CLOSE = 0.02
+
+// 面板各处用的 cubic-bezier(.2, .8, .2, 1)
+function curve(x) {
+  const at = (a, b, s) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3
+  let lo = 0, hi = 1
+  for (let i = 0; i < 22; i++) { const s = (lo + hi) / 2; if (at(0.2, 0.2, s) < x) lo = s; else hi = s }
+  return at(0.8, 1, (lo + hi) / 2)
+}
+
+function createMotion(start, draw) {
+  const cur = { ...start }
+  let frame = 0, tick = null, goal = null, before = 0
+
+  const loop = (now) => {
+    frame = 0
+    if (tick && tick(now)) tick = null
+    draw(cur)
+    if (tick) frame = requestAnimationFrame(loop)
+  }
+  const run = (fn) => { tick = fn; if (!frame) frame = requestAnimationFrame(loop) }
+  const jump = (to) => { tick = null; Object.assign(cur, to); draw(cur) }
+
+  return {
+    jump,
+    stop() { tick = null; cancelAnimationFrame(frame); frame = 0 },
+    glide(to, ms) {
+      if (still()) return jump(to)
+      const from = { ...cur }, began = performance.now()
+      run((now) => {
+        const x = Math.min(1, Math.max(0, (now - began) / ms)), k = curve(x)
+        Object.assign(cur, x === 1 ? to : { p: from.p + (to.p - from.p) * k, q: from.q + (to.q - from.q) * k })
+        return x === 1
+      })
+    },
+    follow(p, q) {
+      cur.p = p
+      goal = q
+      if (still()) return jump({ p, q })
+      draw(cur)
+      if (tick) return
+      before = performance.now()
+      run((now) => {
+        cur.q += (goal - cur.q) * (1 - Math.exp(-Math.max(0, now - before) / CHASE_MS))
+        before = now
+        if (Math.abs(goal - cur.q) < CLOSE) cur.q = goal
+        return cur.q === goal
+      })
+    }
+  }
+}
+
+// ---- src/panel/core/odometer.js
+// ============================================================================
+//  里程表式的数字：三位都由同一个连续值 q 算出来，不各自做动画
+//    个位一直滚；高一位只在低位从 9 走到 0 的那一格里跟着走一格，往回就反着滚
+//    seen 是这一位露出多少：不到 10 没有十位，不到 100 没有百位，也就没有前导 0
+// ============================================================================
+const ODO_ROW = 26 // 一格的高，和 slider.css 里的一致
+
+const carry = (q, unit) => Math.floor(q / unit) + Math.max(0, (q % unit) - (unit - 1))
+function wheels(q) {
+  const tens = carry(q, 10), hundreds = carry(q, 100)
+  return [{ pos: hundreds, seen: Math.min(1, hundreds) }, { pos: tens % 10, seen: Math.min(1, tens) }, { pos: q % 10, seen: 1 }]
+}
+
+const wheelCss = ({ pos, seen }) => ({ width: `${seen.toFixed(3)}ch`, opacity: seen.toFixed(3), move: `translateY(${(-pos * ODO_ROW).toFixed(2)}px)` })
+const CELLS = [...'01234567890'].map((d) => `<b>${d}</b>`).join('')
+const wheelHtml = ({ width, opacity, move }) => `<span class="wheel" style="width:${width};opacity:${opacity}"><span style="transform:${move}">${CELLS}</span></span>`
+const odometer = (q) => `<span class="odo num${q < 10 ? ' under10' : ''}${q < 100 ? ' under100' : ''}">${wheels(q).map((w) => wheelHtml(wheelCss(w))).join('')}<span>%</span></span>`
+
+function turn(odo, q) {
+  // 这两段里高位的 0 是前导 0，留空
+  odo.classList.toggle('under10', q < 10)
+  odo.classList.toggle('under100', q < 100)
+  wheels(q).forEach((w, i) => {
+    const { width, opacity, move } = wheelCss(w), el = odo.children[i]
+    Object.assign(el.style, { width, opacity })
+    el.firstElementChild.style.transform = move
+  })
+}
+
+// ---- src/panel/core/save.js
+// ============================================================================
+//  连着改、最后一次为准的保存：一次只有一个请求在路上，后来的排着，只留最新的
+//    push(value, wait)  停下 wait 毫秒才存；onFail(saved) 最后一次没存上，回到确实存下的那个
+//    pending / version  读设置的往返期间改过，就别拿读回来的旧值盖掉
+// ============================================================================
+function createSaver(send, onFail) {
+  let saved = null, next = null, timer = null, busy = false
+  const saver = {
+    version: 0,
+    get pending() { return busy || next !== null },
+    confirm(value) { saved = value },
+    push(value, wait = 0) {
+      saver.version++
+      next = { value }
+      clearTimeout(timer)
+      timer = wait ? setTimeout(saver.flush, wait) : null
+      if (!wait) saver.flush()
+    },
+    flush() {
+      clearTimeout(timer)
+      timer = null
+      if (busy || !next) return
+      const { value } = next
+      next = null
+      busy = true
+      Promise.resolve().then(() => send(value)).then(() => { saved = value; return true }, () => false).then((ok) => {
+        busy = false
+        if (next) { if (!timer) saver.flush() } else if (!ok) { saver.version++; onFail(saved) }
+      })
+    }
+  }
+  return saver
+}
+
+// ---- src/panel/core/slider.js
+// ============================================================================
+//  额度提醒的滑块：页面重绘时这一块不修补（data-own），里面的位置、数字、文字都只由这里改
+//    sync(state)  重绘后告诉它现在的 { used, mode, over(list), words }；正拖着就先记下，松手再说
+//    commit(used, wait)  松手存一次；方向键连着调的，停下再存
+// ============================================================================
+
+const SWAP_MS = 450
+const LAND_MS = 250
+const KEY_WAIT = 300
+const KEYS = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -5, PageUp: 5, Home: -99, End: 99 }
+const alongOf = (mode, x) => (x - lowOf(mode)) / ALERT_SPAN
+
+function createSlider(box, first, commit) {
+  const $ = (s) => box.querySelector(s)
+  const slide = $('.slide'), input = $('input'), odo = $('.odo'), bye = new AbortController()
+  let state = first, later = null, held = false, moved = false, landing = null
+  const motion = createMotion({ p: 0, q: 0 }, ({ p, q }) => { slide.style.setProperty('--p', p); turn(odo, q) })
+  const place = (x) => ({ p: alongOf(state.mode, x), q: x })
+
+  function say(x) {
+    const { mode, words } = state, end = flipFor(mode, x) === 100
+    $('.lead-in').textContent = words.lead[mode]
+    $('.tail').textContent = words.tail(mode, end)
+    input.setAttribute('aria-valuetext', words.say(mode, x))
+  }
+
+  // 不跟着手走的那些：两端的字、默认值的刻度、过线的提示
+  function dress() {
+    const { mode, words } = state, low = lowOf(mode)
+    if (Number(input.min) !== low) { input.min = 0; input.max = 100; input.min = low; input.max = low + ALERT_SPAN } // 先放宽再收紧，免得值被夹住
+    input.setAttribute('aria-label', words.aria[mode])
+    $('.def').style.left = `${alongOf(mode, flipFor(mode, ALERT_DEFAULT)) * 100}%`
+    words.ends(mode).forEach((t, i) => { $('.ends').children[i].textContent = t })
+    const text = moved ? state.over(state.used) : ''
+    if (text) $('.over').textContent = text // 收起时字先留着，跟着一起收
+    $('.passed').classList.toggle('shut', !text)
+  }
+
+  function put(x, ms) { input.value = x; say(x); motion.glide(place(x), ms) }
+
+  function sync(next) {
+    if (held) { later = next; return }
+    const same = next.used === state.used && next.mode === state.mode
+    const swap = next.mode !== state.mode
+    state = next
+    if (swap) slide.classList.remove('land')
+    dress()
+    if (same) say(flipFor(state.mode, state.used))
+    else put(flipFor(state.mode, state.used), SWAP_MS)
+  }
+
+  function choose(x, ms, wait) {
+    const used = flipFor(state.mode, x)
+    put(x, ms)
+    if (used === state.used) return
+    state = { ...state, used }
+    moved = true
+    dress()
+    commit(used, wait)
+  }
+
+  function land() {
+    if (!held) return
+    held = false
+    slide.classList.replace('hold', 'land')
+    const before = state.used, next = later
+    later = null
+    choose(nearest(state.mode, input.value), LAND_MS, 0)
+    // 拖动中来的新值：手里改了比例就以手里的为准，模式和文字照新的
+    if (next) sync(state.used === before ? next : { ...next, used: state.used })
+  }
+
+  const o = { signal: bye.signal }
+  const soon = () => { clearTimeout(landing); landing = setTimeout(land, 0) } // 等浏览器把最后的位置写进 input
+  input.addEventListener('pointerdown', (e) => { if (e.button) return; clearTimeout(landing); held = true; motion.stop(); slide.classList.remove('land'); slide.classList.add('hold') }, o)
+  input.addEventListener('input', () => {
+    if (!held) return choose(nearest(state.mode, input.value), SWAP_MS, KEY_WAIT) // 读屏软件直接改的
+    const raw = Number(input.value), x = nearest(state.mode, raw)
+    motion.follow(alongOf(state.mode, raw), x)
+    say(x)
+  }, o)
+  for (const e of ['pointerup', 'pointercancel', 'lostpointercapture', 'change', 'blur']) input.addEventListener(e, soon, o)
+  addEventListener('blur', soon, o)
+  input.addEventListener('keydown', (e) => {
+    const go = KEYS[e.key]
+    if (!go || e.altKey || e.ctrlKey || e.metaKey) return
+    e.preventDefault()
+    if (!held) choose(nearest(state.mode, Number(input.value) + go), SWAP_MS, KEY_WAIT)
+  }, o)
+  slide.addEventListener('animationend', () => slide.classList.remove('land'), o)
+
+  const x = flipFor(state.mode, state.used)
+  input.value = x
+  say(x)
+  dress()
+  motion.jump(place(x))
+  return { box, sync, destroy() { bye.abort(); clearTimeout(landing); motion.stop(); held = false } }
+}
 
 // ---- src/panel/share/shapes.js
 // ============================================================================
@@ -2861,9 +3152,76 @@ function quotaTab(R, S) {
   return `${tools}${all.length > 1 && shown.length ? `<div class="foot pad line">${L.quota.note}</div>` : ''}${shown.map(({ q, m, item }) => card(R, m, item, q.past, now, usedMode)).join('')}${noneList(R, none)}`
 }
 
+// ---- src/panel/views/alerts.js
+// ============================================================================
+//  设置里的「额度显示 + 额度提醒」：两行放在一起，用同一个「剩余 / 已用」
+//    滑块那一块画出来以后归 core/slider.js 管，这里只给第一次的样子
+// ============================================================================
+
+const A_DAY = 86400_000
+const FRESH_MS = 2 * 3600_000
+const MAX_OVER = 3
+
+// 这一期已经过了提醒点的：只看会按比例提醒的那些（一天以上、读数不旧、还没用完、认得出名字）
+function passedLimits(R, at) {
+  if (at >= 100) return []
+  const found = new Map()
+  const off = new Set(R.providers.filter((p) => !p.included).map((p) => p.id))
+  for (const q of R.quota) for (const item of q.items) {
+    if (item.status !== 'ok' || off.has(item.provider) || R.generatedAt - item.updatedAt > FRESH_MS) continue
+    for (const w of item.windows) {
+      const short = w.minutes ? w.minutes * 60_000 < A_DAY : w.kind === 'session'
+      const nameless = w.kind === 'bucket' && !(w.part || w.name)
+      if (short || nameless || w.used < at || w.used >= 100 || (w.resetsAt && w.resetsAt <= R.generatedAt)) continue
+      const id = `${item.provider}|${windowKey(w)}` // 几台设备同一个账号只说一次，说用得最多的
+      if (!found.has(id) || found.get(id).w.used < w.used) found.set(id, { provider: item.provider, w })
+    }
+  }
+  return [...found.values()].sort((a, b) => b.w.used - a.w.used)
+}
+
+const spanWord = (w) => (w.kind === 'monthly' || w.minutes >= 28 * 1440 ? L.quota.monthly : w.kind === 'weekly' || w.kind === 'fableWeekly' || w.minutes === 7 * 1440 ? L.quota.weekly : '')
+function overText(R, mode, at) {
+  const list = passedLimits(R, at)
+  if (!list.length) return ''
+  const lines = list.slice(0, MAX_OVER).map(({ provider, w }) => {
+    const name = (R.providers.find((p) => p.id === provider) || {}).name || provider
+    const part = w.kind === 'fableWeekly' ? 'Fable' : w.part || w.name
+    const used = Math.min(99, Math.round(w.used))
+    return L.alert.passed(mode, part ? L.limits.part(name, part) : name, spanWord(w), flipFor(mode, used))
+  })
+  return L.alert.over(lines, list.length)
+}
+
+function sliderState(R, S) {
+  const mode = quotaModeOf(S.quotaMode)
+  return { used: Number(alertOf(S.alerts.at, S.alerts.last).last), mode, words: L.alert, over: (at) => overText(R, mode, at) }
+}
+
+const MARKS = [0, 20, 40, 60, 80, 100].map((x) => `<i style="left:${x}%"></i>`).join('')
+
+function sliderHtml(used, mode) {
+  const T = L.alert, x = flipFor(mode, used), low = lowOf(mode), [from, to] = T.ends(mode)
+  return `<div class="alert-live" data-own="slider">
+    <div class="level" aria-hidden="true"><span class="lead-in">${T.lead[mode]}</span>${odometer(x)}<span class="tail num">${T.tail(mode, used === 100)}</span></div>
+    <div><div class="slide" style="--p:${alongOf(mode, x)}"><div class="rail"><div class="bar-on"></div></div><div class="marks">${MARKS}<i class="def" style="left:${alongOf(mode, flipFor(mode, ALERT_DEFAULT)) * 100}%"></i></div><span class="knob"></span><input type="range" min="${low}" max="${low + ALERT_SPAN}" step="any" value="${x}" aria-label="${T.aria[mode]}" aria-valuetext="${T.say(mode, x)}"></div>
+    <div class="ends num"><span>${from}</span><span>${to}</span></div></div>
+    <div class="fold passed shut"><div><div class="over" role="status"></div></div></div></div>`
+}
+
+function alertSection(S) {
+  const T = L.alert, { at, last } = alertOf((S.alerts || {}).at, (S.alerts || {}).last), test = S.alertTest
+  const sent = test && !test.busy ? `<div role="status" class="small ${test.ok ? 'good' : 'warn'}">${test.ok ? L.alertSent : L.alertFailed}</div>` : ''
+  return `<section id="alerts" class="linked" data-key="alerts"><div class="row-b"><div><b>${L.quota.mode}</b><div class="sub">${T.modeSub}</div></div>${quotaSwitch(S)}</div>${S.modeError ? `<div class="foot warn">${L.modeFailed}</div>` : ''}
+    <div class="row-b"><div><b>${T.title}</b><div class="sub">${T.sub}</div></div>${seg([['on', T.on], ['off', T.off]], at === 'off' ? 'off' : 'on', 'alertOn', { slide: true, key: 'alert-on' })}</div>
+    ${S.alertError ? `<div role="status" class="foot warn" data-key="alert-error">${T.failed}</div>` : ''}
+    <div class="fold main${at === 'off' ? ' shut' : ''}" data-key="alert-fold"><div>${sliderHtml(Number(last), quotaModeOf(S.quotaMode))}
+      <div class="foot">${L.alertFoot}</div><button class="btn try" data-act="alertTry"${test && test.busy ? ' disabled' : ''}>${L.alertTry}</button>${sent}</div></div></section>`
+}
+
 // ---- src/panel/views/settings.js
 // ============================================================================
-//  设置视图「数据来源与价格」（右上角进入）：语言 → 额度显示 → 额度提醒 → 关怀 → 设备 → Provider → 价格
+//  设置视图「数据来源与价格」（右上角进入）：语言 → 额度显示和提醒（alerts.js）→ 关怀 → 设备 → Provider → 价格
 // ============================================================================
 
 const FIELDS = ['in', 'out', 'cr', 'cw5', 'cw1h']
@@ -2873,13 +3231,6 @@ function language(S) {
 }
 
 const careSwitch = (S) => `<section><div class="row-b"><div><b>${L.careSetting}</b><div class="sub">${L.careSettingSub}</div></div>${seg([['on', L.careOn], ['off', L.careOff]], S.care ? 'on' : 'off', 'care')}</div></section>`
-
-function alertSetting(S) {
-  const a = S.alerts || {}
-  const sent = S.alertTest && !S.alertTest.busy ? `<div role="status" class="small ${S.alertTest.ok ? 'good' : 'warn'}">${S.alertTest.ok ? L.alertSent : L.alertFailed}</div>` : ''
-  return `<section id="alerts"><div class="setline"><div><b>${L.alertSetting}</b><div class="sub">${L.alertSub}</div></div>${seg(ALERT_AT.map((k) => [k, L.alertAt[k]]), a.at || '80', 'alertAt')}</div>
-    <div class="foot">${L.alertFoot}</div><button class="btn try" data-act="alertTry"${S.alertTest && S.alertTest.busy ? ' disabled' : ''}>${L.alertTry}</button>${sent}</section>`
-}
 
 // 价格来源：官网 / 公开价格表 / 内置快照 / 手动；label 是网站名或日期
 const PUBLIC = ['litellm', 'modelsdev']
@@ -2969,7 +3320,7 @@ function prices(R, S) {
 function settingsView(R, S) {
   return `<header class="top"><div class="back"><button class="icon" data-act="view" data-v="main" aria-label="${L.back}">‹</button><div><div class="title">${L.settings}</div><div class="sub">${L.settingsSub}</div></div></div><div class="tools">${feedbackLink()}</div></header>
     ${linkFailure(S)}
-    ${language(S)}<section><div class="row-b"><b>${L.quota.mode}</b>${quotaSwitch(S)}</div>${S.modeError ? `<div class="foot warn">${L.modeFailed}</div>` : ''}</section>${alertSetting(S)}${careSwitch(S)}
+    ${language(S)}${alertSection(S)}${careSwitch(S)}
     <section class="devices">${deviceSettings(R, S)}</section>${providers(R)}${prices(R, S)}`
 }
 
@@ -3000,7 +3351,7 @@ function lostNote(R, S) {
     .map(([id, x]) => `<div class="warn">${esc(m.name)} · ${L[LOST[x.lost.why] || 'lostBroken'](esc(known.get(id)), x.lost.n)}</div>`)).join('')
 }
 
-const newsBlock = (S) => (S.alerts && S.alerts.news ? `<div class="news" data-key="news"><b>${L.news.title}</b><span>${L.news.body}</span><div class="actions"><button class="btn primary" data-act="newsOk">${L.news.ok}</button><button class="btn" data-act="newsSettings">${L.news.settings}</button></div></div>` : '')
+const newsBlock = (S) => (S.alerts && S.alerts.news ? `<div class="news" data-key="news"><b>${L.news.title}</b><span>${L.news.body(quotaModeOf(S.quotaMode))}</span><div class="actions"><button class="btn primary" data-act="newsOk">${L.news.ok}</button><button class="btn" data-act="newsSettings">${L.news.settings}</button></div></div>` : '')
 const topBar = (R, S) => header(R, S) + tabBar(S) + linkFailure(S)
 
 function mainView(R, S) {
@@ -3030,7 +3381,7 @@ const S = {
   quotaMode: 'remaining', modeError: false,
   editing: null, priceDiff: null, priceStatus: null,
   reading: false, about: {}, update: null, linkFailed: '', // reading：插件刚启动，这一轮还没读完
-  alerts: { at: '80', news: false }, alertTest: null,
+  alerts: { ...alertOf(), news: false }, alertTest: null, alertError: false,
   care: true, share: null, shareName: '', // share 不为空就是分享弹层开着
   lang: 'auto' // auto 跟随 Orca；worker 存着正本（状态栏也要用），本地记一份免得打开时闪一下
 }
@@ -3039,6 +3390,18 @@ let syncSeq = 0
 let loadSeq = 0
 let modeSeq = 0
 let modeWrite = null
+let slider = null
+// 没存上就回到确实存下的那个；滑块自己滑回去
+const alertSaver = createSaver((v) => request('alerts.set', v), (saved) => {
+  S.alerts = { ...S.alerts, ...saved }
+  S.alertError = true
+  render()
+})
+function setAlert(change, wait) {
+  S.alerts = { ...S.alerts, ...change }
+  S.alertError = false
+  alertSaver.push(alertOf(S.alerts.at, S.alerts.last), wait)
+}
 
 async function rawRequest(name, input) {
   if (host && host.plugin && host.plugin.request) return host.plugin.request(name, input || {}, { timeoutMs: 120000 })
@@ -3072,6 +3435,20 @@ function render() {
   resetTips()
   paint(app, !R || !R.days.length ? `<div class="empty pad">${R ? L.nothing : L.loading}</div>` : S.view === 'settings' ? settingsView(R, S) : mainView(R, S))
   settle(app)
+  tendSlider()
+}
+
+// 设置页的提醒滑块：新出现就接手，还在就把现在的设置告诉它，不在了就放手
+function tendSlider() {
+  const box = app.querySelector?.('.alert-live')
+  if (slider && slider.box !== box) { slider.destroy(); slider = null }
+  if (!box) return
+  if (slider) slider.sync(sliderState(R, S))
+  else slider = createSlider(box, sliderState(R, S), (used, wait) => {
+    const failed = S.alertError
+    setAlert({ at: String(used), last: String(used) }, wait)
+    if (failed) render() // 收走上次「没存上」那句
+  })
 }
 
 // 同步过程只更新原有的顶栏或设置里的设备区，正文等完整报表到齐再修补。
@@ -3083,7 +3460,7 @@ function renderSync() {
 }
 
 async function load() {
-  const seq = syncSeq, id = ++loadSeq, mode = modeSeq
+  const seq = syncSeq, id = ++loadSeq, mode = modeSeq, alertVersion = alertSaver.pending ? -1 : alertSaver.version
   const pendingMode = modeWrite
   try {
     const res = await request('usage.get', { locale: orcaLocale() })
@@ -3098,7 +3475,11 @@ async function load() {
     S.unit = res.unit || S.unit
     S.lang = res.lang || S.lang
     S.care = res.care !== false
-    S.alerts = res.alerts || S.alerts
+    if (res.alerts) {
+      const { news, at, last } = res.alerts
+      S.alerts = { ...S.alerts, news }
+      if (alertVersion === alertSaver.version && !alertSaver.pending) { const saved = alertOf(at, last); Object.assign(S.alerts, saved); alertSaver.confirm(saved) }
+    }
     S.historyError = !!res.historyError
     if (!S.share) S.shareName = res.shareName || ''
     // 往返期间若已有更新的同步进度或手动刷新，别用旧快照把 syncing 覆写回去
@@ -3135,8 +3516,9 @@ const ACTIONS = {
       .finally(() => { if (id === modeSeq) modeWrite = null })
   },
   care: (v) => { S.care = v === 'on'; request('care.set', { on: S.care }) },
-  alertAt: (v) => { S.alerts = { ...S.alerts, at: v }; request('alerts.set', { at: v }) },
+  alertOn: (v) => setAlert({ at: v === 'off' ? 'off' : S.alerts.last }),
   alertTry: async () => {
+    alertSaver.flush()
     S.alertTest = { busy: true }
     render()
     S.alertTest = await request('alerts.test').catch(() => ({ ok: false }))
@@ -3166,7 +3548,7 @@ const ACTIONS = {
   backAll: () => { S.offDev = {}; S.offSrc = {} },
   srcOpen: () => { S.srcOpen = !S.srcOpen },
   more: () => { S.more = !S.more },
-  view: (v) => { S.view = v; S.editing = null; S.alertTest = null; if (v === 'settings') loadPriceStatus(); window.scrollTo(0, 0) },
+  view: (v) => { S.view = v; S.editing = null; S.alertTest = null; S.alertError = false; if (v === 'settings') loadPriceStatus(); window.scrollTo(0, 0) },
   // ---- 分享 ----
   share: () => { S.share = newShare(S) },
   shareClose: () => { S.share = null },
@@ -3272,6 +3654,7 @@ if (host && host.plugin && host.plugin.on) {
   host.plugin.on('usage.changed', () => load())
 }
 
+addEventListener('pagehide', () => alertSaver.flush()) // 方向键刚调完就关面板，也存上
 loadPrefs()
 watchTips(app)
 render()

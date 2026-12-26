@@ -31,7 +31,7 @@ And around them:
 - **Share**: a picture of today, 7 days, 30 days or the year. It shows usage, the cost if you want it, a name you can edit or clear, and this project's web address. It never shows machines, projects or sessions. **Share on X** copies the picture and opens X with the text filled in, ending with `#VibeCoding` and a link to [the website](https://cherrylover.github.io/orca-usage-panel/); you paste the picture and post it yourself. You can also save the picture.
 - **Costs** are estimates from API list prices, not a bill.
 - **English and Chinese**: the panel follows Orca's language (Chinese in Chinese, English for everything else), or pick one in settings. The plugin name, sidebar tab and command name live in the plugin manifest, which holds one language, so they stay in English.
-- **Limit alerts**: a system notification when a limit reaches 80% used (or 90%, your choice), when it's used up, and after it resets. Each is said once per period. Limits that cover only some models, such as Claude's Fable or Antigravity's Gemini and Claude/GPT groups, are checked separately, and the alert names which one. Turn alerts off in settings.
+- **Limit alerts**: a system notification when a limit gets down to 20% left (drag the slider in settings to pick any point from 50% left to used up), when it's used up, and after it resets. Each is said once per period. Limits that cover only some models, such as Claude's Fable or Antigravity's Gemini and Claude/GPT groups, are checked separately, and the alert names which one. The slider and the alerts follow the remaining/used switch on the Limits tab. Turn alerts off in settings.
 - **Status bar**: `Today 572M`; hover for today's tokens and estimated cost. Click it to open the panel, even when the sidebar is showing something else.
 - **New versions**: when a newer release is out, one line under the tabs links to its notes. Updating is up to you, in Orca.
 
@@ -216,7 +216,7 @@ The computer's user name is read as the default name on share pictures. It stays
 | `quota` | The last 12 periods of each limit: reset time, highest percentage seen, time of the reading |
 | `quotaMode` | Limit display, `remaining` or `used` |
 | `alerts` | Which limits you were told about in the current period, on which machines, and when |
-| `remotes`, `excluded`, `unit`, `lang`, `locale`, `care`, `shareName`, `alertAt`, `news` | Your choices, and whether you closed the note about a new feature |
+| `remotes`, `excluded`, `unit`, `lang`, `locale`, `care`, `shareName`, `alertAt`, `alertLast`, `news` | Your choices, and whether you closed the note about a new feature |
 | `prices.*` | Price lists and your own prices |
 | `update` | When the plugin last checked for a new version, and the latest version it found |
 

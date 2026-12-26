@@ -11,7 +11,7 @@
 import { readFileSync } from 'node:fs'
 import { userInfo } from 'node:os'
 import { LANGS, WORDS, langOf } from '../shared/i18n.js'
-import { ALERT_AT, quotaModeOf } from '../shared/quota.js'
+import { isRatio, quotaModeOf } from '../shared/quota.js'
 import { collect } from '../collect/main.mjs'
 import { cliRun } from '../collect/orca-cli.mjs'
 import { createAlerts } from './alerts.mjs'
@@ -192,7 +192,7 @@ export function start(orca, deps = DEFAULTS) {
   // ---------------------------------------------------------------- 额度 ----
   // 最近一次在用是什么时候：本机看 agent 事件，各设备看会话记录
   const lastUse = () => Math.max(state.agentAt, ...state.machines.flatMap((m) => ((m.summary && m.summary.sessions) || []).map((s) => s.last || 0)))
-  const limits = async () => ({ readings: readingsOf(state.machines, await excludedNow(), now()), W: WORDS[await lang()], nameOf: providerName, lastUse: lastUse() })
+  const limits = async () => ({ readings: readingsOf(state.machines, await excludedNow(), now()), W: WORDS[await lang()], nameOf: providerName, lastUse: lastUse(), mode: quotaModeOf(await store.get('quotaMode')) })
 
   async function alertRound() {
     try { await alerts.run(await limits()) } catch (e) { orca.log(`Limit alerts failed: ${e.message}`) }
@@ -258,15 +258,19 @@ export function start(orca, deps = DEFAULTS) {
     return pack({
       report: state.ready ? await report() : null, fresh: state.fresh, about: { ...ABOUT, orca: state.orcaVersion }, update: await updates.found(), syncing: state.syncing, syncedAt: state.syncedAt, historyError: state.historyError,
       quotaMode: quotaModeOf(await store.get('quotaMode')), unit: (await store.get('unit')) || 'tok', lang: (await store.get('lang')) || 'auto', care: (await store.get('care')) !== false,
-      alerts: { at: await alerts.level(), news: state.ready && (await store.get('news')) !== NEWS }, shareName: (await store.get('shareName')) ?? userName()
+      alerts: { ...await alerts.setting(), news: state.ready && (await store.get('news')) !== NEWS }, shareName: (await store.get('shareName')) ?? userName()
     })
   })
   orca.panels.handle('lang.set', async ({ lang }) => { await store.set('lang', LANGS.includes(lang) ? lang : 'auto'); statusBar(); orca.panels.post('usage.changed', { at: Date.now() }); return { ok: true } })
   orca.panels.handle('quotaMode.set', async ({ mode }) => { await store.set('quotaMode', quotaModeOf(mode)); return { ok: true } })
   orca.panels.handle('care.set', async ({ on }) => { await store.set('care', on !== false); return { ok: true } })
-  orca.panels.handle('alerts.set', async ({ at }) => { if (ALERT_AT.includes(at)) await alerts.set(at, await limits()); return { ok: true } })
+  orca.panels.handle('alerts.set', async ({ at, last }) => {
+    if (at !== 'off' && !isRatio(at)) return { ok: false }
+    await alerts.set({ at, last }, await limits())
+    return { ok: true }
+  })
   orca.panels.handle('alerts.test', async () => {
-    try { const r = await alerts.send(WORDS[await lang()].limits.test); return { ok: !(r && r.delivered === false) } } catch (e) { orca.log(`Couldn't show a notification: ${e.message}`); return { ok: false } }
+    try { const r = await alerts.test(WORDS[await lang()], quotaModeOf(await store.get('quotaMode'))); return { ok: !(r && r.delivered === false) } } catch (e) { orca.log(`Couldn't show a notification: ${e.message}`); return { ok: false } }
   })
   orca.panels.handle('news.seen', async () => { await store.set('news', NEWS); return { ok: true } })
   // 分享图上的名字：没改过就是电脑的用户名；清空也是一种选择，存空字符串

@@ -1,14 +1,14 @@
 // ============================================================================
-//  额度提醒：用到选的那一档、用完、重置，各说一次。宁可少说，不说错
+//  额度提醒：用到选的比例、用完、重置，各说一次。宁可少说，不说错
 //
-//    读数 → 归到某个额度的某一期（track）→ 这一期这一档说过没有 → 夜里要不要等 → 发一条系统通知
-//    track = { p, k, reset, used, m: { 设备: 读数时间 }, told: { 档位: 时间，0 是悄悄记下的 }, done }
+//    读数 → 归到某个额度的某一期（track）→ 这一期这个比例说过没有 → 夜里要不要等 → 发一条系统通知
+//    track = { p, k, reset, used, m: { 设备: 读数时间 }, told: { 比例: 时间，0 是悄悄记下的 }, done }
 //
 //  认同一个额度：我们不读账号。来源相同、种类相同、重置时间相差不到 5 分钟就当同一个；
 //  按月统一重置的，不同的账号也会撞上，还要用量相差不到 3%
 // ============================================================================
-import { ALERT_AT } from '../shared/quota.js'
-import { DAY, elapsed, hourOf, HOUR, isShort, leftOf, limitLeft, limitText, runsOut, spareOf, whenOf, whenText, whoOf } from './limits.mjs'
+import { alertOf, flipFor, isRatio } from '../shared/quota.js'
+import { DAY, elapsed, hourOf, HOUR, isShort, limitNow, limitText, runsOut, shownOf, spareOf, whenOf, whenText, whoOf } from './limits.mjs'
 
 const KEY = 'alerts'
 const SAME_RESET = 5 * 60_000
@@ -89,6 +89,17 @@ export function judge(state, readings, { now, at, silent = false }) {
   return list.filter((e, i) => e.type !== 'reset' || !e.past.every((t) => list.some((o, j) => j < i && o.type === 'reset' && o.past.includes(t))))
 }
 
+// 换了比例（或重新打开）：已经过线的记成说过了，只等下一期。读数旧、还没更新的设备也算，免得它一更新就响。
+// 用完那一条不归比例管，只有重新打开时才一起记下
+export function hush(state, readings, { now, at, reopened }) {
+  for (const r of readings) if (r.stale && state.seen[`${r.mid}|${r.p}`]) follow(state.tracks, r, now)
+  for (const t of state.tracks) {
+    if (t.done) continue
+    if (at !== '100' && t.used >= Number(at)) t.told[at] ??= 0
+    if (reopened && t.used >= FULL) t.told[FULL] ??= 0
+  }
+}
+
 function commit(events, at, now) {
   for (const { type, track, past } of events) {
     if (type === 'full') { track.told[FULL] = now; if (at !== 'off' && at !== '100') track.told[at] ??= 0 }
@@ -105,30 +116,33 @@ export function quietHours(now, lastUse) {
 
 // ---------------------------------------------------------------- 怎么说 ----
 // 用完时顺带说一句还有什么能用
-function spare(W, r, readings, nameOf) {
+function spare(W, mode, r, readings, nameOf) {
   const s = spareOf(r, readings)
   if (!s) return ''
   const w = s.r.w
-  if (s.how === 'other') return W.limits.stop(limitLeft(W, nameOf(s.r.p), w))
-  return s.how === 'others' ? W.limits.othersLeft(whenText(W, w), leftOf(w)) : W.limits.ownLeft(whenText(W, w), leftOf(w))
+  if (s.how === 'other') return W.limits.stop(limitNow(W, mode, nameOf(s.r.p), w))
+  return W.limits[s.how][mode](whenText(W, w), shownOf(mode, w))
 }
 
 const RANK = { full: 0, near: 1, reset: 2 }
 
-export function compose(W, events, readings, { now, nameOf }) {
+export function compose(W, events, readings, { now, nameOf, mode = 'remaining' }) {
   const T = W.limits
   const line = (e, alone) => {
     const name = nameOf(e.r.p), w = e.r.w
     const reset = w.resetsAt ? whenOf(W, w.resetsAt, now) : ''
     if (e.type === 'reset') return T.wasReset(limitText(W, name, w))
-    if (e.type === 'full') return [T.stop(T.usedUp(limitText(W, name, w), reset)), alone ? spare(W, e.r, readings, nameOf) : ''].filter(Boolean).join(T.gap)
+    if (e.type === 'full') return [T.stop(T.usedUp(limitText(W, name, w), reset)), alone ? spare(W, mode, e.r, readings, nameOf) : ''].filter(Boolean).join(T.gap)
     const out = runsOut(w, now), sure = elapsed(w, now) >= 0.1
     const at = out && hourOf(W, out, now)
-    if (!alone) return T.nearShort(whoOf(W, name, w), whenText(W, w), leftOf(w), at, sure)
-    return T.near(limitLeft(W, name, w), at, sure, reset)
+    if (!alone) return T.nearShort(limitNow(W, mode, name, w), at, sure)
+    return T.near(limitNow(W, mode, name, w), at, sure, reset)
   }
   const list = [...events].sort((a, b) => RANK[a.type] - RANK[b.type] || (runsOut(a.r.w, now) || Infinity) - (runsOut(b.r.w, now) || Infinity) || b.r.w.used - a.r.w.used)
-  if (list.length === 1) return { title: T.title[list[0].type](whoOf(W, nameOf(list[0].r.p), list[0].r.w)), body: line(list[0], true) }
+  if (list.length === 1) {
+    const [{ type, r }] = list, who = whoOf(W, nameOf(r.p), r.w)
+    return { title: type === 'near' ? T.title.near[mode](who, shownOf(mode, r.w)) : T.title[type](who), body: line(list[0], true) }
+  }
   const kinds = new Set(list.map((e) => e.type))
   return { title: T.titles[kinds.size === 1 ? list[0].type : 'mixed'](list.length), body: list.map((e) => line(e, false)).join(T.gap) }
 }
@@ -139,30 +153,45 @@ export function createAlerts(store, { show, now = Date.now, log = () => {} }) {
   let state = null
   let chain = Promise.resolve()
   let complained = false
+  let wanted = null // 刚选的、还在排队等着存的，先按它显示
 
   async function load() {
     if (state) return state
     const v = await store.get(KEY)
     return (state ||= v && Array.isArray(v.tracks) ? { seen: v.seen || {}, tracks: v.tracks } : { seen: {}, tracks: [] })
   }
-  const level = async () => { const v = await store.get('alertAt'); return ALERT_AT.includes(v) ? v : '80' }
+  const setting = async () => wanted || alertOf(await store.get('alertAt'), await store.get('alertLast'))
   const save = async (before) => { if (JSON.stringify(state) !== before) await store.set(KEY, state) }
 
-  async function round({ readings, W, nameOf, lastUse }, silent) {
-    const [, at] = [await load(), await level()]
+  async function round({ readings, W, nameOf, lastUse, mode }) {
+    await load()
+    const { at } = alertOf(await store.get('alertAt')) // 只认存下的：还在排队的，先要把过线的记下
     const before = JSON.stringify(state), t = now()
-    const events = judge(state, readings, { now: t, at, silent: silent || at === 'off' })
+    const events = judge(state, readings, { now: t, at, silent: at === 'off' })
     if (!events.length || quietHours(t, lastUse)) return save(before)
     // 先记再发：发到一半被关掉，宁可少一条，不要重复
     const back = JSON.stringify(state)
     commit(events, at, t)
     await save(before)
-    try { await send(compose(W, events, readings, { now: t, nameOf })) } catch (e) {
+    try { await send(compose(W, events, readings, { now: t, nameOf, mode })) } catch (e) {
       state = JSON.parse(back)
       await store.set(KEY, state)
       if (!complained) log(`Couldn't show a notification: ${e.message}`)
       complained = true
     }
+  }
+
+  // 先把过线的记下，再换比例：反过来的话，中间断了会补响一声
+  async function change({ at, last }, { readings }) {
+    await load()
+    const old = await store.get('alertAt')
+    if (at !== 'off') {
+      const before = JSON.stringify(state)
+      hush(state, readings, { now: now(), at, reopened: old === 'off' })
+      try { await save(before) } catch (e) { state = JSON.parse(before); throw e }
+    }
+    await store.set('alertLast', last)
+    await store.set('alertAt', at)
   }
 
   // 一直没有回音时当作发出去了，别卡住后面的
@@ -175,9 +204,16 @@ export function createAlerts(store, { show, now = Date.now, log = () => {} }) {
   const queue = (fn) => { const p = chain.then(fn); chain = p.catch(() => {}); return p }
 
   return {
-    level, send,
-    run: (ctx) => queue(() => round(ctx, false)),
-    // 换了档位：已经过了的不补发
-    async set(at, ctx) { await store.set('alertAt', ALERT_AT.includes(at) ? at : '80'); await queue(() => round(ctx, true)) }
+    setting, send,
+    run: (ctx) => queue(() => round(ctx)),
+    async set(choice, ctx) {
+      const last = isRatio(choice.last) ? choice.last : (await setting()).last
+      const want = wanted = alertOf(choice.at, last)
+      try { await queue(() => change(want, ctx)) } finally { if (wanted === want) wanted = null }
+    },
+    async test(W, mode) {
+      const used = Number((await setting()).last)
+      return send(W.limits.test(mode, flipFor(mode, used), used === FULL))
+    }
   }
 }
