@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "multi-machine-usage",
   "name": "Multi-Machine Usage",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "execution": "trusted-worker",
   "description": "See what your AI coding agents cost and how much of each limit is left: tokens, spending and limits for Claude Code, Codex, OpenCode and more, on this computer and your Orca remote machines. 看清 AI 花了多少、额度还剩多少，单机多设备都能用。",
   "author": {
