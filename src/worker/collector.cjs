@@ -178,6 +178,11 @@ function orcaDirs(home) {
   ];
   return dirs.filter((d) => d && (0, import_node_fs2.existsSync)((0, import_node_path2.join)(d, "agent-session-domain.db")));
 }
+function titleOf(v) {
+  if (typeof v === "string") return v || null;
+  if (v && typeof v === "object" && typeof v.title === "string") return v.title || null;
+  return null;
+}
 async function sessionRecords(dir2) {
   const rows = await ask((0, import_node_path2.join)(dir2, "agent-session-domain.db"), (db) => db.prepare("select session_id, adopted_native_id as native, record_json from agent_session_records").all());
   return (rows || []).map((r) => {
@@ -194,7 +199,7 @@ async function sessionRecords(dir2) {
       orcaId: r.session_id,
       provider: o.provider,
       model: o.options && o.options.model,
-      name: o.conversationName || o.providerConversationTitle || null,
+      name: titleOf(o.conversationName) || titleOf(o.providerConversationTitle),
       home: o.accountHome && o.accountHome.path,
       natives: [...natives]
     };
@@ -320,21 +325,21 @@ function cliRun(args, { cli = orcaCli(), timeout = 6e4 } = {}) {
 var WINDOWS = ["session", "weekly", "fableWeekly", "monthly"];
 var TIMEOUT_MS = 1e4;
 var code = (v) => typeof v === "string" && /^[a-z][a-z0-9-]{0,39}$/.test(v) ? v : null;
-var label = (v) => typeof v === "string" && /^[\p{L}\p{N} .:+/()_-]{1,40}$/u.test(v) ? v : null;
+var label = (v) => typeof v === "string" && /^[\p{L}\p{N} .·:+/()_-]{1,40}$/u.test(v) ? v : null;
 var finite = (v) => Number.isFinite(v) ? v : null;
 var slug = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}.]+/gu, "-");
 function poolOf(w) {
   const group = label(w.group);
-  if (!group) return { name: label(w.name), pool: null };
+  if (!group) return { part: null, pool: null };
   const short = group.replace(/\s+models$/i, "").replace(/\s+and\s+/gi, "/").trim() || group;
   const known = /^(gemini|3p)-(?:weekly|5h)$/.exec(typeof w.id === "string" ? w.id : "");
   const odd = w.windowMinutes > 0 ? null : label(w.windowName);
-  return { name: odd ? `${short} ${odd}` : short, pool: slug([known ? known[1] : short, odd].filter(Boolean).join(" ")) };
+  return { part: odd ? `${short} ${odd}` : short, pool: slug([known ? known[1] : short, odd].filter(Boolean).join(" ")) };
 }
 function pickWindow(kind, w) {
   if (!w || finite(w.usedPercent) === null) return null;
-  const { name, pool } = kind === "bucket" ? poolOf(w) : { name: null, pool: null };
-  return { kind, name, pool, used: w.usedPercent, minutes: finite(w.windowMinutes), resetsAt: finite(w.resetsAt) };
+  const bucket = kind === "bucket";
+  return { kind, name: bucket ? label(w.name) : null, ...bucket ? poolOf(w) : { part: null, pool: null }, used: w.usedPercent, minutes: finite(w.windowMinutes), resetsAt: finite(w.resetsAt) };
 }
 var same = (a, b) => a.used === b.used && a.minutes === b.minutes && a.resetsAt === b.resetsAt;
 function pickProvider(e) {

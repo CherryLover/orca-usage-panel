@@ -21,12 +21,12 @@
   /* 热力图：蓝紫；Token 四类：同一色系由深到浅。都避开设备的颜色 */
   --h0: #282a30; --h1: #343b66; --h2: #4a57a3; --h3: #6b7ade; --h4: #a3adff; --deep: #17181b;
   --cr: #434e94; --cw: #6676d6; --in: #9ea9ff; --out: #e3e6ff; --past: #8b919c;
-  --warn: #e8b339;
-  --good: #7fc99a; --bad: #ff8a80;
+  --warn: #e8b339; --amber: #e4a14b; --danger: #fa8585;
+  --good: #7fc99a;
   --link: #8fb8ff;
   --radius: var(--orca-radius, 8px);
 }
-html.light { --h0: #eceef2; --h1: #d3d9f6; --h2: #aab5ee; --h3: #7181de; --h4: #3e4fc4; --deep: #ffffff; --cr: #333e8c; --cw: #5b6cd0; --in: #95a1f0; --out: #c9d0fa; --past: #8a90a0; --warn: #a6760a; --good: #2f8a55; --bad: #c2352b; --link: #2f63c4; --off: #b8bbc2; }
+html.light { --h0: #eceef2; --h1: #d3d9f6; --h2: #aab5ee; --h3: #7181de; --h4: #3e4fc4; --deep: #ffffff; --cr: #333e8c; --cw: #5b6cd0; --in: #95a1f0; --out: #c9d0fa; --past: #8a90a0; --warn: #966009; --amber: #d8922f; --danger: #c5444a; --good: #2f8a55; --link: #2f63c4; --off: #b8bbc2; }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--fg); }
 h2 { margin: 0; font-size: 13px; font-weight: 600; }
@@ -67,6 +67,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .top .tools { flex: none; }
 .icon { width: 32px; height: 32px; padding: 0; border-radius: 8px; border: 1px solid var(--line); background: transparent; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 18px; transition: background .15s, border-color .15s, color .15s; }
 .icon:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 9%, var(--bg)); border-color: color-mix(in srgb, var(--fg) 26%, var(--bg)); color: var(--fg); }
+.icon[data-act=refresh] span { display: inline-flex; }
 .icon.busy { color: var(--link); }
 .back .icon { flex: none; }
 .icon:disabled { opacity: .4; color: var(--muted); }
@@ -80,6 +81,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .seg { display: flex; gap: 2px; padding: 2px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
 .seg button { border: 0; border-radius: 6px; padding: 5px 10px; white-space: nowrap; font-size: 12px; background: transparent; color: var(--muted); }
 .seg button.on { background: var(--on); color: var(--fg); }
+.seg-slide { position: relative; }
+.seg-slide button { position: relative; z-index: 1; transition: color .25s cubic-bezier(.2,.8,.2,1); }
+.seg-slide:has(.seg-thumb[style*="width"]) button.on { background: transparent; }
+.seg-thumb { position: absolute; top: 2px; bottom: 2px; left: 0; border-radius: 6px; background: var(--on); pointer-events: none; z-index: 0; transition: transform .45s cubic-bezier(.2,.8,.2,1), width .45s cubic-bezier(.2,.8,.2,1); }
 .btn { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--line2); background: var(--accent); font-size: 12px; }
 .btn.primary { background: var(--orca-primary, #e8e9ec); color: var(--orca-primary-foreground, #17181b); border-color: transparent; }
 .btn svg { width: 13px; height: 13px; }
@@ -96,15 +101,6 @@ section { padding: 16px; display: flex; flex-direction: column; gap: 10px; borde
 .big.small > .num:first-child { font-size: 20px; font-weight: 600; }
 .list { display: flex; flex-direction: column; gap: 6px; }
 i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: none; }
-
-/* ---- 刷新进度 ---- */
-.strip { margin: 12px 16px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); display: flex; flex-direction: column; gap: 6px; }
-.strip-head { display: flex; justify-content: space-between; font-size: 12px; }
-.strip-head button { border: 0; background: transparent; color: var(--muted); font-size: 12px; }
-.srow { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 8px; font-size: 12px; }
-.srow i { border-radius: 50%; }
-.srow { min-width: 0; } .srow > span { min-width: 0; }
-.srow > span:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---- 设置 ---- */
 .setrow { display: grid; grid-template-columns: 10px 1fr auto 20px; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid var(--accent); cursor: pointer; }
@@ -132,6 +128,8 @@ i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: no
 .chip i, .dot { border-radius: 50%; }
 .chip.off { color: var(--muted); text-decoration: line-through; }
 .chip.ghost { border-color: transparent; color: var(--muted); }
+.invite { display: block; width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--link) 32%, var(--line)); background: color-mix(in srgb, var(--link) 10%, var(--card)); color: var(--link); font-size: 12px; line-height: 1.45; text-align: left; overflow-wrap: break-word; transition: background-color .15s, border-color .15s; }
+.invite:hover { background: color-mix(in srgb, var(--link) 16%, var(--card)); border-color: color-mix(in srgb, var(--link) 50%, var(--line)); }
 .turn { display: inline-block; transition: transform .2s; font-weight: 400; }
 [aria-expanded=true] > .turn { transform: rotate(90deg); }
 .daychip { flex: none; display: flex; align-items: center; border: 1px solid var(--line2); border-radius: 8px; transition: background .2s, border-color .2s; }
@@ -243,31 +241,50 @@ i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: no
 .large { font-size: 15px; }
 .tag { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; }
 .foot.line { border-bottom: 1px solid var(--line); padding: 10px 16px; }
-.quota { display: flex; flex-direction: column; gap: 6px; }
-.quota + .quota, .past { padding-top: 12px; border-top: 1px solid var(--line); }
-.lead-quota .row-b:first-child b { font-size: 24px; font-weight: 700; margin: 0 2px; }
-.lead-quota .row-b:first-child { align-items: baseline; }
-.gauge { position: relative; }
+.quota-tools { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.quota-legend, .quota-legend span, .forecast { display: flex; align-items: center; }
+.quota-legend { --tone: var(--link); gap: 5px 16px; flex-wrap: wrap; margin-top: 9px; }
+.quota-legend span { gap: 5px; white-space: nowrap; }
+.quota-legend i { width: 16px; }
+.quota-legend span:last-child i { width: 2px; height: 12px; background: var(--fg); }
+.quota-card { gap: 12px; }
+.quota { display: flex; flex-direction: column; gap: 6px; --tone: var(--device); --ink: var(--link); }
+.quota[data-risk="fast"] { --tone: var(--amber); --ink: var(--warn); }
+.quota:is([data-risk="over"], [data-risk="exhausted"]) { --tone: var(--danger); --ink: var(--danger); }
+.quota + .quota, .past { padding-top: 10px; border-top: 1px solid var(--line); }
+.quota-head { align-items: baseline; flex-wrap: wrap; row-gap: 2px; }
+.quota-head > span:first-child { overflow-wrap: anywhere; }
+.quota-head > span:last-child, .quota-head b { white-space: nowrap; }
+.lead-quota .quota-head b { font-size: 24px; font-weight: 700; line-height: 1.2; }
+.forecast { gap: 7px; color: var(--soft); font-size: 12px; }
+.risk { flex: none; color: var(--ink); background: color-mix(in srgb, var(--tone) 13%, var(--bg)); font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 5px; transition: color .45s cubic-bezier(.2,.8,.2,1), background-color .45s cubic-bezier(.2,.8,.2,1); }
+.gauge { position: relative; padding: 3px 0; }
 .track { position: relative; height: 6px; border-radius: 5px; background: var(--line); overflow: hidden; }
-.lead-quota .gauge { padding: 5px 0; } .lead-quota .track { height: 10px; }
-.track > div { position: absolute; inset: 0 auto 0 0; transition: width .45s cubic-bezier(.2,.8,.2,1); }
-.pace { background: repeating-linear-gradient(135deg, var(--off) 0 3px, var(--line2) 3px 6px); }
-.now { position: absolute; top: 0; width: 2px; height: 20px; background: var(--fg); }
+.lead-quota .track { height: 10px; }
+.track > div { position: absolute; inset: 0 auto 0 0; }
+.fill { background: var(--tone); }
+.pace {
+  background: repeating-linear-gradient(135deg,
+    color-mix(in srgb, var(--tone) 44%, var(--bg)) 0 1.5px,
+    color-mix(in srgb, var(--tone) 10%, var(--bg)) 1.5px 5px);
+}
+.track > .fill {
+  transform-origin: left;
+  animation: grow-x .5s cubic-bezier(.2,.8,.2,1);
+  transition: width .45s cubic-bezier(.2,.8,.2,1), background-color .45s cubic-bezier(.2,.8,.2,1);
+}
+.track > .pace {
+  transition: left .45s cubic-bezier(.2,.8,.2,1), width .45s cubic-bezier(.2,.8,.2,1), opacity .3s cubic-bezier(.2,.8,.2,1);
+}
+.track > .pace.off { opacity: 0; pointer-events: none; }
+.now { position: absolute; top: 0; bottom: 0; width: 2px; transform: translateX(-1px); background: var(--fg); box-shadow: 0 0 0 1px var(--bg); transition: left .45s cubic-bezier(.2,.8,.2,1); }
 .past { display: flex; flex-direction: column; gap: 6px; }
 .prow { display: grid; grid-template-columns: 100px minmax(0, 1fr) 36px 50px 52px; gap: 8px; align-items: center; font-size: 12px; text-align: right; }
 .prow > span:first-child { text-align: left; white-space: nowrap; }
 .none { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .none > .mut { grid-column: 1 / -1; }
 
-/* ---- 额度提醒 ---- */
-.alerts { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--soft); }
-.alerts > span { display: flex; align-items: flex-start; gap: 7px; min-width: 0; }
-.alerts svg, .told svg { flex: none; margin-top: 2px; }
-.alerts .more { flex: none; }
-.told { display: flex; gap: 7px; font-size: 12px; color: var(--soft); }
-.low { color: var(--warn); }
-.done { color: var(--bad); }
-.lead-quota .row-b:first-child b.done { font-size: 20px; margin: 0; }
+/* ---- 设置里的额度提醒、新功能说明 ---- */
 .setline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .setline > div:first-child { flex: 1 1 170px; }
 .try { align-self: flex-start; }
@@ -436,15 +453,13 @@ const zh = {
   refreshUsage: '刷新用量',
   settings: '数据来源与价格',
   reading: '读取中…',
-  syncedAt: (time) => `已同步 · ${time}`,
-  offline: (e) => `连不上 · ${e}`,
   noWorkspace: 'Orca 里没有这台的工作区',
-  queued: '排队',
   thisMachine: '本机',
-  viaOrca: '经 Orca 连接',
   remote: '远程环境',
+  wsl: 'WSL',
   syncDone: (ok, bad) => `刷新完成 · ${ok} 台设备已同步${bad ? `，${bad} 台读不了` : ''}`,
-  syncRunning: '正在读取各设备的用量…',
+  refreshFailed: '刷新失败，保留上次数据',
+  modeFailed: '额度显示偏好保存失败',
   close: '收起',
   unreadable: '读不了',
   errors: { 'no-node': '这台机器上找不到 Node', 'collect-failed': '采集失败', timeout: '超时', cancelled: '已取消', 'cli-failed': 'orca 命令行失败', 'no-workspace': 'Orca 里没有这台的工作区', expired: '数据已过期，请重新打开面板' },
@@ -453,7 +468,11 @@ const zh = {
   today: '今天',
   ranges: { 7: '7 天', 30: '30 天', all: '全部' },
   pickDay: '选日期',
-  invite: (n) => `还有 ${n} 台远程设备没开启，去设置里选择 ›`,
+  invite: {
+    wsl: (n) => `还有 ${n} 台 WSL 设备默认未开启，去设置里开启 ›`,
+    mixed: (n) => `还有 ${n} 台远程 / WSL 设备默认未开启，去设置里开启 ›`,
+    remote: (n) => `还有 ${n} 台远程设备默认未开启，去设置里开启 ›`
+  },
   unpriced: '未定价',
   providersFoot: '这里列的是在这几台电脑上读到了用量的 provider，不是写死的名单。用了新的 provider，会自动出现在这里。',
   prevMonth: '上个月',
@@ -496,7 +515,6 @@ const zh = {
   machinesSub: (state) => `来自 Orca 的环境列表 · ${state}`,
   readingNow: '正在读取…',
   lastRefresh: (time) => `上次刷新 ${time}`,
-  refreshingBtn: '刷新中',
   notCounted: '不计入',
   off: '未开启',
   connectFailed: '连接失败',
@@ -505,7 +523,7 @@ const zh = {
   notRead: '未读取',
   include: (name) => `计入 ${name}`,
   turnOn: (name) => `开启 ${name}`,
-  machinesFoot: (path) => `<b>远程设备默认关闭。</b>勾选一台，表示允许插件经 Orca 的连接，在那台机器的一个工作区里开后台终端、运行采集脚本，并在它的 ${path} 里存脚本和缓存。脚本还会在那台机器上跑一次 <span class="mono">orca account list --json</span>，只带回额度的百分比和重置时间，账号邮箱和 ID 不带回来。勾选后马上读一次，之后打开 Orca 时和每 15 分钟各读一次；取消勾选就不再连接。连不上的保留上次读到的数据。Orca 里没有任何工作区的环境读不了，在那台机器上打开一个文件夹就行。`,
+  machinesFoot: (path) => `<b>远程和 WSL 设备默认关闭，需逐台勾选开启。</b>勾选一台，表示允许插件经 Orca 的连接，在那台机器的一个工作区里开后台终端、运行采集脚本，并在它的 ${path} 里存脚本和缓存。脚本还会在那台机器上跑一次 <span class="mono">orca account list --json</span>，只带回额度的百分比和重置时间，账号邮箱和 ID 不带回来。勾选后马上读一次，之后打开 Orca 时和每 15 分钟各读一次；取消勾选就不再连接。连不上的保留上次读到的数据。Orca 里没有任何工作区的环境读不了，在那台机器上打开一个文件夹就行。`,
   providers: 'Provider',
   providersSub: 'Orca 用过、或在这几台机器上读到了用量的',
   noReader: '有记录，还不会读',
@@ -659,25 +677,23 @@ const zh = {
   // ---- 额度 ----
   quota: {
     note: '每台机器各自读到的额度。几台机器登的是同一个账号时会重复出现，不要相加。',
-    left: (what, num) => `${what}还剩 ${num}`,
-    what: (part, when) => [part, when].filter(Boolean).join(' ') + (when ? '' : ' '),
+    mode: '额度显示', remaining: '剩余', used: '已用',
+    left: (name, num) => `${name}还剩 ${num}`,
+    spent: (name, num) => `${name}已用 ${num}`,
+    risk: { safe: '充裕', fast: '偏快', over: '预计用完', exhausted: '已耗尽' },
+    quotaLeft: '剩余额度', future: '预计还要用', timeLeft: '剩余时间', timePassed: '已过时间',
     hours: (n) => `${n} 小时额度`,
-    weekly: '本周', monthly: '本月', unnamed: '其中一项',
+    weekly: '本周', fableWeekly: '本周 Fable ', monthly: '本月', bucket: '分项额度',
     resets: (when) => `${when} 重置`,
     at: (weekday, time) => `周${weekday} ${time}`,
-    runsOut: (when) => `照现在的速度，${when}左右用完`,
-    hourAt: (weekday, h) => `周${weekday} ${h} 点`, hourToday: (h) => `今天 ${h} 点`, hourOn: (date, h) => `${date} ${h} 点`,
-    usedUp: (part, when) => `${[part, when].filter(Boolean).join(' ')}用完了`,
-    told: (when) => `${when} 提醒过`, toldFull: (when) => `${when} 提醒过，重置后再告诉你`, toldReset: (when) => `重置了，${when} 通知过`, paused: '等 Orca 更新读数后再判断要不要提醒',
-    alertsOn: (pct) => `用到 ${pct}%、用完和重置时通知你`, alertsFull: '用完和重置时通知你', alertsOff: '额度提醒已关', change: '修改',
-    pace: (pct) => `照现在的速度，重置时大约用到 ${pct}%`,
-    legend: '竖线是时间过到哪了，斜纹是预计还会用的部分',
+    over: '照现在速度，重置前会用完',
+    pace: (pct) => `照现在速度，重置时大约用到 ${pct}%`,
+    paceLeft: (pct) => `照现在速度，重置时大约还剩 ${pct}%`,
     here: '这一段这台机器用了',
     old: (n) => `${n} 小时前读到的，可能已经变了`,
     expired: (pct) => `上次读到时用了 ${pct}%，之后已经重置，等 Orca 下次更新`,
-    past: '前几期', pastOf: (part) => `${part} 前几期`, pastNote: '每期用到多少', full: '用满',
+    past: '前几期', pastNote: '当期已用', full: '用满',
     partial: (day) => `最后一次读到是 ${day}，之后没有记录`,
-    pastSoon: '从装上这一版起自己记录，过完一期后会出现在这里。',
     none: '没有额度的来源', noneNote: '近 7 天用量',
     empty: '最近 7 天没有用量，也没有读到额度。',
     why: {
@@ -761,7 +777,7 @@ const zh = {
   barToday: (v) => `今日 ${v}`,
   barTip: (tok, usd) => `今天 ${tok}，约 ${usd}`,
 
-  // ---- 额度的通知和状态栏。通知标题前 Orca 会固定加上插件编号，常常显示不全，所以正文自己要把话说完整 ----
+  // ---- 额度的通知。通知标题前 Orca 会固定加上插件编号，常常显示不全，所以正文自己要把话说完整 ----
   limits: {
     weekly: '本周的额度', monthly: '本月的额度', plain: '的额度', hours: (n) => `的 ${n} 小时额度`,
     part: (name, part) => `${name} 的 ${part}`,
@@ -773,6 +789,7 @@ const zh = {
     near: (left, out, sure, reset) => (out ? `${left}。照现在的速度，${out}左右用完，${reset} 才重置。` : sure ? `${left}，照现在的速度够用到${reset} 重置。` : `${left}${reset && `，${reset} 重置`}。`),
     nearShort: (name, when, pct, out, sure) => `${name} ${when}还剩 ${pct}%${out ? `，${out}左右用完` : sure ? '，够用到重置' : ''}。`,
     stop: (line) => `${line}。`,
+    hourAt: (weekday, h) => `周${weekday} ${h} 点`, hourToday: (h) => `今天 ${h} 点`, hourOn: (date, h) => `${date} ${h} 点`,
     gap: '',
     title: { near: (name) => `${name} 快用完了`, full: (name) => `${name} 用完了`, reset: (name) => `${name} 重置了` },
     titles: { near: (n) => `${n} 个额度快用完了`, full: (n) => `${n} 个额度用完了`, reset: (n) => `${n} 个额度重置了`, mixed: (n) => `${n} 个额度有变化` },
@@ -801,15 +818,13 @@ const en = {
   refreshUsage: 'Refresh usage',
   settings: 'Sources and prices',
   reading: 'Reading…',
-  syncedAt: (time) => `Synced · ${time}`,
-  offline: (e) => `Can’t connect · ${e}`,
   noWorkspace: 'No workspace in Orca',
-  queued: 'Queued',
   thisMachine: 'This machine',
-  viaOrca: 'Via Orca',
   remote: 'Remote',
+  wsl: 'WSL',
   syncDone: (ok, bad) => `Done · ${s(ok, 'machine')} synced${bad ? `, ${bad} can’t be read` : ''}`,
-  syncRunning: 'Reading usage from your machines…',
+  refreshFailed: 'Refresh failed. Showing the last reading.',
+  modeFailed: 'Couldn’t save the limit display preference.',
   close: 'Dismiss',
   unreadable: 'No data',
   errors: { 'no-node': 'Node was not found on this machine', 'collect-failed': 'the collector failed', timeout: 'timed out', cancelled: 'cancelled', 'cli-failed': 'the orca command failed', 'no-workspace': 'No workspace in Orca', expired: 'the data expired, reopen the panel' },
@@ -817,7 +832,11 @@ const en = {
   today: 'Today',
   ranges: { 7: '7d', 30: '30d', all: 'All' },
   pickDay: 'Pick a day',
-  invite: (n) => (n === 1 ? '1 remote machine is off. Turn it on in settings ›' : `${n} remote machines are off. Turn them on in settings ›`),
+  invite: {
+    wsl: (n) => (n === 1 ? '1 WSL instance is off by default. Turn it on in settings ›' : `${n} WSL instances are off by default. Turn them on in settings ›`),
+    mixed: (n) => `${n} remote / WSL machines are off by default. Turn them on in settings ›`,
+    remote: (n) => (n === 1 ? '1 remote machine is off by default. Turn it on in settings ›' : `${n} remote machines are off by default. Turn them on in settings ›`)
+  },
   unpriced: 'No price',
   providersFoot: 'These are the providers with usage on your machines. The list isn’t fixed: use a new provider in Orca and it shows up here.',
   prevMonth: 'Previous month',
@@ -858,7 +877,6 @@ const en = {
   machinesSub: (state) => `From Orca · ${state}`,
   readingNow: 'reading…',
   lastRefresh: (time) => `refreshed ${time}`,
-  refreshingBtn: 'Refreshing',
   notCounted: 'Not counted',
   off: 'Off',
   connectFailed: 'Can’t connect',
@@ -867,7 +885,7 @@ const en = {
   notRead: 'Not read yet',
   include: (name) => `Include ${name}`,
   turnOn: (name) => `Turn on ${name}`,
-  machinesFoot: (path) => `<b>Remote machines are off by default.</b> Turning one on lets the plugin open a background terminal in one of its workspaces through Orca’s connection, run a collector script there, and keep that script and a cache in ${path}. The script also runs <span class="mono">orca account list --json</span> there and brings back only the limit percentages and reset times, never the account email or ID. It reads once right away, then when Orca opens and every 15 minutes. Turn it off to stop connecting. If a machine can’t be reached, the last reading stays. A machine with no workspace in Orca can’t be read; open a folder on it first.`,
+  machinesFoot: (path) => `<b>Remote and WSL machines are off by default; tick each one to turn it on.</b> Turning one on lets the plugin open a background terminal in one of its workspaces through Orca’s connection, run a collector script there, and keep that script and a cache in ${path}. The script also runs <span class="mono">orca account list --json</span> there and brings back only the limit percentages and reset times, never the account email or ID. It reads once right away, then when Orca opens and every 15 minutes. Turn it off to stop connecting. If a machine can’t be reached, the last reading stays. A machine with no workspace in Orca can’t be read; open a folder on it first.`,
   providers: 'Providers',
   providersSub: 'Used in Orca or found on these machines',
   noReader: 'Has records, not supported yet',
@@ -1014,25 +1032,23 @@ const en = {
 
   quota: {
     note: 'Limits as each machine sees them. Machines signed in to the same account show the same limit, so don’t add them up.',
-    left: (what, num) => `${num} left ${what}`,
-    what: (part, when) => [part && `for ${part}`, when].filter(Boolean).join(' '),
+    mode: 'Limit display', remaining: 'Remaining', used: 'Used',
+    left: (name, num) => `${num} left ${name}`,
+    spent: (name, num) => `${num} used ${name}`,
+    risk: { safe: 'On track', fast: 'Running high', over: 'May run out', exhausted: 'Used up' },
+    quotaLeft: 'Quota left', future: 'Expected use', timeLeft: 'Time left', timePassed: 'Time elapsed',
     hours: (n) => `in the ${n}-hour limit`,
-    weekly: 'this week', monthly: 'this month', unnamed: 'one of its limits',
+    weekly: 'this week', fableWeekly: 'for Fable this week', monthly: 'this month', bucket: 'in this limit',
     resets: (when) => `Resets ${when}`,
     at: (weekday, time) => `${weekday} ${time}`,
-    runsOut: (when) => `At this pace it runs out around ${when}`,
-    hourAt: (weekday, h) => `${weekday} ${h}:00`, hourToday: (h) => `${h}:00 today`, hourOn: (date, h) => `${date} ${h}:00`,
-    usedUp: (part, when) => (when.startsWith('in the ') ? `${[part, when.slice(7)].filter(Boolean).join(' ')} used up` : `${part ? `${part} used` : 'Used'} up${when && ` ${when}`}`),
-    told: (when) => `Notified at ${when}`, toldFull: (when) => `Notified at ${when}. You’ll hear again after the reset.`, toldReset: (when) => `Reset. Notified at ${when}.`, paused: 'Waiting for a fresh reading before notifying',
-    alertsOn: (pct) => `You’re notified at ${pct}% used, when it’s used up and after a reset`, alertsFull: 'You’re notified when a limit is used up and after a reset', alertsOff: 'Limit alerts are off', change: 'Change',
+    over: 'At this pace it runs out before the reset',
     pace: (pct) => `At this pace you’ll reach about ${pct}% by the reset`,
-    legend: 'Vertical line: time passed. Stripes: expected use.',
+    paceLeft: (pct) => `At this pace you’ll have about ${pct}% left at reset`,
     here: 'Used on this machine in this window',
     old: (n) => `Read ${s(n, 'hour')} ago and may have changed`,
     expired: (pct) => `Was ${pct}% used at the last reading. It has reset since; waiting for Orca to update.`,
-    past: 'Earlier periods', pastOf: (part) => `${part}, earlier periods`, pastNote: 'How much was used', full: 'Full',
+    past: 'Earlier periods', pastNote: 'How much was used', full: 'Full',
     partial: (day) => `Last read on ${day}, nothing after that`,
-    pastSoon: 'The plugin records this from now on. Finished periods will show up here.',
     none: 'Providers without a limit', noneNote: 'Usage, last 7 days',
     empty: 'No usage in the last 7 days and no limits found.',
     why: {
@@ -1120,6 +1136,7 @@ const en = {
     near: (left, out, sure, reset) => (out ? `${left}. At this pace it runs out around ${out}. It resets ${reset}.` : sure ? `${left}. At this pace it lasts until the reset, ${reset}.` : `${left}.${reset && ` It resets ${reset}.`}`),
     nearShort: (name, when, pct, out, sure) => `${name}: ${pct}% left${when && ` ${when}`}${out ? `, runs out around ${out}` : sure ? ', lasts until the reset' : ''}.`,
     stop: (line) => `${line}.`,
+    hourAt: (weekday, h) => `${weekday} ${h}:00`, hourToday: (h) => `${h}:00 today`, hourOn: (date, h) => `${date} ${h}:00`,
     gap: ' ',
     title: { near: (name) => `${name} is running low`, full: (name) => `${name} is used up`, reset: (name) => `${name} has reset` },
     titles: { near: (n) => `${n} limits are running low`, full: (n) => `${n} limits are used up`, reset: (n) => `${n} limits have reset`, mixed: (n) => `${n} limits have changed` },
@@ -1156,122 +1173,11 @@ function costOf(v, p) {
 
 const totalOf = (v) => v[0] + v[1] + v[2] + v[3] + v[4]
 
-// ---- src/shared/limits.js
-// ============================================================================
-//  额度的公共算法：面板、状态栏、提醒三处用同一套，免得说法对不上
-//    窗口 w = { kind, name, pool, used, minutes, resetsAt }，used 是用掉的百分比；name、pool 只有分项才有
-//    只算，不存也不说话；怎么说在 i18n 的 quota / limits 两组
-// ============================================================================
-const HOUR = 3600_000
-const DAY = 24 * HOUR
-const STALE_MS = 2 * HOUR // 比这还旧的读数不下结论
-const ENOUGH = 0.1 // 时间过了这么多才推「照现在的速度」
-const FAR = 6 * DAY // 离得比这远，只说周几会分不清是哪一周
-
-const ALERT_AT = ['80', '90', '100', 'off']
-const warnAt = (at) => (at === '90' ? 90 : 80) // 从多少开始标黄
-
-const MAIN_FIRST = ['weekly', 'monthly', 'bucket', 'fableWeekly', 'session']
-const byMain = (a, b) => MAIN_FIRST.indexOf(a.kind) - MAIN_FIRST.indexOf(b.kind) || (a.pool && a.pool === b.pool ? b.minutes - a.minutes : 0)
-const windowKey = (w) => (w.pool ? `pool:${w.pool}:${w.minutes || 0}` : w.name ? `${w.kind}:${w.name}` : w.kind)
-const isShort = (w) => (w.minutes ? w.minutes * 60_000 < DAY : w.kind === 'session')
-// 认不出名字的分项：几个会混成一个，只在面板上列出来，不拿去提醒
-const nameless = (w) => w.kind === 'bucket' && !w.name
-
-// ---- 说的是哪一部分、哪一段时间：「Claude 的 Fable」「本周」 ----
-const partOf = (w) => (w.kind === 'fableWeekly' ? 'Fable' : w.name || null)
-const hoursLong = (w) => Math.round((w.minutes || 300) / 60)
-
-// Gemini CLI 的分项一律写成 60 分钟，不是真的窗口长度，所以不到 5 小时的不说多长
-function spanOf(w) {
-  if (w.kind === 'session') return 'hours'
-  if (w.kind === 'weekly' || w.kind === 'fableWeekly' || w.minutes === 7 * 1440) return 'week'
-  if (w.kind === 'monthly' || (w.minutes >= 28 * 1440 && w.minutes <= 31 * 1440)) return 'month'
-  return w.minutes >= 300 && w.minutes < 1440 ? 'hours' : null
-}
-const whenText = (W, w) => ({ hours: W.quota.hours(hoursLong(w)), week: W.quota.weekly, month: W.quota.monthly })[spanOf(w)] || ''
-const whoOf = (W, name, w) => (partOf(w) ? W.limits.part(name, partOf(w)) : name)
-const limitLeft = (W, name, w) => W.limits.left(whoOf(W, name, w), whenText(W, w), leftOf(w))
-const limitText = (W, name, w) => W.limits[partOf(w) ? 'ofPart' : 'of'](whoOf(W, name, w), ({ hours: W.limits.hours(hoursLong(w)), week: W.limits.weekly, month: W.limits.monthly })[spanOf(w)] || W.limits.plain)
-
-const leftOf = (w) => Math.round(100 - Math.min(100, Math.max(0, w.used)))
-
-// 这一期过了几成；不知道窗口多长或什么时候重置就没有
-function elapsed(w, now) {
-  if (!w.minutes || !w.resetsAt) return null
-  const share = 1 - (w.resetsAt - now) / (w.minutes * 60_000)
-  return share >= 0 && share <= 1 ? share : null
-}
-
-// 照现在的速度，重置时用到百分之多少；推不准或已经用完就没有
-function pace(w, now) {
-  const share = elapsed(w, now)
-  return share >= ENOUGH && w.used > 0 && w.used < 100 ? w.used / share : null
-}
-
-// 照现在的速度，什么时候用完；撑得到重置就没有
-function runsOut(w, now) {
-  const goal = pace(w, now)
-  if (!(goal > 100)) return null
-  return now + (100 - w.used) / (w.used / (elapsed(w, now) * w.minutes * 60_000))
-}
-
-// ---- 时间的写法：今天只说钟点，一周内说周几，再远说日期 ----
-const two = (n) => String(n).padStart(2, '0')
-const clock = (d) => `${two(d.getHours())}:${two(d.getMinutes())}`
-const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString()
-
-function whenOf(W, ms, now) {
-  const d = new Date(ms)
-  if (sameDay(ms, now)) return clock(d)
-  return Math.abs(ms - now) < FAR ? W.quota.at(W.week[d.getDay()], clock(d)) : W.dateTime(d.getMonth() + 1, d.getDate(), clock(d))
-}
-
-// 推出来的时间只说到小时
-function hourOf(W, ms, now) {
-  const d = new Date(Math.round(ms / HOUR) * HOUR)
-  if (sameDay(d, now)) return W.quota.hourToday(d.getHours())
-  return d - now < FAR ? W.quota.hourAt(W.week[d.getDay()], d.getHours()) : W.quota.hourOn(W.date(d.getMonth() + 1, d.getDate()), d.getHours())
-}
-
-// 计入的机器和来源现在读到的额度，一个窗口一条。已经过了重置时间、还没读到新数字的不算
-function readingsOf(machines, excluded, now) {
-  return machines.filter((m) => m.summary && m.summary.quota && !excluded[`m:${m.id}`]).flatMap((m) => m.summary.quota.items
-    .filter((x) => x.status === 'ok' && x.updatedAt && !excluded[`p:${x.provider}`])
-    .flatMap((x) => x.windows.filter((w) => !nameless(w) && !(w.resetsAt && w.resetsAt <= now)).map((w) => ({ mid: m.id, p: x.provider, k: windowKey(w), w, at: x.updatedAt, stale: now - x.updatedAt > STALE_MS }))))
-}
-
-// ---------------------------------------------------------------- 用完一个，还有什么能用 ----
-//  一组 = 同一台设备、同一来源里互相管着的窗口：整个账号的（5 小时、每周、每月）是一组，每个分模型的 pool 各是一组
-//  Fable 是账号额度下面的一个分项：它用完了别的模型还能用；账号的用完了，Fable 也用不了
-const groupOf = (r) => (r.w.pool ? `${r.mid}|${r.p}|${r.w.pool}` : ['session', 'weekly', 'monthly'].includes(r.w.kind) ? `${r.mid}|${r.p}` : null)
-const PLENTY = 90 // 自己也快没了的就别推荐
-
-// 这一组里剩得最少的长窗口；组里有一个用完了，或者只剩一点，就没有
-function room(readings, id) {
-  const own = readings.filter((x) => !x.stale && groupOf(x) === id)
-  if (own.some((x) => x.w.used >= PLENTY)) return null
-  return own.filter((x) => !isShort(x.w)).sort((a, b) => b.w.used - a.w.used)[0] || null
-}
-
-// r 用完了，回一个 { r, how }：others 同一来源的其他模型，own 自己更长的窗口，other 别的一组或别家
-function spareOf(r, readings) {
-  if (r.w.kind === 'fableWeekly') {
-    const rest = room(readings, `${r.mid}|${r.p}`)
-    if (rest) return { r: rest, how: 'others' }
-  }
-  const mine = groupOf(r), same = `${r.mid}|${r.p}`
-  const ids = [...new Set(readings.map(groupOf))].filter((id) => id && id !== mine && id !== same)
-  const rooms = ids.map((id) => room(readings, id)).filter(Boolean).sort((a, b) => a.w.used - b.w.used)
-  const sister = rooms.find((x) => x.p === r.p && x.mid === r.mid)
-  if (sister) return { r: sister, how: 'other' }
-  if (isShort(r.w)) {
-    const own = readings.filter((x) => !x.stale && groupOf(x) === mine && !isShort(x.w) && x.w.used < PLENTY).sort((a, b) => byMain(a.w, b.w))[0]
-    return own ? { r: own, how: 'own' } : null
-  }
-  const other = rooms.find((x) => x.p !== r.p)
-  return other ? { r: other, how: 'other' } : null
-}
+// ---- src/shared/quota.js
+// 历史和面板用同一个原始窗口名取键，只在写入 HTML 时转义。
+const windowKey = (w) => (w.name ? `${w.kind}:${w.name}` : w.kind)
+const ALERT_AT = ['80', '90', '100', 'off'] // 用到多少时通知
+const quotaModeOf = (value) => value === 'used' ? 'used' : 'remaining'
 
 // ---- src/panel/core/format.js
 // ============================================================================
@@ -1562,16 +1468,41 @@ const sameKind = (a, b) => a.nodeType === b.nodeType && a.nodeName === b.nodeNam
 
 function patchChildren(old, next) {
   const a = [...old.childNodes], b = [...next.childNodes]
-  b.forEach((n, i) => {
-    if (!a[i]) old.appendChild(n)
-    else if (!sameKind(a[i], n)) a[i].replaceWith(n)
-    else patchNode(a[i], n)
-  })
-  a.slice(b.length).forEach((n) => n.remove())
+  if (!a.length) { for (const n of b) old.appendChild(n); return }
+  if (a.length === b.length && b.every((n, i) => sameKind(a[i], n))) {
+    b.forEach((n, i) => patchNode(a[i], n))
+    return
+  }
+  // 增删或重排时按同级 key 找回原节点。先移走消失的项，后面的卡片就不必搬家。
+  const keys = new Set(b.map((n) => n.dataset?.key))
+  const keyed = new Map()
+  for (const n of a) {
+    const key = n.dataset?.key
+    if (key === undefined) continue
+    if (keys.has(key)) keyed.set(key, n)
+    else n.remove()
+  }
+  let cursor = old.firstChild
+  for (const n of b) {
+    const match = keyed.get(n.dataset?.key) || cursor
+    if (!match || !sameKind(match, n)) { old.insertBefore(n, cursor); continue }
+    keyed.delete(n.dataset?.key)
+    if (match !== cursor) {
+      if (old.moveBefore) old.moveBefore(match, cursor)
+      else old.insertBefore(match, cursor)
+    }
+    patchNode(match, n)
+    cursor = match.nextSibling
+  }
+  while (cursor) { const rest = cursor.nextSibling; cursor.remove(); cursor = rest }
 }
 
 function patchNode(old, next) {
   if (old.nodeType !== 1) { if (old.data !== next.data) old.data = next.data; return }
+  // 滑块位置由 settle 维护，修补时不动其 inline style
+  if (old.classList?.contains('seg-thumb')) return
+  // 滚动中的文本由动画持有，不要先写终值、再退回中间值。
+  if (old.rolling && old.dataset.roll === next.dataset.roll && old.dataset.fmt === next.dataset.fmt && old.dataset.pct === next.dataset.pct) return
   for (const { name } of [...old.attributes]) if (!next.hasAttribute(name)) old.removeAttribute(name)
   for (const { name, value } of next.attributes) if (old.getAttribute(name) !== value) old.setAttribute(name, value)
   patchField(old, next)
@@ -1584,9 +1515,13 @@ function patchField(old, next) {
   else if ('value' in next && old !== document.activeElement && old.value !== next.value && old.nodeName !== 'BUTTON') old.value = next.value
 }
 
+const fmtPct = (n) => `${Math.round(n)}%`
+
 // ---------------------------------------------------------------- 画完以后 ----
 function settle(root) {
   for (const el of root.querySelectorAll('[data-roll]')) roll(el, Number(el.dataset.roll), el.dataset.fmt === 'usd' ? fmtUsd : fmtTok)
+  for (const el of root.querySelectorAll('[data-pct]')) roll(el, Number(el.dataset.pct), fmtPct)
+  for (const el of root.querySelectorAll('.seg-slide')) slideSeg(el)
   for (const el of root.querySelectorAll('[data-scroll]')) {
     if (el.scrolledTo === el.dataset.scroll) continue
     el.scrolledTo = el.dataset.scroll
@@ -1594,14 +1529,37 @@ function settle(root) {
   }
 }
 
+// 分段滑块：首次渲染和窗口缩放直接到位，切换选项时平滑滑过去；位置没变不碰 DOM
+function slideSeg(el, snap = false) {
+  const thumb = el.querySelector('.seg-thumb')
+  const on = el.querySelector('button.on')
+  if (!thumb || !on) return
+  const x = on.offsetLeft, w = on.offsetWidth
+  if (!w) return
+  const pos = `${x}:${w}`
+  if (el.segPos === pos) return
+  const immediate = snap || el.segPos === undefined || still()
+  el.segPos = pos
+  if (immediate) {
+    thumb.style.transition = 'none'
+    thumb.style.transform = `translateX(${x}px)`
+    thumb.style.width = `${w}px`
+    void thumb.offsetWidth
+    thumb.style.transition = ''
+    return
+  }
+  thumb.style.transform = `translateX(${x}px)`
+  thumb.style.width = `${w}px`
+}
+
 // 数字从现在显示的值走到新值；第一次画、或系统要求减少动态时直接到位
 function roll(el, goal, fmt) {
-  if (el.goal === goal) { if (!el.rolling) el.shown = goal; else el.textContent = fmt(el.shown); return }
+  if (el.goal === goal) return
   const from = el.shown ?? goal
   const start = performance.now()
   el.goal = goal
   cancelAnimationFrame(el.rolling)
-  if (from === goal || still()) { el.shown = goal; el.rolling = 0; return }
+  if (from === goal || still() || fmt(from) === fmt(goal)) { el.shown = goal; el.rolling = 0; return }
   const step = (now) => {
     const k = Math.min(1, Math.max(0, (now - start) / 450))
     el.shown = from + (goal - from) * (1 - (1 - k) ** 3)
@@ -1645,6 +1603,7 @@ function watchTips(root) {
   root.addEventListener('focusin', (ev) => { if (ev.target.matches(':focus-visible')) show(ev) })
   for (const e of ['mouseleave', 'focusout', 'click']) root.addEventListener(e, hide)
   addEventListener('scroll', hide, true)
+  addEventListener('resize', () => { for (const el of root.querySelectorAll('.seg-slide')) slideSeg(el, true) })
 }
 
 // ---- src/panel/core/insight.js
@@ -2205,7 +2164,7 @@ function cardSvg(R, d, { cost, name = '' }) {
 
 // ---- src/panel/views/frame.js
 // ============================================================================
-//  外壳：顶栏 → 页签 → 刷新进度，和几个到处都用的小零件
+//  外壳：顶栏（含刷新状态）、页签和几个到处都用的小零件
 // ============================================================================
 
 const icon = (size, body, w = 2) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" aria-hidden="true">${body}</svg>`
@@ -2216,7 +2175,7 @@ const CAL = icon(13, '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="
 const CROSS = icon(12, '<path d="M5 5l14 14M19 5L5 19"/>', 2.5)
 const REFRESH = icon(15, '<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>')
 
-const seg = (items, cur, act) => `<div class="seg">${items.map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${cur === v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div>`
+const seg = (items, cur, act, { slide = false, key = '' } = {}) => `<div class="seg${slide ? ' seg-slide' : ''}"${key ? ` data-key="${key}"` : ''}>${slide ? '<span class="seg-thumb" aria-hidden="true"></span>' : ''}${items.map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${cur === v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div>`
 const headRow = (title, note = '') => `<div class="row-b"><h2>${title}</h2><span class="mut">${note}</span></div>`
 
 // 按设备分段的横条：颜色只代表设备
@@ -2229,14 +2188,18 @@ function deviceBar(machines, dev, max, of) {
 const deviceTips = (machines, dev, of, fmt) => machines.filter((m) => dev[m.id] && of(dev[m.id]) > 0).map((m) => ({ c: m.color, n: m.name, v: fmt(of(dev[m.id])) }))
 
 function header(R, S) {
-  const syncing = S.sync.syncing
-  const sub = syncing ? L.refreshing : L.headline(R.machines.filter((m) => m.included).length, hm(S.sync.syncedAt || R.generatedAt))
+  const syncing = !!S.sync.syncing
+  const included = R.machines.filter((m) => m.included)
+  const live = new Map((S.sync.machines || []).map((m) => [m.id, m]))
+  const bad = included.filter((m) => ['error', 'no-workspace'].includes((live.get(m.id) || m).status)).length
+  const sub = S.modeError ? L.modeFailed : syncing ? L.refreshing : S.refreshError ? L.refreshFailed
+    : bad ? L.syncDone(included.length - bad, bad) : L.headline(included.length, hm(S.sync.syncedAt || R.generatedAt))
   const last = R.days.length - 1
   const wait = S.reading && !total(R, comboKeys(R, S), last, last, 'tok') // 今天的还没读出来，先不分享 0
-  return `<header class="top"><div><div class="title">${L.usage}</div><div class="sub">${sub}</div></div>
+  return `<header class="top"><div class="cut"><div class="title">${L.usage}</div><div class="sub cut${S.modeError || S.refreshError || (bad && !syncing) ? ' warn' : ''}" role="status" title="${sub}">${sub}</div></div>
     <div class="tools"><button class="icon" data-act="github" title="${L.githubTip}" aria-label="${L.githubTip}">${GITHUB}</button>
     <button class="icon" data-act="share"${wait ? ' disabled' : ''} title="${L.share.title}" aria-label="${L.share.title}">${SHARE}</button>
-    <button class="icon${syncing ? ' busy' : ''}" data-act="refresh" title="${L.refreshTip}" aria-label="${L.refreshUsage}"><span class="${syncing ? 'spin' : ''}">${REFRESH}</span></button>
+    <button class="icon${syncing ? ' busy' : ''}" data-act="refresh" aria-busy="${syncing}" title="${L.refreshTip}" aria-label="${L.refreshUsage}"><span class="${syncing ? 'spin' : ''}">${REFRESH}</span></button>
     <button class="icon" data-act="view" data-v="settings" title="${L.settings}" aria-label="${L.settings}">${GEAR}</button></div></header>`
 }
 
@@ -2263,27 +2226,6 @@ const tabBar = (S) => `<div class="tabs" role="tablist">${TABS.map((t) => `<butt
 
 // worker 报的错误是代号（no-node、timeout…），认识的翻成当前语言，其余原样显示
 const errorText = (e) => esc(L.errors[e] || e || '')
-
-function syncRows(R, S) {
-  const live = new Map((S.sync.machines || []).map((m) => [m.id, m]))
-  return R.machines.filter((m) => m.included).map((m) => {
-    const x = live.get(m.id) || m
-    const st = x.status
-    const text = st === 'syncing' ? L.reading : st === 'ok' ? L.syncedAt(hm(x.syncedAt)) : st === 'error' ? L.offline(errorText(x.error)) : st === 'no-workspace' ? L.noWorkspace : L.queued
-    const cls = st === 'error' || st === 'no-workspace' ? 'warn' : st === 'ok' ? 'good' : ''
-    return `<div class="srow"><i style="background:${m.color}"></i><span>${esc(m.name)} <em>${m.local ? L.thisMachine : L.viaOrca}</em></span><span class="num ${cls}">${text}</span></div>`
-  }).join('')
-}
-
-function syncStrip(R, S) {
-  if (!S.sync.syncing && !S.showStrip) return ''
-  const done = !S.sync.syncing
-  const on = new Set(R.machines.filter((m) => m.included).map((m) => m.id))
-  const ms = (S.sync.machines || []).filter((m) => on.has(m.id))
-  const bad = ms.filter((m) => m.status === 'error' || m.status === 'no-workspace').length
-  const title = done ? L.syncDone(ms.length - bad, bad) : L.syncRunning
-  return `<div class="strip" data-key="strip"><div class="strip-head"><b>${title}</b>${done ? `<button data-act="closeStrip">${L.close}</button>` : ''}</div>${syncRows(R, S)}</div>`
-}
 
 // ---- src/panel/share/dialog.js
 // ============================================================================
@@ -2440,15 +2382,23 @@ function sourceChips(R, S, P) {
   return `<div class="chips">${rows}</div><div class="foot">${L.providersFoot}</div>`
 }
 
+function inviteText(R) {
+  const closed = R.machines.filter((m) => !m.local && !m.included)
+  if (!closed.length) return ''
+  const wsl = closed.filter((m) => m.wsl).length
+  const kind = wsl === closed.length ? 'wsl' : wsl > 0 ? 'mixed' : 'remote'
+  return L.invite[kind](closed.length)
+}
+
 function filterBar(R, S, P, keys) {
   const offSrc = R.providers.filter((p) => p.included && S.offSrc[p.id]).length
-  const closed = R.machines.filter((m) => !m.local && !m.included).length
+  const invite = inviteText(R)
   const cur = P.who === 'day' ? null : P.who === 'today' ? 'today' : S.range
   return `<div class="filters"><div class="row-b">${seg([['today', L.today], ['7', L.ranges[7]], ['30', L.ranges[30]], ['all', L.ranges.all]], cur, 'range')}${dayPicker(R, S, P)}</div>
     ${S.calOpen ? calendar(R, S, P, keys) : ''}
     <div class="chips">${machineChips(R, S)}<button class="chip ghost" data-act="srcOpen" aria-expanded="${!!S.srcOpen}">${L.providersCap(offSrc)} <b class="turn">›</b></button></div>
     ${S.srcOpen ? sourceChips(R, S, P) : ''}
-    ${closed ? `<button class="more" data-act="view" data-v="settings">${L.invite(closed)}</button>` : ''}</div>`
+    ${invite ? `<button class="invite" data-act="view" data-v="settings">${invite}</button>` : ''}</div>`
 }
 
 // ---- 选日期：月历，有用量的日子按当天总量深浅，带数字 ----
@@ -2498,9 +2448,9 @@ function periodTitle(R, P) {
 const big = (v, fmt, id) => `<span class="num big" data-roll="${v}" data-fmt="${id}">${fmt(v)}</span>`
 
 function machineRow(m, tok, usd, all, reading) {
-  const note = `${m.local ? L.thisMachine : L.remote}${m.status === 'error' ? ` · ${L.stale}` : ''}`
+  const note = `${m.local ? L.thisMachine : m.wsl ? L.wsl : L.remote}${m.status === 'error' ? ` · ${L.stale}` : ''}`
   const text = tok ? fmtTok(tok) : reading ? L.reading : m.status === 'no-workspace' || !m.syncedAt ? L.unreadable : L.noUse
-  return `<div class="drow"><i class="dot" style="background:${m.color}"></i><span class="cut">${esc(m.name)} <em>${note}</em></span><span class="num strong">${text}</span><span class="num soft">${tok ? fmtUsd(usd) : ''}</span><span class="num mut">${tok ? pct(tok, all) : ''}</span></div>`
+  return `<div class="drow" data-key="${esc(m.id)}"><i class="dot" style="background:${m.color}"></i><span class="cut">${esc(m.name)} <em>${note}</em></span><span class="num strong">${text}</span><span class="num soft">${tok ? fmtUsd(usd) : ''}</span><span class="num mut">${tok ? pct(tok, all) : ''}</span></div>`
 }
 
 const careCard = (c) => `<div class="care" data-key="care"><div class="care-art">${picture(CARE_ART[c.art].crop, careArt(c.art), 'preserveAspectRatio="xMidYMid slice"')}</div><div class="care-text"><b>${c.title}</b><span>${c.text}</span></div></div>`
@@ -2516,7 +2466,7 @@ function summary(R, S, keys, P, note) {
   return `<section class="roomy-gap"><div class="lead"><div class="mut">${periodTitle(R, P)}</div><div class="say">${headline(R, keys, P)}</div>${top ? `<div class="soft">${esc(top)}</div>` : ''}</div>
     <div class="two"><div>${big(tok, fmtTok, 'tok')}<span class="mut">${L.token}</span></div><div>${big(usd, fmtUsd, 'usd')}<span class="mut">${L.listPrice}</span></div></div>
     ${base ? `<div class="mut num">${L.base({ who: P.who, n: P.len, time: hm(R.generatedAt) }, fmtTok(base))}</div>` : ''}
-    <div class="list"><div class="split">${rows.filter((r) => r.tok).map((r) => `<div style="flex-grow:${r.tok};background:${r.m.color}"></div>`).join('')}</div>${rows.map((r) => machineRow(r.m, r.tok, r.usd, tok, S.reading)).join('')}</div>
+    <div class="list" data-key="machines"><div class="split">${rows.filter((r) => r.tok).map((r) => `<div style="flex-grow:${r.tok};background:${r.m.color}"></div>`).join('')}</div>${rows.map((r) => machineRow(r.m, r.tok, r.usd, tok, S.reading)).join('')}</div>
     ${usd ? `<div class="worth">${picture('0 0 120 120', goodArt(like.art))}<div><span class="mut">${L.worthCap}</span><b>${like.text}</b></div></div>` : ''}
     ${note ? careCard(note) : ''}</section>`
 }
@@ -2600,7 +2550,7 @@ function modelLine(R, S, m, ms, max, unpriced) {
   const info = R.prices.find((x) => x.model === m.id)
   const prov = (R.providers.find((x) => x.id === (info && info.provider)) || {}).name || ''
   const source = R.labels[m.id] ? esc(prov) : `${esc(prov)} <em class="warn">${L.notInOrca}</em>`
-  return `<div class="mrow" ${tip(modelLabel(R, m.id), `${fmtTok(m.tok)} · ${money}`, deviceTips(ms, m.dev, of, usd ? fmtUsd : fmtTok))}>
+  return `<div class="mrow" data-key="model:${esc(m.id)}" ${tip(modelLabel(R, m.id), `${fmtTok(m.tok)} · ${money}`, deviceTips(ms, m.dev, of, usd ? fmtUsd : fmtTok))}>
     <div class="row-b"><span class="cut strong">${esc(modelLabel(R, m.id))}</span><span class="num pair"><b>${usd ? money : fmtTok(m.tok)}</b><span class="soft">${usd ? fmtTok(m.tok) : money}</span></span></div>
     ${deviceBar(ms, m.dev, max, of)}<div class="row-b mut"><span>${source}</span><span class="num">${L.cacheHit} ${pct(m.v[2], m.v[0] + m.v[2] + m.v[3] + m.v[4])}</span></div></div>`
 }
@@ -2666,7 +2616,7 @@ function line(R, r) {
   const badge = r.bot ? '<b class="badge bot">BOT</b>' : r.s.name ? '' : `<b class="badge" title="${L.firstMsgTip}">${L.firstMsg}</b>`
   const about = r.bot ? L.botMeta(r.bot.tasks, r.n) : r.s.proj || ''
   const meta = [m.name, about, modelLabel(R, r.s.model)].filter(Boolean).map(esc).join(' · ')
-  return `<div class="sess"><span class="stitle">${badge}<span>${esc(name)}</span></span><span class="num pair"><b>${fmtTok(r.tok)}</b><span class="soft">${fmtUsd(r.usd)}</span></span>
+  return `<div class="sess" data-key="${esc(JSON.stringify([m.id, r.bot ? 'bot' : r.s.p, r.bot ? r.bot.id : r.s.sid]))}"><span class="stitle">${badge}<span>${esc(name)}</span></span><span class="num pair"><b>${fmtTok(r.tok)}</b><span class="soft">${fmtUsd(r.usd)}</span></span>
     <span class="smeta mut"><i class="dot" style="background:${m.color}"></i><span class="cut">${meta}</span></span><span class="num mut last">${md(r.last)}</span></div>`
 }
 
@@ -2674,7 +2624,7 @@ function sessionList(R, S, keys, P) {
   const live = liveSessions(R, keys, P)
   const rows = rowsOf(R, S, live)
   const kinds = seg([['all', L.kinds.all], ['sess', L.kinds.sess], ['bot', L.kinds.bot]], S.kind, 'kind')
-  return `<section class="tight"><div class="row-b"><div><h2>${L.sessions}</h2><div class="mut">${L.total(spanName(R, P), rows.length, sortWord(S, S.sortBy))}</div></div>${kinds}</div>
+  return `<section class="tight" data-key="sessions"><div class="row-b"><div><h2>${L.sessions}</h2><div class="mut">${L.total(spanName(R, P), rows.length, sortWord(S, S.sortBy))}</div></div>${kinds}</div>
     ${sortBar(S)}${rows.slice(0, S.more ? MANY : FEW).map((r) => line(R, r)).join('') || `<div class="empty">${live.length ? L.noSessions : L.sessionsGone}</div>`}
     ${rows.length > FEW ? `<button class="more" data-act="more">${S.more ? L.close : L.showMore(rows.length)}</button>` : ''}</section>`
 }
@@ -2768,11 +2718,11 @@ function projects(R, S, keys, P) {
   const line = (p) => {
     const name = p.id || L.noProject
     const n = count.get(p.id || null)
-    return `<div class="mrow" ${tip(name, `${fmtTok(p.tok)} · ${fmtUsd(p.usd)}`, deviceTips(ms, p.dev, tokOf, fmtTok), p.id ? '' : L.noProjectTip)}>
+    return `<div class="mrow" data-key="project:${esc(p.id || '')}" ${tip(name, `${fmtTok(p.tok)} · ${fmtUsd(p.usd)}`, deviceTips(ms, p.dev, tokOf, fmtTok), p.id ? '' : L.noProjectTip)}>
       <div class="row-b"><span class="cut ${p.id ? 'strong' : 'mut'}">${esc(name)}</span><span class="num pair"><b>${fmtTok(p.tok)}</b><span class="soft">${fmtUsd(p.usd)}</span></span></div>
       ${deviceBar(ms, p.dev, max, tokOf)}<div class="row-b mut num"><span>${n ? L.nSessions(n) : ''}</span><span>${pct(p.tok, all)}</span></div></div>`
   }
-  return `<section class="roomy-gap">${headRow(L.projects, L.nProjects(named.length))}${shown.map(line).join('')}</section>`
+  return `<section class="roomy-gap" data-key="projects">${headRow(L.projects, L.nProjects(named.length))}${shown.map(line).join('')}</section>`
 }
 
 function activityTab(R, S, keys, P) {
@@ -2788,49 +2738,70 @@ function activityTab(R, S, keys, P) {
 //    预测只在这一期过了一成以上才说；过去几期只有插件自己记到的，没记到就不显示
 // ============================================================================
 
-const BELL = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9M10 20h4"/></svg>'
+const HOUR = 3600_000
+const DAY = 24 * HOUR
+const STALE_HOURS = 2
+const ENOUGH = 0.1 // 时间过了这么多才预测
 const PAST = 4
 const COUNTED = ['session', 'weekly', 'monthly'] // 这几个窗口管所有模型，才能和用量对上
 
+const MAIN_FIRST = ['weekly', 'monthly', 'bucket', 'fableWeekly', 'session']
+const rank = (w) => MAIN_FIRST.indexOf(w.kind)
 const clamp = (v) => Math.min(100, Math.max(0, v))
 
-// 哪一部分、哪一段时间：[「Gemini」, 「本周」]；认不出名字的分项给一个统称
-const partText = (w) => esc(partOf(w) || '') || (w.kind === 'bucket' ? L.quota.unnamed : '')
-const windowName = (w) => L.quota.what(partText(w), whenText(L, w))
-
-const dateOf = (ms) => { const d = new Date(ms); return L.date(d.getMonth() + 1, d.getDate()) }
-
-// 这一期提醒过没有：worker 记着，按设备、种类和重置时间对上
-function toldLine(S, m, p, w, now, stale) {
-  const a = S.alerts || {}
-  if (stale) return a.at && a.at !== 'off' ? L.quota.paused : ''
-  const t = (a.told || []).find((x) => x.p === p && x.k === windowKey(w) && x.m.includes(m.id) && (x.reset && w.resetsAt ? Math.abs(x.reset - w.resetsAt) < HOUR : !x.reset === !w.resetsAt))
-  if (!t) return ''
-  if (w.used >= 100) return t.full ? L.quota.toldFull(whenOf(L, t.full, now)) : ''
-  return t.near ? L.quota.told(whenOf(L, t.near, now)) : t.again ? L.quota.toldReset(whenOf(L, t.again, now)) : ''
+function windowName(w) {
+  if (w.name) return `${esc(w.name)} `
+  return w.kind === 'session' ? L.quota.hours(Math.round((w.minutes || 300) / 60)) : L.quota[w.kind]
 }
 
-// ctx = { R, S, m, p, now, stale }；旧读数不标黄、不预测
-function windowBlock({ R, S, m, p, now, stale }, w, lead) {
-  const gone = w.resetsAt && w.resetsAt <= now
-  if (gone) return `<div class="quota"><div class="row-b"><span>${windowName(w)}</span></div><div class="mut">${L.quota.expired(Math.round(w.used))}</div></div>`
-  const passed = elapsed(w, now), full = w.used >= 100
-  const goal = lead && !stale ? pace(w, now) : null, out = goal && runsOut(w, now)
-  const here = COUNTED.includes(w.kind) && w.minutes && w.resetsAt ? usedBetween(R, `${m.id}|${p}`, w.resetsAt - w.minutes * 60_000, now + HOUR) : null
-  const low = !stale && w.used >= warnAt((S.alerts || {}).at)
-  const left = full ? `<b class="done">${L.quota.usedUp(partText(w), whenText(L, w))}</b>` : L.quota.left(windowName(w), `<b class="num${low ? ' low' : ''}">${leftOf(w)}%</b>`)
-  const told = toldLine(S, m, p, w, now, stale && lead)
-  return `<div class="quota${lead ? ' lead-quota' : ''}"><div class="row-b"><span>${left}</span><span class="num mut">${w.resetsAt ? L.quota.resets(whenOf(L, w.resetsAt, now)) : ''}</span></div>
-    <div class="gauge"><div class="track">${goal ? `<div class="pace" style="width:${clamp(goal).toFixed(1)}%"></div>` : ''}<div class="fill" style="width:${clamp(w.used).toFixed(1)}%;background:${full ? 'var(--bad)' : m.color}"></div></div>${lead && passed !== null ? `<div class="now" style="left:${(passed * 100).toFixed(1)}%"></div>` : ''}</div>
-    ${goal ? `<div>${out ? L.quota.runsOut(hourOf(L, out, now)) : L.quota.pace(Math.round(goal))}</div><div class="mut">${L.quota.legend}</div>` : ''}
-    ${told ? `<div class="told">${BELL}<span>${told}</span></div>` : ''}
+const clock = (ms, now) => (Math.abs(ms - now) < DAY && new Date(ms).getDate() === new Date(now).getDate() ? hm(ms) : L.quota.at(L.week[new Date(ms).getDay()], hm(ms)))
+const dateOf = (ms) => { const d = new Date(ms); return L.date(d.getMonth() + 1, d.getDate()) }
+
+// 风险和预测都按消耗量计算。剩余条只画当前余量，预测留在文字里。
+function gaugeValues(w, now, usedMode) {
+  const used = clamp(w.used)
+  // 先用毫秒算出已过时间，最后再除，避免 1 - 剩余比例的浮点误差使预测跨档。
+  const span = w.minutes * 60_000
+  const elapsed = span - (w.resetsAt - now)
+  const passed = w.resetsAt && span > 0 && elapsed >= 0 && elapsed <= span ? elapsed / span : null
+  const goal = passed >= ENOUGH && used > 0 && used < 100 ? used * span / elapsed : null
+  const risk = used >= 100 ? 'exhausted' : goal > 100 ? 'over' : goal > 85 ? 'fast' : 'safe'
+  const axis = (value) => usedMode ? value : 100 - value
+  const value = axis(used)
+  const time = passed === null ? null : axis(passed * 100)
+  const stripeWidth = usedMode && goal !== null ? clamp(goal) - used : 0
+  return { value, time, risk, goal, stripeWidth }
+}
+
+function windowBlock(R, key, w, now, lead, usedMode) {
+  const id = esc(windowKey(w))
+  if (w.resetsAt && w.resetsAt <= now) return `<div class="quota" data-key="${id}"><div>${windowName(w)}</div><div class="mut">${L.quota.expired(Math.round(clamp(w.used)))}</div></div>`
+  const { value, time, risk, goal, stripeWidth } = gaugeValues(w, now, usedMode)
+  const here = COUNTED.includes(w.kind) && w.minutes && w.resetsAt ? usedBetween(R, key, w.resetsAt - w.minutes * 60_000, now + HOUR) : null
+  const title = (usedMode ? L.quota.spent : L.quota.left)(windowName(w), `<b class="num" data-pct="${Math.round(value)}">${Math.round(value)}%</b>`)
+  const forecast = goal === null ? '' : goal > 100 ? L.quota.over : usedMode ? L.quota.pace(Math.round(goal)) : L.quota.paceLeft(Math.round(100 - goal))
+  return `<div class="quota${lead ? ' lead-quota' : ''}" data-key="${id}" data-risk="${risk}">
+    <div class="row-b quota-head"><span>${title}</span><span class="num mut">${w.resetsAt ? L.quota.resets(clock(w.resetsAt, now)) : ''}</span></div>
+    <div class="gauge"><div class="track"><div class="fill" data-key="fill" style="width:${value.toFixed(1)}%"></div><div class="pace${stripeWidth > 0 ? '' : ' off'}" data-key="pace" style="left:${value.toFixed(1)}%;width:${stripeWidth.toFixed(1)}%"></div></div>${time !== null ? `<div class="now" data-key="now" style="left:${time.toFixed(1)}%"></div>` : ''}</div>
+    ${lead || goal || risk === 'exhausted' ? `<div class="forecast"><span class="risk">${L.quota.risk[risk]}</span>${goal ? `<span>${forecast}</span>` : ''}</div>` : ''}
     ${here && here.tok ? `<div class="row-b"><span class="mut">${L.quota.here}</span><span class="num pair"><b>${fmtTok(here.tok)}</b><span class="soft">${fmtUsd(here.usd)}</span></span></div>` : ''}</div>`
+}
+
+function quotaSwitch(S) {
+  return seg([['remaining', L.quota.remaining], ['used', L.quota.used]], quotaModeOf(S.quotaMode), 'quotaMode', { slide: true, key: 'quota-mode' })
+}
+
+function quotaTools(S, usedMode, showLegend) {
+  return `<div class="quota-tools"><div class="row-b"><b>${L.quota.mode}</b>${quotaSwitch(S)}</div>
+    ${showLegend ? `<div class="quota-legend mut"><span data-key="fill"><i class="fill"></i>${usedMode ? L.quota.used : L.quota.quotaLeft}</span>
+      ${usedMode ? `<span data-key="pace"><i class="pace"></i>${L.quota.future}</span>` : ''}
+      <span data-key="time"><i></i>${usedMode ? L.quota.timePassed : L.quota.timeLeft}</span></div>` : ''}</div>`
 }
 
 // 过去几期：weekly 优先；一期里最后一次读到离重置还早，就说清楚是哪天读到的
 function pastBlock(R, key, past, main, now) {
   const list = ((past && past[windowKey(main)]) || []).filter((x) => x[0] <= now).slice(-PAST).reverse()
-  if (!list.length) return `<div class="past mut">${L.quota.pastSoon}</div>`
+  if (!list.length) return ''
   const span = main.minutes * 60_000
   const line = ([reset, used, at]) => {
     const u = COUNTED.includes(main.kind) ? usedBetween(R, key, reset - span, reset) : { tok: 0, usd: 0 }
@@ -2838,20 +2809,19 @@ function pastBlock(R, key, past, main, now) {
     return `<div class="prow num"${note}><span class="mut">${dateOf(reset - span)} – ${dateOf(reset)}${note ? ' *' : ''}</span><div class="meter"><div style="width:${clamp(used).toFixed(1)}%;background:var(--past)"></div></div><b class="${used >= 100 ? 'warn' : ''}">${used >= 100 ? L.quota.full : `${Math.round(used)}%`}</b><span>${u.tok ? fmtTok(u.tok) : ''}</span><span class="soft">${u.tok ? fmtUsd(u.usd) : ''}</span></div>`
   }
   const partial = list.filter(([reset, , at]) => reset - at > DAY)
-  return `<div class="past"><div class="row-b"><b>${partOf(main) ? L.quota.pastOf(esc(partOf(main))) : L.quota.past}</b><span class="mut">${L.quota.pastNote}</span></div>${list.map(line).join('')}${partial.length ? `<div class="mut">* ${L.quota.partial(dateOf(partial[0][2]))}</div>` : ''}</div>`
+  return `<div class="past"><div class="row-b"><b>${L.quota.past}</b><span class="mut">${L.quota.pastNote}</span></div>${list.map(line).join('')}${partial.length ? `<div class="mut">* ${L.quota.partial(dateOf(partial[0][2]))}</div>` : ''}</div>`
 }
 
 const providerLabel = (R, id) => esc((R.providers.find((p) => p.id === id) || {}).name || id.replace(/(^|-)(\w)/g, (_, a, b) => (a ? ' ' : '') + b.toUpperCase()))
 const machineTag = (m) => `<span class="mut tag"><i class="dot" style="background:${m.color}"></i>${esc(m.name)}</span>`
 
-function card(R, S, m, item, past, now) {
-  const windows = [...item.windows].sort(byMain)
+function card(R, m, item, past, now, usedMode) {
+  const windows = [...item.windows].sort((a, b) => rank(a) - rank(b))
   const key = `${m.id}|${item.provider}`
-  const age = now - item.updatedAt, stale = age > STALE_MS
-  const ctx = { R, S, m, p: item.provider, now, stale }
-  return `<section class="roomy-gap"><div class="row-b"><h2 class="large">${providerLabel(R, item.provider)}</h2>${machineTag(m)}</div>
-    ${stale ? `<div class="warn small">${L.quota.old(Math.floor(age / HOUR))}</div>` : ''}
-    ${windows.map((w, i) => windowBlock(ctx, w, i === 0)).join('')}
+  const old = Math.floor((now - item.updatedAt) / HOUR)
+  return `<section class="roomy-gap quota-card" data-key="${esc(key)}" style="--device:${m.color}"><div class="row-b"><h2 class="large">${providerLabel(R, item.provider)}</h2>${machineTag(m)}</div>
+    ${old >= STALE_HOURS ? `<div class="warn small">${L.quota.old(old)}</div>` : ''}
+    ${windows.map((w, i) => windowBlock(R, key, w, now, i === 0, usedMode)).join('')}
     ${windows[0].minutes * 60_000 >= DAY ? pastBlock(R, key, past[item.provider], windows[0], now) : ''}</section>`
 }
 
@@ -2865,14 +2835,8 @@ function reason(q, item) {
 
 function noneList(R, rows) {
   if (!rows.length) return ''
-  const line = ({ m, p, tok, usd, why }) => `<div class="none"><span class="strong">${providerLabel(R, p)} ${machineTag(m)}</span><span class="num pair"><b>${fmtTok(tok)}</b><span class="soft">${fmtUsd(usd)}</span></span><span class="mut">${why}</span></div>`
-  return `<section class="tight">${headRow(L.quota.none, L.quota.noneNote)}${rows.map(line).join('')}</section>`
-}
-
-// 会不会通知、到多少通知；点「修改」去设置
-function alertsRow(S) {
-  const at = (S.alerts || {}).at || '80'
-  return `<div class="alerts"><span>${BELL}<span>${at === 'off' ? L.quota.alertsOff : at === '100' ? L.quota.alertsFull : L.quota.alertsOn(at)}</span></span><button class="more" data-act="view" data-v="settings">${L.quota.change}</button></div>`
+  const line = ({ m, p, tok, usd, why }) => `<div class="none" data-key="${esc(m.id)}|${esc(p)}"><span class="strong">${providerLabel(R, p)} ${machineTag(m)}</span><span class="num pair"><b>${fmtTok(tok)}</b><span class="soft">${fmtUsd(usd)}</span></span><span class="mut">${why}</span></div>`
+  return `<section class="tight" data-key="none">${headRow(L.quota.none, L.quota.noneNote)}${rows.map(line).join('')}</section>`
 }
 
 function quotaTab(R, S) {
@@ -2887,13 +2851,15 @@ function quotaTab(R, S) {
     return { m, p, tok: total(R, [k], last - 6, last, 'tok'), usd: total(R, [k], last - 6, last, 'usd'), why: reason(q, q.items.find((x) => x.provider === p)) }
   })).filter((x) => x.tok > 0)
   if (!shown.length && !none.length && S.reading) return readingPage()
-  if (!shown.length && !none.length) return `<section class="blank"><span>${L.quota.empty}</span></section>`
-  return `${shown.length ? alertsRow(S) : ''}${all.length > 1 && shown.length ? `<div class="foot pad line">${L.quota.note}</div>` : ''}${shown.map(({ q, m, item }) => card(R, S, m, item, q.past, now)).join('')}${noneList(R, none)}`
+  const usedMode = S.quotaMode === 'used'
+  const tools = quotaTools(S, usedMode, shown.some(({ item }) => item.windows.some((w) => !w.resetsAt || w.resetsAt > now)))
+  if (!shown.length && !none.length) return `${tools}<section class="blank"><span>${L.quota.empty}</span></section>`
+  return `${tools}${all.length > 1 && shown.length ? `<div class="foot pad line">${L.quota.note}</div>` : ''}${shown.map(({ q, m, item }) => card(R, m, item, q.past, now, usedMode)).join('')}${noneList(R, none)}`
 }
 
 // ---- src/panel/views/settings.js
 // ============================================================================
-//  设置视图「数据来源与价格」（右上角进入）：语言 → 额度提醒 → 关怀 → 设备 → Provider → 价格
+//  设置视图「数据来源与价格」（右上角进入）：语言 → 额度显示 → 额度提醒 → 关怀 → 设备 → Provider → 价格
 // ============================================================================
 
 const FIELDS = ['in', 'out', 'cr', 'cw5', 'cw1h']
@@ -2919,7 +2885,7 @@ function source({ src, label }) {
   return (PUBLIC.includes(src) ? L.publicList : L.official)(esc(label))
 }
 
-function devices(R, S) {
+function deviceSettings(R, S) {
   const syncing = S.sync.syncing
   const live = new Map((S.sync.machines || []).map((m) => [m.id, m]))
   const rows = R.machines.map((m) => {
@@ -2927,13 +2893,13 @@ function devices(R, S) {
     const state = !m.included ? (m.local ? L.notCounted : L.off) : x.status === 'syncing' ? L.reading : x.status === 'error' ? L.connectFailed : x.status === 'no-workspace' ? L.noWorkspaceShort : x.syncedAt ? L.syncedShort(hm(x.syncedAt)) : L.notRead
     const warn = m.included && (x.status === 'error' || x.status === 'no-workspace')
     return `<label class="setrow"><i style="background:${m.included ? m.color : 'var(--off)'}"></i>
-      <span class="grow"><span>${esc(m.name)}</span><em>${m.local ? L.thisMachine : L.remote}${m.included && x.error && x.status === 'error' ? ' · ' + errorText(x.error) : ''}</em></span>
+      <span class="grow"><span>${esc(m.name)}</span><em>${m.local ? L.thisMachine : m.wsl ? L.wsl : L.remote}${m.included && x.error && x.status === 'error' ? ' · ' + errorText(x.error) : ''}</em></span>
       <span class="num ${warn ? 'warn' : 'muted'}">${state}</span><input type="checkbox" data-act="include" data-v="m:${esc(m.id)}" ${m.included ? 'checked' : ''} aria-label="${(m.local ? L.include : L.turnOn)(esc(m.name))}"></label>`
   }).join('')
-  return `<section><div class="row-b"><div><b>${L.machines}</b><div class="sub">${L.machinesSub(syncing ? L.readingNow : L.lastRefresh(hm(S.sync.syncedAt || R.generatedAt)))}</div></div>
-    <button class="btn" data-act="refresh"><span class="${syncing ? 'spin' : ''}">${REFRESH}</span>${syncing ? L.refreshingBtn : L.refreshUsage}</button></div>${rows}
+  return `<div class="row-b"><div><b>${L.machines}</b><div class="sub">${L.machinesSub(syncing ? L.readingNow : L.lastRefresh(hm(S.sync.syncedAt || R.generatedAt)))}</div></div>
+    <button class="btn" data-act="refresh" aria-busy="${!!syncing}"><span class="${syncing ? 'spin' : ''}">${REFRESH}</span>${L.refreshUsage}</button></div>${rows}
     <div class="foot">${L.machinesFoot('<span class="mono">~/.cache/orca-usage-panel/</span>')}</div>
-    <div class="foot${S.historyError ? ' warn' : ''}">${S.historyError ? L.historyFailed : L.historySince(dayLabel(R.days[0]))}</div></section>`
+    <div class="foot${S.historyError ? ' warn' : ''}">${S.historyError ? L.historyFailed : L.historySince(dayLabel(R.days[0]))}</div>${S.refreshError ? `<div class="foot warn">${L.refreshFailed}</div>` : ''}`
 }
 
 function providers(R) {
@@ -2999,7 +2965,8 @@ function prices(R, S) {
 function settingsView(R, S) {
   return `<header class="top"><div class="back"><button class="icon" data-act="view" data-v="main" aria-label="${L.back}">‹</button><div><div class="title">${L.settings}</div><div class="sub">${L.settingsSub}</div></div></div><div class="tools">${feedbackLink()}</div></header>
     ${linkFailure(S)}
-    ${S.sync.syncing ? `<div class="strip">${syncRows(R, S)}</div>` : ''}${language(S)}${alertSetting(S)}${careSwitch(S)}${devices(R, S)}${providers(R)}${prices(R, S)}`
+    ${language(S)}<section><div class="row-b"><b>${L.quota.mode}</b>${quotaSwitch(S)}</div>${S.modeError ? `<div class="foot warn">${L.modeFailed}</div>` : ''}</section>${alertSetting(S)}${careSwitch(S)}
+    <section class="devices">${deviceSettings(R, S)}</section>${providers(R)}${prices(R, S)}`
 }
 
 // ---- src/panel/views/main.js
@@ -3029,14 +2996,15 @@ function lostNote(R, S) {
     .map(([id, x]) => `<div class="warn">${esc(m.name)} · ${L[LOST[x.lost.why] || 'lostBroken'](esc(known.get(id)), x.lost.n)}</div>`)).join('')
 }
 
-const newsBlock = (S) => (S.alerts && S.alerts.news ? `<div class="news"><b>${L.news.title}</b><span>${L.news.body}</span><div class="actions"><button class="btn primary" data-act="newsOk">${L.news.ok}</button><button class="btn" data-act="newsSettings">${L.news.settings}</button></div></div>` : '')
+const newsBlock = (S) => (S.alerts && S.alerts.news ? `<div class="news" data-key="news"><b>${L.news.title}</b><span>${L.news.body}</span><div class="actions"><button class="btn primary" data-act="newsOk">${L.news.ok}</button><button class="btn" data-act="newsSettings">${L.news.settings}</button></div></div>` : '')
+const topBar = (R, S) => header(R, S) + tabBar(S) + linkFailure(S)
 
 function mainView(R, S) {
   const keys = comboKeys(R, S)
   const P = period(R, S)
   const body = { overview: overviewTab, activity: activityTab, quota: quotaTab }[S.tab](R, S, keys, P)
-  return `<div class="stick">${header(R, S)}${tabBar(S)}${linkFailure(S)}</div>${newsBlock(S)}${updateRow(S)}${syncStrip(R, S)}${S.tab === 'quota' ? '' : filterBar(R, S, P, keys)}
-    <div class="rise" data-key="${S.tab}">${body}</div>
+  return `<div class="stick">${topBar(R, S)}</div>${newsBlock(S)}${S.tab === 'quota' ? '' : filterBar(R, S, P, keys)}
+    <div class="rise" data-key="${S.tab}">${body}</div>${updateRow(S)}
     <div class="foot pad">${S.historyError ? `<div class="warn">${L.historyFailed}</div>` : ''}${S.tab === 'quota' ? '' : lostNote(R, S) + unreadNote(R, S)}${L.mainFoot}<div>${feedbackLink()}</div></div>${S.share ? shareDialog(R, S, keys, P) : ''}`
 }
 
@@ -3054,15 +3022,19 @@ const S = {
   // 时间段每次打开都从「今天」开始，不记忆；day 是 'YYYY-MM-DD'，calMonth 是月历正在看的 'YYYY-MM'，year 是年历正在看的年
   view: 'main', tab: 'overview', unit: 'tok', range: 'today', day: null, calOpen: false, calMonth: null, year: null,
   offDev: {}, offSrc: {}, srcOpen: false, kind: 'all', sortBy: 'use', sortDir: -1, more: false,
-  sync: { syncing: false, machines: [], syncedAt: null }, showStrip: false, historyError: false,
+  sync: { syncing: false, machines: [], syncedAt: null }, refreshError: false, historyError: false,
+  quotaMode: 'remaining', modeError: false,
   editing: null, priceDiff: null, priceStatus: null,
   reading: false, about: {}, update: null, linkFailed: '', // reading：插件刚启动，这一轮还没读完
-  alerts: { at: '80', told: [], news: false }, alertTest: null,
+  alerts: { at: '80', news: false }, alertTest: null,
   care: true, share: null, shareName: '', // share 不为空就是分享弹层开着
   lang: 'auto' // auto 跟随 Orca；worker 存着正本（状态栏也要用），本地记一份免得打开时闪一下
 }
 let R = null
 let syncSeq = 0
+let loadSeq = 0
+let modeSeq = 0
+let modeWrite = null
 
 async function rawRequest(name, input) {
   if (host && host.plugin && host.plugin.request) return host.plugin.request(name, input || {}, { timeoutMs: 120000 })
@@ -3098,10 +3070,23 @@ function render() {
   settle(app)
 }
 
+// 同步过程只更新原有的顶栏或设置里的设备区，正文等完整报表到齐再修补。
+function renderSync() {
+  const settings = S.view === 'settings'
+  const target = app.querySelector?.(settings ? '.devices' : '.stick')
+  if (R && target) paint(target, settings ? deviceSettings(R, S) : topBar(R, S))
+  else render()
+}
+
 async function load() {
-  const seq = syncSeq
+  const seq = syncSeq, id = ++loadSeq, mode = modeSeq
+  const pendingMode = modeWrite
   try {
     const res = await request('usage.get', { locale: orcaLocale() })
+    if (id !== loadSeq) return
+    if (R && !res.report?.days?.length) { S.refreshError = true; renderSync(); return }
+    S.refreshError = false
+    if (!pendingMode && mode === modeSeq) S.quotaMode = quotaModeOf(res.quotaMode)
     R = res.report || R // 刚启动时存着的数据还没读出来，是空的
     S.reading = res.fresh === false
     S.about = res.about || {}
@@ -3119,6 +3104,8 @@ async function load() {
     }
     if (R && !S.sync.machines.length) S.sync.machines = R.machines
   } catch (e) {
+    if (id !== loadSeq) return
+    if (R) { S.refreshError = true; renderSync(); return }
     paint(app, `<div class="empty pad">${L.loadFailed(errorText(String(e.message || e)))}</div>`)
     return
   }
@@ -3134,6 +3121,15 @@ async function loadPriceStatus() {
 const ACTIONS = {
   unit: (v) => { S.unit = v; request('unit.set', { unit: v }) },
   lang: (v) => { S.lang = v; request('lang.set', { lang: v }) },
+  quotaMode: (v) => {
+    S.quotaMode = quotaModeOf(v)
+    S.modeError = false
+    const id = ++modeSeq
+    // 连点时按点击顺序写入，异步返回的旧偏好不覆盖当前选择。
+    modeWrite = Promise.resolve(modeWrite).then(() => request('quotaMode.set', { mode: v }))
+      .catch(() => { if (id === modeSeq) { S.modeError = true; render() } })
+      .finally(() => { if (id === modeSeq) modeWrite = null })
+  },
   care: (v) => { S.care = v === 'on'; request('care.set', { on: S.care }) },
   alertAt: (v) => { S.alerts = { ...S.alerts, at: v }; request('alerts.set', { at: v }) },
   alertTry: async () => {
@@ -3176,12 +3172,22 @@ const ACTIONS = {
   shareLine: () => { S.share = nextLine(R, shareData(R, comboKeys(R, S), period(R, S), S.share.kind), S.share) },
   shareX: () => deliver(sendToX),
   shareSave: () => deliver(saveImage),
-  refresh: () => { if (S.sync.syncing) return; syncSeq++; S.sync.syncing = true; S.showStrip = true; request('usage.refresh') },
+  refresh: () => {
+    if (S.sync.syncing) return
+    const seq = ++syncSeq
+    S.sync.syncing = true
+    S.refreshError = false
+    request('usage.refresh').catch(() => {
+      if (seq !== syncSeq) return
+      S.sync.syncing = false
+      S.refreshError = true
+      renderSync()
+    })
+  },
   // 打不开时写出来的是 shown：反馈的地址不带预填的那一长串
   github: () => visit(REPO_URL),
   update: () => visit(S.update.url),
   feedback: () => visit(issueUrl(S.about), ISSUE_URL),
-  closeStrip: () => { S.showStrip = false },
   include: async (v, el) => { await request('filter.set', { key: v, included: el.checked }); await load() },
   edit: (v) => { S.editing = v },
   closeEdit: () => { S.editing = null },
@@ -3237,6 +3243,7 @@ app.addEventListener('click', async (ev) => {
   const fn = ACTIONS[el.dataset.act]
   if (!fn) return
   await fn(el.dataset.v, el, ev)
+  if (el.dataset.act === 'refresh') return renderSync()
   savePrefs()
   render()
 })
@@ -3256,7 +3263,7 @@ if (host && host.plugin && host.plugin.on) {
     S.sync.machines = p.machines
     if (!p.syncing) S.sync.syncedAt = Date.now()
     if (!R) load()
-    render()
+    else renderSync()
   })
   host.plugin.on('usage.changed', () => load())
 }

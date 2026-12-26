@@ -22,7 +22,7 @@
 
 - **概览**：一句话说清这段时间和之前比怎么样（今天只和前 7 天到同一时刻的平均比）；Token 和费用并排；按设备拆分；这些费用相当于什么（都是真实商品、国内售价，从 B站大会员到法拉利；英文界面另有一套美国的）。下面是 Token 构成（缓存读、缓存写、新输入、输出，按数量和按费用各一条）、趋势和模型。
 - **活动**：一整年的日历（一屏半年，左右滑看全年）、什么时候在用、项目、会话与 Bot。点一天就只看那天。会话能按用量或最近使用排，再点一下反过来；Bot 派出去的会话合并到 Bot 那一行。
-- **额度**：每台机器上每个来源的额度还剩多少、什么时候重置、照现在的速度大约会用到多少。没有额度的来源会列出原因，不当成 0。前几期要等插件自己记录到了才会出现。
+- **额度**：在这里或设置页切换「剩余」（默认）和「已用」。每台设备、每个来源分别显示。「剩余」用实心条表示当前余量，竖线表示剩余时间比例，条下写出重置时预计还剩多少。「已用」的竖线表示已过时间比例，实心条右边的浅色斜纹表示预计还要用的部分。周期过了一成开始预测。预计用量不超过 85% 时显示「充裕」，超过 85% 但不超过 100% 时标橙，提示「偏快」。预计用量超过 100% 时标红，提示「预计用完」。实际已用达到 100% 时标红，提示「已耗尽」。没有额度的来源会列出原因，不当成 0。前几期要等插件自己记录到了才会出现。
 
 另外还有：
 
@@ -63,7 +63,7 @@
 ## 隐私
 
 - **你的记录只读不改**，也不发给任何第三方。
-- **远程设备默认关闭**，你勾选了才会连接。
+- **远程设备和本机 WSL 实例默认关闭**，本机 WSL 同样按外部环境管理，需要在设置里手动勾选后才会连接。
 - **通知只用来说额度**：在你的电脑上生成，由 Orca 弹出。配对了 Orca 手机端的，Orca 会把它也转到手机上。
 - **插件自己只发起两种联网请求**：每天拉一次公开价格表，每 6 小时查一次新版本。都不带你的用量、设备名和账号。
 - **账号邮箱和 ID 在读到的那台机器上就丢掉**，不存也不传回；不读登录凭据。
@@ -91,7 +91,7 @@ orca plugin install https://github.com/CherryLover/orca-usage-panel --json
 
 插件会运行自己的代码，Orca 会先让你确认它要的权限：运行 Node 代码、插件自己的存储、接收 agent 状态变化、显示桌面通知（只用来提醒额度）。
 
-装好后只统计本机。要加上配对的远程设备，点面板右上角的齿轮，在「设备」里逐台勾选；取消勾选就不再连接那台机器。从 0.1.0 / 0.1.1 升级上来的也要重新勾选一次。
+装好后只统计本机。配对的远程设备和本机 WSL 实例同样按外部环境管理、默认关闭；要加上它们，点面板右上角的齿轮，在「设备」里逐台勾选；取消勾选就不再连接那台机器。从 0.1.0 / 0.1.1 升级上来的也要重新勾选一次。
 
 ## 怎么工作
 
@@ -114,7 +114,7 @@ provider 和模型都不写死：换一台电脑、换一个人用，面板里�
 
 Claude Code 等工具会清理旧的会话记录。插件每次读完，都会把每天的数字（按设备、小时、模型、项目）存进自己的存储，原始记录没了也还在。同一天读多少次都不会重复算，读到的变少了也不会盖掉已经存下的更大的数。按一台真实机器的用量估算，一年一台大约 150 KB；故意造的极端数据约 1.2 MB。Orca 给每个插件 5 MB。
 
-文件按大小和修改时间缓存，追加写的记录只读新增部分，所以后面的刷新很快。打开 Orca 时读一次，之后每 15 分钟一次；本机 agent 跑完一轮会单独刷新本机；面板上也可以手动刷新。
+文件按大小和修改时间缓存，追加写的记录只读新增部分，所以后面的刷新很快。打开 Orca 时读一次，之后每 15 分钟一次；本机 agent 跑完一轮会单独刷新本机；面板上也可以手动刷新。刷新时图标旋转，原有报表留在原位，设备进度可在设置页查看。
 
 ### 价格
 
@@ -151,7 +151,7 @@ Orca 数据目录 `<orcaUserData>` 是 macOS 的 `~/Library/Application Support/
 | `<orcaUserData>/bot-work.sqlite`、`<orcaUserData>/orchestration.db` | 把 Bot 派出的会话归到 Bot 名下 |
 | `<orcaUserData>/agy-sessions/*/conversations/*.db` | Orca 里 Antigravity 会话的用量 |
 
-远程设备的名单来自 `orca environment list --json`，不直接读 `orca-environments.json`。
+远程设备的名单来自 `orca host list --include-wsl --json`（旧版 Orca 回退到 `orca environment list --json`），不直接读 `orca-environments.json`。
 
 **Agent 的会话记录（只读）**
 
@@ -196,8 +196,10 @@ Orca 会话记录里登记的其他账号目录，也按同样的结构读取。
 
 | 命令 | 在哪台机器 | 留下什么 |
 | --- | --- | --- |
-| `orca environment list --json` | 本机 | 配对设备的名字 |
+| `orca host list --include-wsl --json`（回退：`orca environment list --json`） | 本机 | 配对设备与 WSL 实例的名字、ID 和平台 |
+| `orca terminal create/send/read/close --environment` | 本机 | 在已开启的远程设备后台终端里运行采集脚本（Windows 上使用 `--shell powershell.exe` 并通过 `terminal send` 分片上传）并读回 gzip+base64 结果 |
 | `orca status --json` | 本机 | Orca 的版本号，点「反馈」时预填 |
+| `orca plugin open <key> --panel usage --json` | 本机，只在你点状态栏「今日」时 | 什么都不留；把右侧边栏切到本面板 |
 | `orca account list --json` | 本机和已开启的远程设备 | 每个来源的名字、状态、失败代号、读取时间，以及每个额度窗口的名字、管哪一组模型、已用百分比、时长、重置时间。返回里还有账号邮箱和 ID，在那台机器上就丢掉，不传回、不存、不写日志。不带刷新参数，不读登录凭据。 |
 | `zstd -dcq` | 本机和已开启的远程设备，只在那台的 Node 自己解不开压缩过的会话时：低于 22.15，或者自带的 zstd 没通过插件的自检（22.18、24.11 上见过，24.22.1 起正常） | 什么都不留；直接解到内存，不写解开后的文件 |
 | `osascript`（macOS）、`powershell`（Windows）、`wl-copy` 或 `xclip`（Linux） | 本机，只在你点「分享到 X」时 | 什么都不留；把图片放进剪贴板，会换掉原来的内容。Linux 上会先找你的桌面会话：看 `/tmp/.X11-unix`、`$XDG_RUNTIME_DIR` 和 `/tmp` 里的文件名、属主和时间，不打开文件 |
@@ -211,6 +213,7 @@ Orca 会话记录里登记的其他账号目录，也按同样的结构读取。
 | `history.<设备>.<YYYY-MM>` | 每天的数字，按小时、provider、模型、项目 |
 | `machines` | 每台设备最近一次的摘要，含会话标题和额度 |
 | `quota` | 每个额度最近 12 期：重置时间、见过的最高百分比、读取时间 |
+| `quotaMode` | 额度显示，`remaining`（剩余）或 `used`（已用） |
 | `alerts` | 这一期哪些额度提醒过、在哪些设备上读到的、什么时候说的 |
 | `remotes`、`excluded`、`unit`、`lang`、`locale`、`care`、`shareName`、`alertAt`、`news` | 你的各项选择，以及新功能说明看过没有 |
 | `prices.*` | 价格表和你改过的价格 |
@@ -221,7 +224,7 @@ Orca 会话记录里登记的其他账号目录，也按同样的结构读取。
 | 路径 | 在哪台机器 | 说明 |
 | --- | --- | --- |
 | `~/.cache/orca-usage-panel/collect-v1.json` | 本机和已开启的远程设备 | 增量读取的缓存（写入时短暂出现 `.tmp`） |
-| `~/.cache/orca-usage-panel/collector-<hash>.cjs` | 已开启的远程设备 | 采集脚本，内容就是仓库里的 [`src/worker/collector.cjs`](src/worker/collector.cjs) |
+| `~/.cache/orca-usage-panel/collector-<hash>.cjs` | 已开启的远程设备 | 采集脚本，内容就是仓库里的 [`src/worker/collector.cjs`](src/worker/collector.cjs)（Windows 首次上传时短暂出现 `.b64`） |
 | `~/.cache/orca-usage-panel/out-<nonce>.txt` | 已开启的远程设备 | 待读回的结果，最后一页读完就删 |
 | `<系统临时目录>/oup-*` | 本机和已开启的远程设备 | SQLite 库的只读快照副本，用完就删 |
 | `<系统临时目录>/oup-share-*/usage.png` | 本机 | 正要放进剪贴板的分享图，放完就删 |
@@ -236,6 +239,8 @@ node --test test/*.test.mjs     # 单元测试 + 端到端测试（真实采集�
 node scripts/demo.mjs           # 生成演示页面 .orca/demo/*.html
 orca plugin dev watch . --check --json   # 在 Orca 里加载开发目录
 ```
+
+刷新测试用临时配置目录和虚构数据运行无头 Chrome 或 Chromium。浏览器不在 `PATH` 里时，可将 `CHROME_BIN` 设为浏览器可执行文件的路径。找不到浏览器时只跳过这一项。
 
 想提交改动，先看 [CONTRIBUTING.md](CONTRIBUTING.md)；目录结构和设计决定见 [CLAUDE.md](CLAUDE.md)。
 

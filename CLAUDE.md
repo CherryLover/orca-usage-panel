@@ -9,7 +9,7 @@ Orca 插件：把本机和用户开启的远程设备的 Token 用量合进右�
 `unread.mjs` 只看文件在不在和修改时间，不打开；路径必须有 Orca 源码或实测依据，加一条就同步改两份 README。
 同一个工具在 Orca 里有两个 id 的（`opencode2` 和 `opencode`）：采集时按读取器的 `aliases` 归到一个；以前存下的摘要由 `report.mjs` 的 `SAME_TOOL` 并。
 
-**远程设备默认关闭。** 只有 storage 的 `remotes` 里明确开启过的设备，才会开终端、写文件、运行采集脚本。
+**远程设备和本机 WSL 默认关闭。** 只有 storage 的 `remotes` 里明确开启过的设备，才会开终端、写文件、运行采集脚本。
 旧版本留下的数据、新配对的环境都不算同意（`test/consent.test.mjs` 守着这条）。动到读写路径时同步改 README 的「读写哪些文件」。
 
 **历史只增不减。** 原始记录会被各家工具清掉，所以每次采完把「天 × provider」并进 storage 的 `history.<设备>.<月>`。
@@ -18,8 +18,11 @@ Orca 插件：把本机和用户开启的远程设备的 Token 用量合进右�
 
 **额度只带走白名单里的数字。** `orca account list --json` 的返回里有账号邮箱和 ID，`collect/quota.mjs` 在那台机器上就只挑
 provider、状态、失败代号、窗口、百分比、重置时间；出错只给代号。不带 refresh 参数，不读凭据（`test/quota.test.mjs` 守着）。
-分模型的额度（Antigravity 的 Gemini 一组、Claude/GPT 一组，Claude 的 Fable）各算各的：组名来自 `group`，键来自组的编号加窗口长短，不跟着文案变；
-认不出名字的分项只在额度页列出来，不拿去提醒。Fable 用完别的模型还能用，账号的用完 Fable 也用不了；说法都在 `shared/limits.js`（谁、哪段时间、还有什么能用）。
+分模型的额度（Antigravity 的 Gemini 一组、Claude/GPT 一组，Claude 的 Fable）各算各的。同一个分项有两套键，别混用：
+额度页和往期照来源的原名显示、按 `shared/quota.js` 的 `windowKey`（kind + 原名）存取，改了它已存的往期就对不上；
+提醒按 `worker/limits.mjs` 的 `alertKey`（组的编号 + 窗口长短），不跟着文案变。认不出名字的分项只在额度页列出来，不拿去提醒。
+Fable 用完别的模型还能用，账号的用完 Fable 也用不了；提醒的说法都在 `worker/limits.mjs`（谁、哪段时间、还有什么能用）。
+额度页有「剩余 / 已用」两种看法（storage: `quotaMode`），风险四级按预测的用量分，两种看法结论一致。
 额度跟着账号走，按「设备 + provider」各显示各的，绝不相加；没有额度的说原因，不当成 0；前几期只画自己记到的。
 
 **提醒宁可少说，不说错。** 每个额度的每一期记成一个 track（storage: `alerts`），同一期同一档只说一次，先记再发，发失败才撤回。
@@ -37,11 +40,12 @@ provider、状态、失败代号、窗口、百分比、重置时间；出错只
 
 ```
 worker (Orca 主机, Node 24)
-  ├─ machines.mjs   设备 = 本机 + `orca environment list` 里配对的远程环境；名字照 Orca
+  ├─ machines.mjs   设备 = 本机 + `orca host list --include-wsl` 里的远程环境和 WSL（旧版 Orca 退回 `orca environment list`）；名字照 Orca
   ├─ 本机：collect/main.mjs 直接 import
   ├─ 已开启的远程：channel.mjs 调 Orca 自己的 CLI（`orca terminal create/read/close --environment`）
   │        在那台的第一个工作区开后台终端，敲一行 `printf <b64> | base64 -d | sh`
   │        → 用 ~/.orca-remote 的 Node 跑采集脚本 → gzip+base64 分页打印 → 按游标读回
+  │        Windows 远程走 PowerShell：脚本用 `terminal send` 分片送过去；最多同时读 3 台
   │        （插件宿主 API 的 workspace.list / terminal.* 只看得到本机运行时，够不着配对环境）
   ├─ history.mjs    各机「天 × 小时 × provider × 模型」「天 × 项目」并进历史；报表读的是历史 ∪ 这次读到的
   ├─ quota-history.mjs  每个额度窗口按期记最高百分比，留 12 期
@@ -76,7 +80,7 @@ src/collect/            在每台机器上跑；只用 Node 内置模块
 src/shared/i18n.js      中英文案、语言判断；面板和 worker（状态栏）共用
 src/shared/goods.js     等价物的商品、售价、汇率；发版前按「等价物」一节复查
 src/shared/cost.js      价格 → 费用公式；五类 Token 的顺序 [输入, 输出, 缓存读, 缓存写5m, 缓存写1h] 全仓库一致
-src/shared/limits.js    额度的公共算法：速度、什么时候用完、新旧、时间写法；面板、状态栏、提醒共用
+src/shared/quota.js     额度页和往期共用的键、剩余 / 已用、提醒的档位
 src/worker/
   index.mjs             组合根：同步调度（启动 / 15 分钟 / 手动 / 本机 agent 完成）、面板接口、状态栏
   machines.mjs          设备发现与命名
@@ -88,6 +92,7 @@ src/worker/
   history.mjs           历史：分组、合并、按月读写
   quota-history.mjs     额度的历史（storage: quota）
   alerts.mjs            额度提醒的规则、措辞和发送（storage: alerts、alertAt）
+  limits.mjs            提醒用的算法：认哪一项额度、几点用完、还有什么能用、时间写法
   open-panel.mjs        点「今日」打开面板
   clipboard.mjs         图片进系统剪贴板（osascript / powershell / wl-copy、xclip）
   linux-display.mjs     Orca 不传 DISPLAY 等变量，按套接字和属主补上
@@ -102,7 +107,7 @@ src/panel/              构建时按 build.mjs 里的顺序拼成一个脚本，
   share/                shapes 画图小件、goods + rides 等价物插画（日常物件 / 车船飞机）、care 5 张关怀、card 分享图 SVG、dialog 弹层、挑哪句文案、文案长度、deliver 送出去
 test/                   units（解析、分页、费用）+ readers（dsh、Claude 去重、漏统计提示、DeepSeek 价格）+ opencode（新旧表、-wal、分叉、读取失败）+ grok（分叉、子代理、xAI 价格）+ hermes（新旧库、差额、算在哪天）+ gemini（新旧文件、重写的消息）+ history（历史）+ quota（额度白名单）+ alerts（额度提醒、状态栏提示、点击打开面板）+ clipboard（剪贴板）+ limits（存储 / 应答 / 分页上限）
                         + views（结论、关怀、年历、额度页、分享）+ panel（运行面板成品、模拟点击）+ i18n（中英文案一致、不漏翻）
-                        + startup（启动时的读取状态、反馈链接）+ updates（新版本提醒、GitHub 入口）+ consent（远程默认关闭）+ build（提交的产物和源码一致）+ e2e（假宿主，真采集，真 sh 通道）
+                        + startup（启动时的读取状态、反馈链接）+ refresh（真浏览器里刷新不闪、不位移，要 CHROME_BIN，没设就跳过）+ channel（Windows 远程通道）+ limits（应答的对象数）+ updates（新版本提醒、GitHub 入口）+ consent（远程默认关闭）+ build（提交的产物和源码一致）+ e2e（假宿主，真采集，真 sh 通道）
 .gstack/pregate.json     提交前检查：src/panel 挪走的旧文件由哪些测试接着守
 scripts/demo.mjs        虚构数据的演示页，README 截图用
 images/                 README 截图（演示数据，*.zh.png 是中文版）；hero*.png 是 README 主图；store/ 是官网插件页的图标、封面、截图，写在清单里，随版本 tag 生效（Orca 限制：封面和截图 ≤1 / 1.5 MB，说明 ≤120 字符，alt ≤160）

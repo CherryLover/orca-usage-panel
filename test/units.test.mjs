@@ -1,7 +1,13 @@
 // 解析器和小工具的单元测试：价格页、终端分页、费用公式
 import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
+import { readOrca, titleOf } from '../src/collect/orca-db.mjs'
 import { decode, parsePage } from '../src/worker/channel.mjs'
+import { createOpener, pluginKey } from '../src/worker/open-panel.mjs'
 import { parseAnthropic, parseGoogle, parseOpenAI } from '../src/worker/price-sources.mjs'
 import { normalize } from '../src/worker/prices.mjs'
 import { costOf } from '../src/worker/report.mjs'
@@ -42,4 +48,49 @@ test('模型 id 规整和费用公式', () => {
   assert.equal(costOf([1e6, 1e6, 1e6, 1e6, 1e6], { in: 4, out: 20, cr: 0.2, cw5: 5, cw1h: 8 }), 37.2)
   // 没有缓存写单价时按输入价
   assert.equal(costOf([0, 0, 0, 1e6, 0], { in: 2, out: 10, cr: 0.1, cw5: null, cw1h: null }), 2)
+})
+
+test('点「今日」：用命令行切到我们的面板，编号按装在哪里来定；连点只跑一次，打不开不抛错', async () => {
+  const at = '/Library/Application Support/orca/plugins/cherrylover.multi-machine-usage/0ab1/src/worker/open-panel.mjs'
+  assert.equal(pluginKey(at), 'cherrylover.multi-machine-usage')
+  assert.equal(pluginKey('C:\\Users\\u\\AppData\\Roaming\\orca\\plugins\\cherrylover.multi-machine-usage\\0ab1\\src\\worker\\open-panel.mjs'), 'cherrylover.multi-machine-usage')
+  assert.equal(pluginKey('/code/plugins/orca-usage-panel/src/worker/open-panel.mjs'), 'local.multi-machine-usage')
+  const runs = [], logs = []
+  let finish
+  const open = createOpener({ key: 'k', log: (m) => logs.push(m), run: (args) => { runs.push(args); return new Promise((ok, no) => { finish = { ok, no } }) } })
+  const clicks = [open(), open(), open()]
+  finish.ok({})
+  assert.deepEqual(await Promise.all(clicks), Array(3).fill({ opened: true }))
+  assert.deepEqual(runs, [['plugin', 'open', 'k', '--panel', 'usage']])
+  const again = open()
+  finish.no(new Error('no_workspace'))
+  assert.deepEqual(await again, { opened: false })
+  assert.deepEqual([runs.length, logs], [2, ["Couldn't open the panel: no_workspace"]])
+})
+
+test('orca-db 会话标题：providerConversationTitle 为对象或字符串都能安全取字符串，不出 [object Object]', async () => {
+  assert.equal(titleOf('直接标题'), '直接标题')
+  assert.equal(titleOf({ providerSessionId: 'p1', title: '对象里的标题' }), '对象里的标题')
+  assert.equal(titleOf({ providerSessionId: 'p2', title: '' }), null)
+  assert.equal(titleOf({ providerSessionId: 'p3' }), null)
+  assert.equal(titleOf(''), null)
+  assert.equal(titleOf(null), null)
+
+  const home = mkdtempSync(join(tmpdir(), 'oup-orca-db-'))
+  try {
+    const dir = join(home, '.orca')
+    mkdirSync(dir, { recursive: true })
+    const db = new DatabaseSync(join(dir, 'agent-session-domain.db'))
+    db.exec('create table agent_session_records (session_id text, adopted_native_id text, record_json text)')
+    const ins = db.prepare('insert into agent_session_records values (?, ?, ?)')
+    ins.run('s1', 'n1', JSON.stringify({ provider: 'antigravity', conversationName: '手写会话名', providerConversationTitle: { providerSessionId: 'p1', title: '被覆盖' } }))
+    ins.run('s2', 'n2', JSON.stringify({ provider: 'antigravity', providerConversationTitle: { providerSessionId: 'p2', title: 'AGY 对象标题' } }))
+    ins.run('s3', 'n3', JSON.stringify({ provider: 'claude', providerConversationTitle: '纯字符串标题' }))
+    ins.run('s4', 'n4', JSON.stringify({ provider: 'antigravity', providerConversationTitle: { providerSessionId: 'p4' } }))
+    db.close()
+
+    const { records } = await readOrca(home)
+    const byId = Object.fromEntries(records.map((r) => [r.orcaId, r.name]))
+    assert.deepEqual(byId, { s1: '手写会话名', s2: 'AGY 对象标题', s3: '纯字符串标题', s4: null })
+  } finally { rmSync(home, { recursive: true, force: true }) }
 })

@@ -11,10 +11,11 @@
 import { readFileSync } from 'node:fs'
 import { userInfo } from 'node:os'
 import { LANGS, WORDS, langOf } from '../shared/i18n.js'
-import { ALERT_AT, readingsOf } from '../shared/limits.js'
+import { ALERT_AT, quotaModeOf } from '../shared/quota.js'
 import { collect } from '../collect/main.mjs'
 import { cliRun } from '../collect/orca-cli.mjs'
 import { createAlerts } from './alerts.mjs'
+import { readingsOf } from './limits.mjs'
 import { cliTransport, collectRemote, firstWorktree } from './channel.mjs'
 import { createClipboard } from './clipboard.mjs'
 import { createHistory } from './history.mjs'
@@ -45,10 +46,10 @@ const DEFAULTS = {
   orcaVersion: async () => (await cliRun(['status'])).runtime.appVersion,
   latestTag: () => latestTag(),
   collectLocal: (tz) => collect({ tz }),
-  async collectEnv(envId, tz) {
+  async collectEnv(envId, tz, platform) {
     const wt = await firstWorktree(envId)
     if (!wt) { const e = new Error('no-workspace'); e.code = 'no-workspace'; throw e }
-    return collectRemote(cliTransport(envId, wt), { tz })
+    return collectRemote(cliTransport(envId, wt, { platform }), { tz, platform })
   }
 }
 
@@ -98,9 +99,10 @@ export function start(orca, deps = DEFAULTS) {
     const saved = {}
     let quota = (await store.get('quota')) || {}
     for (const m of state.machines) {
-      if (!m.summary) { saved[m.id] = { name: m.name }; continue } // 没读到过的也记个名字：下次启动时设备的顺序和颜色不变
+      const meta = { name: m.name, ...(m.platform ? { platform: m.platform } : {}), ...(m.wsl ? { wsl: true } : {}), ...(m.server ? { server: m.server } : {}) }
+      if (!m.summary) { saved[m.id] = meta; continue } // 没读到过的也记个名字：下次启动时设备的顺序和颜色不变
       const kept = await keepHistory(m)
-      saved[m.id] = { summary: kept ? { ...m.summary, cells: [], projects: [] } : m.summary, syncedAt: m.syncedAt, name: m.name }
+      saved[m.id] = { summary: kept ? { ...m.summary, cells: [], projects: [] } : m.summary, syncedAt: m.syncedAt, ...meta }
       quota = mergeQuota(quota, m.id, m.summary.quota)
     }
     await store.set('machines', saved)
@@ -136,7 +138,7 @@ export function start(orca, deps = DEFAULTS) {
     m.status = 'syncing'
     progress()
     try {
-      m.summary = m.kind === 'local' ? await deps.collectLocal(tz) : await deps.collectEnv(m.envId, tz)
+      m.summary = m.kind === 'local' ? await deps.collectLocal(tz) : await deps.collectEnv(m.envId, tz, m.platform)
       m.syncedAt = Date.now()
       m.status = 'ok'
       m.error = null
@@ -156,7 +158,16 @@ export function start(orca, deps = DEFAULTS) {
       if (!only) await loadMachines()
       const excluded = await excludedNow()
       const targets = state.machines.filter((m) => (!only || m.id === only) && !excluded[`m:${m.id}`])
-      await Promise.all(targets.map(syncOne))
+      const locals = targets.filter((m) => m.kind === 'local')
+      const remotes = targets.filter((m) => m.kind !== 'local')
+      const runRemotes = async () => {
+        const q = [...remotes]
+        const workers = Array.from({ length: Math.min(3, q.length) }, async () => {
+          while (q.length && !state.stopped) await syncOne(q.shift())
+        })
+        await Promise.all(workers)
+      }
+      await Promise.all([...locals.map(syncOne), runRemotes()])
       state.syncedAt = Date.now()
       await persist()
       if (!only) firstRound()
@@ -184,7 +195,7 @@ export function start(orca, deps = DEFAULTS) {
   const limits = async () => ({ readings: readingsOf(state.machines, await excludedNow(), now()), W: WORDS[await lang()], nameOf: providerName, lastUse: lastUse() })
 
   async function alertRound() {
-    try { if (await alerts.run(await limits())) orca.panels.post('usage.changed', { at: Date.now() }) } catch (e) { orca.log(`Limit alerts failed: ${e.message}`) }
+    try { await alerts.run(await limits()) } catch (e) { orca.log(`Limit alerts failed: ${e.message}`) }
   }
 
   // 第一轮读完就告诉面板，不等价格表；读失败也算读完，面板才不会一直停在「正在读取」
@@ -231,7 +242,7 @@ export function start(orca, deps = DEFAULTS) {
       await orca.host.call('statusBar.update', {
         id: STATUS_ID,
         text: W.barToday(unit === 'usd' ? `≈$${Math.round(usd)}` : short(tok)),
-        tooltip: W.barTip(short(tok), `$${usd.toFixed(2)}`) // 只说今天的总数；分设备和额度都在面板里
+        tooltip: W.barTip(short(tok), `$${usd.toFixed(2)}`) // 只说今天的总数；分设备都在面板里
       })
     } catch (e) {
       orca.log(`Status bar update failed: ${e.message}`)
@@ -246,11 +257,12 @@ export function start(orca, deps = DEFAULTS) {
     if (typeof locale === 'string' && locale !== (await store.get('locale'))) { await store.set('locale', locale); statusBar() }
     return pack({
       report: state.ready ? await report() : null, fresh: state.fresh, about: { ...ABOUT, orca: state.orcaVersion }, update: await updates.found(), syncing: state.syncing, syncedAt: state.syncedAt, historyError: state.historyError,
-      unit: (await store.get('unit')) || 'tok', lang: (await store.get('lang')) || 'auto', care: (await store.get('care')) !== false,
-      alerts: { at: await alerts.level(), told: await alerts.told(), news: state.ready && (await store.get('news')) !== NEWS }, shareName: (await store.get('shareName')) ?? userName()
+      quotaMode: quotaModeOf(await store.get('quotaMode')), unit: (await store.get('unit')) || 'tok', lang: (await store.get('lang')) || 'auto', care: (await store.get('care')) !== false,
+      alerts: { at: await alerts.level(), news: state.ready && (await store.get('news')) !== NEWS }, shareName: (await store.get('shareName')) ?? userName()
     })
   })
   orca.panels.handle('lang.set', async ({ lang }) => { await store.set('lang', LANGS.includes(lang) ? lang : 'auto'); statusBar(); orca.panels.post('usage.changed', { at: Date.now() }); return { ok: true } })
+  orca.panels.handle('quotaMode.set', async ({ mode }) => { await store.set('quotaMode', quotaModeOf(mode)); return { ok: true } })
   orca.panels.handle('care.set', async ({ on }) => { await store.set('care', on !== false); return { ok: true } })
   orca.panels.handle('alerts.set', async ({ at }) => { if (ALERT_AT.includes(at)) await alerts.set(at, await limits()); return { ok: true } })
   orca.panels.handle('alerts.test', async () => {
@@ -333,7 +345,7 @@ function manifestVersion() {
 }
 
 const userName = () => { try { return userInfo().username.slice(0, NAME_MAX) } catch { return '' } }
-const remembered = (saved) => [localMachine(), ...Object.entries(saved).filter(([id]) => id.startsWith('env:')).map(([id, m]) => ({ id, name: m.name, kind: 'remote', envId: id.slice(4) }))]
+const remembered = (saved) => [localMachine(), ...Object.entries(saved).filter(([id]) => id.startsWith('env:')).map(([id, m]) => ({ id, name: m.name, kind: 'remote', envId: id.slice(4), ...(m.platform ? { platform: m.platform } : {}), ...(m.wsl || /^env:wsl:/i.test(id) ? { wsl: true } : {}), ...(m.server ? { server: m.server } : {}) }))]
 
 function short(n) {
   if (n >= 1e9) return `${(n / 1e9).toFixed(n >= 1e10 ? 1 : 2).replace(/\.?0+$/, '')}B`

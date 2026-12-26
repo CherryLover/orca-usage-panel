@@ -1,7 +1,7 @@
 // ============================================================================
-//  额度的公共算法：面板、状态栏、提醒三处用同一套，免得说法对不上
-//    窗口 w = { kind, name, pool, used, minutes, resetsAt }，used 是用掉的百分比；name、pool 只有分项才有
-//    只算，不存也不说话；怎么说在 i18n 的 quota / limits 两组
+//  额度提醒用的算法：哪一项额度、照现在的速度几点用完、还有什么能用（面板额度页另有自己的画法）
+//    窗口 w = { kind, name, pool, used, minutes, resetsAt }，used 是用掉的百分比；name、part、pool 只有分项才有
+//    只算，不存也不说话；怎么说在 i18n 的 limits 组
 // ============================================================================
 export const HOUR = 3600_000
 export const DAY = 24 * HOUR
@@ -9,18 +9,16 @@ export const STALE_MS = 2 * HOUR // 比这还旧的读数不下结论
 export const ENOUGH = 0.1 // 时间过了这么多才推「照现在的速度」
 const FAR = 6 * DAY // 离得比这远，只说周几会分不清是哪一周
 
-export const ALERT_AT = ['80', '90', '100', 'off']
-export const warnAt = (at) => (at === '90' ? 90 : 80) // 从多少开始标黄
-
 const MAIN_FIRST = ['weekly', 'monthly', 'bucket', 'fableWeekly', 'session']
 export const byMain = (a, b) => MAIN_FIRST.indexOf(a.kind) - MAIN_FIRST.indexOf(b.kind) || (a.pool && a.pool === b.pool ? b.minutes - a.minutes : 0)
-export const windowKey = (w) => (w.pool ? `pool:${w.pool}:${w.minutes || 0}` : w.name ? `${w.kind}:${w.name}` : w.kind)
+// 提醒认的是哪一组，来源改了叫法也还是它；和存往期的 windowKey（shared/quota.js，按名字）不是一回事
+export const alertKey = (w) => (w.pool ? `pool:${w.pool}:${w.minutes || 0}` : w.name ? `${w.kind}:${w.name}` : w.kind)
 export const isShort = (w) => (w.minutes ? w.minutes * 60_000 < DAY : w.kind === 'session')
-// 认不出名字的分项：几个会混成一个，只在面板上列出来，不拿去提醒
-const nameless = (w) => w.kind === 'bucket' && !w.name
+// 不拿去提醒的分项：认不出名字的，几个会混成一个；旧版存下的没有 pool，等新读数来了再说，免得换了键当成新的一期
+const unsure = (w) => w.kind === 'bucket' && (!(w.part || w.name) || w.pool === undefined)
 
 // ---- 说的是哪一部分、哪一段时间：「Claude 的 Fable」「本周」 ----
-export const partOf = (w) => (w.kind === 'fableWeekly' ? 'Fable' : w.name || null)
+export const partOf = (w) => (w.kind === 'fableWeekly' ? 'Fable' : w.part || w.name || null)
 const hoursLong = (w) => Math.round((w.minutes || 300) / 60)
 
 // Gemini CLI 的分项一律写成 60 分钟，不是真的窗口长度，所以不到 5 小时的不说多长
@@ -71,15 +69,15 @@ export function whenOf(W, ms, now) {
 // 推出来的时间只说到小时
 export function hourOf(W, ms, now) {
   const d = new Date(Math.round(ms / HOUR) * HOUR)
-  if (sameDay(d, now)) return W.quota.hourToday(d.getHours())
-  return d - now < FAR ? W.quota.hourAt(W.week[d.getDay()], d.getHours()) : W.quota.hourOn(W.date(d.getMonth() + 1, d.getDate()), d.getHours())
+  if (sameDay(d, now)) return W.limits.hourToday(d.getHours())
+  return d - now < FAR ? W.limits.hourAt(W.week[d.getDay()], d.getHours()) : W.limits.hourOn(W.date(d.getMonth() + 1, d.getDate()), d.getHours())
 }
 
 // 计入的机器和来源现在读到的额度，一个窗口一条。已经过了重置时间、还没读到新数字的不算
 export function readingsOf(machines, excluded, now) {
   return machines.filter((m) => m.summary && m.summary.quota && !excluded[`m:${m.id}`]).flatMap((m) => m.summary.quota.items
     .filter((x) => x.status === 'ok' && x.updatedAt && !excluded[`p:${x.provider}`])
-    .flatMap((x) => x.windows.filter((w) => !nameless(w) && !(w.resetsAt && w.resetsAt <= now)).map((w) => ({ mid: m.id, p: x.provider, k: windowKey(w), w, at: x.updatedAt, stale: now - x.updatedAt > STALE_MS }))))
+    .flatMap((x) => x.windows.filter((w) => !unsure(w) && !(w.resetsAt && w.resetsAt <= now)).map((w) => ({ mid: m.id, p: x.provider, k: alertKey(w), w, at: x.updatedAt, stale: now - x.updatedAt > STALE_MS }))))
 }
 
 // ---------------------------------------------------------------- 用完一个，还有什么能用 ----

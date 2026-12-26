@@ -1,5 +1,5 @@
 // ============================================================================
-//  外壳：顶栏 → 页签 → 刷新进度，和几个到处都用的小零件
+//  外壳：顶栏（含刷新状态）、页签和几个到处都用的小零件
 // ============================================================================
 import { L } from '../../shared/i18n.js'
 import { esc, hm } from '../core/format.js'
@@ -13,7 +13,7 @@ export const CAL = icon(13, '<rect x="3" y="5" width="18" height="16" rx="2"/><p
 export const CROSS = icon(12, '<path d="M5 5l14 14M19 5L5 19"/>', 2.5)
 export const REFRESH = icon(15, '<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>')
 
-export const seg = (items, cur, act) => `<div class="seg">${items.map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${cur === v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div>`
+export const seg = (items, cur, act, { slide = false, key = '' } = {}) => `<div class="seg${slide ? ' seg-slide' : ''}"${key ? ` data-key="${key}"` : ''}>${slide ? '<span class="seg-thumb" aria-hidden="true"></span>' : ''}${items.map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${cur === v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div>`
 export const headRow = (title, note = '') => `<div class="row-b"><h2>${title}</h2><span class="mut">${note}</span></div>`
 
 // 按设备分段的横条：颜色只代表设备
@@ -26,14 +26,18 @@ export function deviceBar(machines, dev, max, of) {
 export const deviceTips = (machines, dev, of, fmt) => machines.filter((m) => dev[m.id] && of(dev[m.id]) > 0).map((m) => ({ c: m.color, n: m.name, v: fmt(of(dev[m.id])) }))
 
 export function header(R, S) {
-  const syncing = S.sync.syncing
-  const sub = syncing ? L.refreshing : L.headline(R.machines.filter((m) => m.included).length, hm(S.sync.syncedAt || R.generatedAt))
+  const syncing = !!S.sync.syncing
+  const included = R.machines.filter((m) => m.included)
+  const live = new Map((S.sync.machines || []).map((m) => [m.id, m]))
+  const bad = included.filter((m) => ['error', 'no-workspace'].includes((live.get(m.id) || m).status)).length
+  const sub = S.modeError ? L.modeFailed : syncing ? L.refreshing : S.refreshError ? L.refreshFailed
+    : bad ? L.syncDone(included.length - bad, bad) : L.headline(included.length, hm(S.sync.syncedAt || R.generatedAt))
   const last = R.days.length - 1
   const wait = S.reading && !total(R, comboKeys(R, S), last, last, 'tok') // 今天的还没读出来，先不分享 0
-  return `<header class="top"><div><div class="title">${L.usage}</div><div class="sub">${sub}</div></div>
+  return `<header class="top"><div class="cut"><div class="title">${L.usage}</div><div class="sub cut${S.modeError || S.refreshError || (bad && !syncing) ? ' warn' : ''}" role="status" title="${sub}">${sub}</div></div>
     <div class="tools"><button class="icon" data-act="github" title="${L.githubTip}" aria-label="${L.githubTip}">${GITHUB}</button>
     <button class="icon" data-act="share"${wait ? ' disabled' : ''} title="${L.share.title}" aria-label="${L.share.title}">${SHARE}</button>
-    <button class="icon${syncing ? ' busy' : ''}" data-act="refresh" title="${L.refreshTip}" aria-label="${L.refreshUsage}"><span class="${syncing ? 'spin' : ''}">${REFRESH}</span></button>
+    <button class="icon${syncing ? ' busy' : ''}" data-act="refresh" aria-busy="${syncing}" title="${L.refreshTip}" aria-label="${L.refreshUsage}"><span class="${syncing ? 'spin' : ''}">${REFRESH}</span></button>
     <button class="icon" data-act="view" data-v="settings" title="${L.settings}" aria-label="${L.settings}">${GEAR}</button></div></header>`
 }
 
@@ -60,24 +64,3 @@ export const tabBar = (S) => `<div class="tabs" role="tablist">${TABS.map((t) =>
 
 // worker 报的错误是代号（no-node、timeout…），认识的翻成当前语言，其余原样显示
 export const errorText = (e) => esc(L.errors[e] || e || '')
-
-export function syncRows(R, S) {
-  const live = new Map((S.sync.machines || []).map((m) => [m.id, m]))
-  return R.machines.filter((m) => m.included).map((m) => {
-    const x = live.get(m.id) || m
-    const st = x.status
-    const text = st === 'syncing' ? L.reading : st === 'ok' ? L.syncedAt(hm(x.syncedAt)) : st === 'error' ? L.offline(errorText(x.error)) : st === 'no-workspace' ? L.noWorkspace : L.queued
-    const cls = st === 'error' || st === 'no-workspace' ? 'warn' : st === 'ok' ? 'good' : ''
-    return `<div class="srow"><i style="background:${m.color}"></i><span>${esc(m.name)} <em>${m.local ? L.thisMachine : L.viaOrca}</em></span><span class="num ${cls}">${text}</span></div>`
-  }).join('')
-}
-
-export function syncStrip(R, S) {
-  if (!S.sync.syncing && !S.showStrip) return ''
-  const done = !S.sync.syncing
-  const on = new Set(R.machines.filter((m) => m.included).map((m) => m.id))
-  const ms = (S.sync.machines || []).filter((m) => on.has(m.id))
-  const bad = ms.filter((m) => m.status === 'error' || m.status === 'no-workspace').length
-  const title = done ? L.syncDone(ms.length - bad, bad) : L.syncRunning
-  return `<div class="strip" data-key="strip"><div class="strip-head"><b>${title}</b>${done ? `<button data-act="closeStrip">${L.close}</button>` : ''}</div>${syncRows(R, S)}</div>`
-}

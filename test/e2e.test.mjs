@@ -84,7 +84,7 @@ test('本机 + 经终端的「远程」都能采到，面板能画出来', { tim
   assert.equal(sumOf(remote.id), sumOf(local.id), '同一台机器，两条路采到的应该一样')
   assert.match(f.calls.last.text, /^今日 /)
 
-  const S = { view: 'main', tab: 'overview', care: true, shareName: '', unit: 'tok', range: '7', offDev: {}, offSrc: {}, srcOpen: true, kind: 'all', sortBy: 'use', sortDir: -1, more: true, sync: { syncing: false, machines: R.machines }, showStrip: true, editing: null, priceDiff: null }
+  const S = { view: 'main', tab: 'overview', care: true, shareName: '', unit: 'tok', range: '7', offDev: {}, offSrc: {}, srcOpen: true, kind: 'all', sortBy: 'use', sortDir: -1, more: true, sync: { syncing: false, machines: R.machines }, editing: null, priceDiff: null }
   const someDay = R.days[R.days.length - 3]
   for (const unit of ['tok', 'usd']) for (const [range, day] of [['today', null], ['day', someDay], ['7', null], ['30', null], ['all', null]]) {
     const [over, act, quota] = ['overview', 'activity', 'quota'].map((tab) => mainView(R, { ...S, tab, unit, range, day, calOpen: true }))

@@ -16,7 +16,41 @@ function localName(platform = process.platform) {
 
 export const localMachine = () => ({ id: 'local', name: localName(), kind: 'local' })
 
+const isWslId = (id) => /^wsl:/i.test(String(id || ''))
+
 export async function discoverMachines(run = cliRun) {
+  try {
+    const { hosts } = await run(['host', 'list', '--include-wsl'])
+    if (Array.isArray(hosts)) {
+      return [
+        localMachine(),
+        ...hosts
+          .filter((h) => h && (h.kind === 'environment' || h.kind === 'wsl'))
+          .map((h) => {
+            const wsl = h.kind === 'wsl' || isWslId(h.id)
+            return {
+              id: `env:${h.id}`,
+              name: h.name,
+              kind: 'remote',
+              envId: h.id,
+              ...(h.platform ? { platform: h.platform } : {}),
+              ...(wsl ? { wsl: true } : {}),
+              ...(h.kind === 'wsl' ? { server: h.server || null } : h.server ? { server: h.server } : {})
+            }
+          })
+      ]
+    }
+  } catch { /* 旧版 Orca 回退到 environment list */ }
   const { environments = [] } = await run(['environment', 'list'])
-  return [localMachine(), ...environments.map((e) => ({ id: `env:${e.id}`, name: e.name, kind: 'remote', envId: e.id }))]
+  return [
+    localMachine(),
+    ...environments.map((e) => ({
+      id: `env:${e.id}`,
+      name: e.name,
+      kind: 'remote',
+      envId: e.id,
+      ...(e.hostPlatform ? { platform: e.hostPlatform } : {}),
+      ...(isWslId(e.id) ? { wsl: true } : {})
+    }))
+  ]
 }

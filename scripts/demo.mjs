@@ -4,10 +4,11 @@
 //    node scripts/demo.mjs && 用浏览器打开 .orca/demo/main.en.html
 // ============================================================================
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { buildReport } from '../src/worker/report.mjs'
 import { SNAPSHOT } from '../src/worker/price-snapshot.mjs'
 
-const root = new URL('../', import.meta.url).pathname
+const root = fileURLToPath(new URL('../', import.meta.url))
 const today = new Date()
 const day = (n) => new Date(today.getTime() - n * 86400000).toISOString().slice(0, 10)
 let seed = 7
@@ -82,7 +83,7 @@ mkdirSync(root + '.orca/demo', { recursive: true })
 const PAGES = { main: null, activity: '[data-v=activity]', quota: '[data-v=quota]', share: '[data-act=share]', settings: '[data-v=settings]' }
 for (const lang of ['en', 'zh']) for (const [name, press] of Object.entries(PAGES)) {
   seed = 7
-  const res = JSON.stringify({ report: report(DEMO[lang]), unit: 'tok', syncing: false, syncedAt: Date.now(), lang, care: true, alerts: { at: '80', told: [], news: false }, shareName: 'alex' })
+  const res = JSON.stringify({ report: report(DEMO[lang]), unit: 'tok', syncing: false, syncedAt: Date.now(), lang, care: true, alerts: { at: '80', news: false }, shareName: 'alex' })
   const inj = `<script>globalThis.__PREVIEW__=async(n)=>n==="usage.get"?${res}:n==="prices.status"?{fetchedAt:Date.now()}:{};</script>`
   const after = press ? `<script>setTimeout(()=>document.querySelector('${press}').click(),300)</script>` : ''
   writeFileSync(root + `.orca/demo/${name}.${lang}.html`, html.replace('<main id="app">', () => inj + '<main id="app">').replace('</body>', after + '</body>').replace('<html lang="en">', '<html lang="en" class="dark">'))

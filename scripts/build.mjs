@@ -6,8 +6,9 @@
 // ============================================================================
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
-const root = new URL('../', import.meta.url).pathname
+const root = fileURLToPath(new URL('../', import.meta.url))
 const out = process.argv[2] ? process.argv[2].replace(/\/?$/, '/') : root // 测试时构建到别处，和提交的产物比对
 const read = (p) => readFileSync(root + p, 'utf8')
 
@@ -18,7 +19,7 @@ execFileSync('npx', ['-y', 'esbuild@0.24.0', 'src/collect/cli.mjs', '--bundle', 
 // ---- 2. 面板 ----
 const flatten = (src) => src.replace(/^import [^\n]*\n/gm, '').replace(/^export \{[^\n]*\n/gm, '').replace(/^export (?=(const|function|let|class|async function) )/gm, '')
 // 顺序就是拼接顺序：被用到的常量要在前面。顶层名字在所有文件里不能重复（拼成一个作用域）
-const modules = ['src/shared/goods.js', 'src/shared/i18n.js', 'src/shared/cost.js', 'src/shared/limits.js',
+const modules = ['src/shared/goods.js', 'src/shared/i18n.js', 'src/shared/cost.js', 'src/shared/quota.js',
   ...['format', 'model', 'dom', 'insight'].map((n) => `src/panel/core/${n}.js`), ...['shapes', 'rides', 'goods', 'care', 'card'].map((n) => `src/panel/share/${n}.js`),
   'src/panel/views/frame.js', 'src/panel/share/dialog.js', 'src/panel/share/deliver.js',
   ...['filters', 'overview', 'sessions', 'activity', 'quota', 'settings', 'main'].map((n) => `src/panel/views/${n}.js`), 'src/panel/app.js']

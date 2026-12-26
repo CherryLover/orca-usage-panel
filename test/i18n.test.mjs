@@ -33,15 +33,16 @@ test('语言判断', () => {
 
 const today = new Date().toISOString().slice(0, 10)
 const summary = () => ({ machine: {}, orca: { catalog: {} }, providers: { claude: { status: 'ok', orcaSessions: 1 }, grok: { status: 'no-reader', orcaSessions: 2 } }, cells: [[today, 0, 'claude', 'm', 5e6, 0, 0, 0, 0]],
+  quota: { items: [{ provider: 'claude', status: 'ok', updatedAt: Date.now(), windows: [{ kind: 'weekly', minutes: 10080, resetsAt: Date.now() + 84 * 3600000, used: 45 }] }] },
   sessions: [{ p: 'claude', sid: 's', name: null, title: 'hello', proj: 'x', model: 'm', days: { [today]: [5e6, 0, 0, 0, 0] }, last: Date.now() }], bots: [] })
 
 test('英文界面的每种状态都不漏中文，中文界面仍是中文', () => {
   const machines = [['local', 'local', 'ok'], ['env:a', 'remote', 'error'], ['env:b', 'remote', 'no-workspace'], ['env:c', 'remote', 'idle']].map(([id, kind, status]) => ({ id, name: id, kind, status, error: status === 'error' ? 'timeout' : null, syncedAt: 1, summary: summary() }))
   const prices = [null, { src: 'manual' }, { src: 'snapshot', label: '2026-12-20', via: 'x' }, { src: 'litellm', label: 'LiteLLM' }, { src: 'openai', label: 'openai.com' }]
-  const S = { tab: 'overview', care: true, shareName: 'alex', unit: 'tok', lang: 'auto', offDev: {}, offSrc: {}, srcOpen: true, calOpen: true, kind: 'all', sortBy: 'use', sortDir: -1, showStrip: true, editing: 'm', priceStatus: { fetchedAt: 0 } }
+  const S = { tab: 'overview', care: true, shareName: 'alex', unit: 'tok', lang: 'auto', offDev: {}, offSrc: {}, srcOpen: true, calOpen: true, kind: 'all', sortBy: 'use', sortDir: -1, editing: 'm', priceStatus: { fetchedAt: 0 } }
   const all = () => prices.flatMap((p) => {
     const R = buildReport({ machines, price: () => p && { in: 1, out: 2, cr: 3, ...p }, tz: 'UTC', excluded: { 'm:env:c': true } })
-    return [true, false].flatMap((syncing) => ['today', '7', 'all'].flatMap((range) => ['tok', 'usd'].flatMap((unit) => ['overview', 'activity', 'quota'].map((tab) => mainView(R, { ...S, tab, range, unit, historyError: syncing, sync: { syncing, machines: R.machines } })))).concat(
+    return [true, false].flatMap((syncing) => ['today', '7', 'all'].flatMap((range) => ['tok', 'usd'].flatMap((unit) => ['overview', 'activity', 'quota'].map((tab) => mainView(R, { ...S, tab, range, unit, quotaMode: syncing ? 'used' : 'remaining', historyError: syncing, sync: { syncing, machines: R.machines } })))).concat(
       [null, { loading: true }, { applied: true }, { rows: [], errors: { all: 'x' } }, { rows: [{ model: 'm', field: 'in', from: 1, to: 2, src: 'google', label: 'ai.google.dev' }], errors: {} }].map((priceDiff) => settingsView(R, { ...S, priceDiff, sync: { syncing, machines: R.machines } }))))
   })
   useLang('en')
@@ -53,18 +54,26 @@ test('英文界面的每种状态都不漏中文，中文界面仍是中文', ()
   assert.match(all()[0], /Token 构成/)
 })
 
-test('状态栏：手选的语言优先，其次是面板报上来的 Orca 语言', async () => {
-  const store = { 'prices.fetched': { at: Date.now(), tables: {} }, locale: 'zh-CN' }
+test('状态栏：手选的语言优先，其次是面板报上来的 Orca 语言；悬停只显示今日总数与费用，不列多设备', async () => {
+  const store = { 'prices.fetched': { at: Date.now(), tables: {} }, locale: 'zh-CN', remotes: { 'env:r1': true } }
   const handlers = {}
-  let bar = ''
+  let bar = null
   const w = start({
     log() {}, events: { on() {} }, commands: { register() {} }, panels: { handle: (n, fn) => { handlers[n] = fn }, post() {} },
-    host: { call: async (m, p = {}) => { if (m === 'storage.get') return { value: store[p.key] ?? null }; if (m === 'storage.set') store[p.key] = p.value; if (m === 'statusBar.update' && p.id === 'today') bar = p.text; return {} } }
-  }, { discover: async () => [{ id: 'local', name: 'x', kind: 'local' }], collectLocal: async () => summary() })
-  const shows = async (re) => { for (let i = 0; i < 200 && !re.test(bar); i++) await new Promise((r) => setTimeout(r, 5)); assert.match(bar, re) }
-  await shows(/^今日 5M/)
+    host: { call: async (m, p = {}) => { if (m === 'storage.get') return { value: store[p.key] ?? null }; if (m === 'storage.set') store[p.key] = p.value; if (m === 'statusBar.update') bar = p; return {} } }
+  }, {
+    discover: async () => [{ id: 'local', name: 'local-host', kind: 'local' }, { id: 'env:r1', name: 'remote-host', kind: 'remote', envId: 'r1' }],
+    collectLocal: async () => summary(),
+    collectEnv: async () => summary()
+  })
+  const shows = async (re) => { for (let i = 0; i < 200 && !(bar && re.test(bar.text)); i++) await new Promise((r) => setTimeout(r, 5)); assert.match(bar.text, re) }
+  await shows(/^今日 10M/)
+  assert.equal(bar.tooltip, '今天 10M，约 $0.00')
+  assert.equal('tone' in bar, false)
+  assert.doesNotMatch(bar.tooltip, /local-host|remote-host|\n/)
   await handlers['usage.get']({ locale: 'en' })
-  await shows(/^Today 5M/)
+  await shows(/^Today 10M/)
+  assert.equal(bar.tooltip, 'Today 10M, about $0.00')
   await handlers['lang.set']({ lang: 'zh' })
   await shows(/^今日 /)
   assert.equal((await handlers['usage.get']({ locale: 'en' })).lang, 'zh')

@@ -2,12 +2,13 @@
 //  额度提醒：用到选的那一档、用完、重置，各说一次。宁可少说，不说错
 //
 //    读数 → 归到某个额度的某一期（track）→ 这一期这一档说过没有 → 夜里要不要等 → 发一条系统通知
-//    track = { p, k, reset, used, m: { 设备: 读数时间 }, told: { 档位: 时间，0 是悄悄记下的 }, done, again }
+//    track = { p, k, reset, used, m: { 设备: 读数时间 }, told: { 档位: 时间，0 是悄悄记下的 }, done }
 //
 //  认同一个额度：我们不读账号。来源相同、种类相同、重置时间相差不到 5 分钟就当同一个；
 //  按月统一重置的，不同的账号也会撞上，还要用量相差不到 3%
 // ============================================================================
-import { ALERT_AT, DAY, elapsed, hourOf, HOUR, isShort, leftOf, limitLeft, limitText, runsOut, spareOf, whenOf, whenText, whoOf } from '../shared/limits.js'
+import { ALERT_AT } from '../shared/quota.js'
+import { DAY, elapsed, hourOf, HOUR, isShort, leftOf, limitLeft, limitText, runsOut, spareOf, whenOf, whenText, whoOf } from './limits.mjs'
 
 const KEY = 'alerts'
 const SAME_RESET = 5 * 60_000
@@ -91,7 +92,7 @@ function commit(events, at, now) {
   for (const { type, track, past } of events) {
     if (type === 'full') { track.told[FULL] = now; if (at !== 'off' && at !== '100') track.told[at] ??= 0 }
     if (type === 'near') track.told[at] = now
-    if (type === 'reset') { track.again = now; for (const t of past) t.done = now }
+    if (type === 'reset') for (const t of past) t.done = now
   }
 }
 
@@ -160,9 +161,7 @@ export function createAlerts(store, { show, now = Date.now, log = () => {} }) {
       await store.set(KEY, state)
       if (!complained) log(`Couldn't show a notification: ${e.message}`)
       complained = true
-      return false
     }
-    return true
   }
 
   // 一直没有回音时当作发出去了，别卡住后面的
@@ -176,12 +175,8 @@ export function createAlerts(store, { show, now = Date.now, log = () => {} }) {
 
   return {
     level, send,
-    run: (ctx) => queue(() => round(ctx, false)), // 返回 true 就是说了话
+    run: (ctx) => queue(() => round(ctx, false)),
     // 换了档位：已经过了的不补发
-    async set(at, ctx) { await store.set('alertAt', ALERT_AT.includes(at) ? at : '80'); await queue(() => round(ctx, true)) },
-    // 面板「15:32 提醒过」
-    async told() {
-      return (await load()).tracks.filter((t) => !t.done && (spoken(t) || t.again)).map((t) => ({ p: t.p, k: t.k, reset: t.reset, m: Object.keys(t.m), full: t.told[FULL] || 0, near: Math.max(0, ...Object.entries(t.told).filter(([k]) => k !== '100').map(([, x]) => x)), again: t.again || 0 }))
-    }
+    async set(at, ctx) { await store.set('alertAt', ALERT_AT.includes(at) ? at : '80'); await queue(() => round(ctx, true)) }
   }
 }

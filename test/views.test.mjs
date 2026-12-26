@@ -6,6 +6,7 @@ import { comboKeys, period, yearWeeks } from '../src/panel/core/model.js'
 import { cardSvg, shareData } from '../src/panel/share/card.js'
 import { NAME_MAX, newShare, nextLine, shareText, TAG, xLeft, xLen } from '../src/panel/share/dialog.js'
 import { goodArt } from '../src/panel/share/goods.js'
+import { feedbackLink } from '../src/panel/views/frame.js'
 import { mainView } from '../src/panel/views/main.js'
 import { CNY_PER_USD, GOODS_EN, GOODS_ZH } from '../src/shared/goods.js'
 import { L, useLang, WORDS } from '../src/shared/i18n.js'
@@ -33,6 +34,20 @@ const view = (R, S = {}) => mainView(R, { ...base, ...S })
 const ask = (R, fn, S = {}) => { const s = { ...base, ...S }; return fn(R, comboKeys(R, s), period(R, s), s) }
 const careOf = (R, S) => ask(R, (r, k, p, s) => care(r, s, k, p), S)
 const every = (n, v) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i, v]))
+
+test('三个页签都在反馈上方保留原有说明，历史写入失败时仍有提示', () => {
+  const R = report({ 0: 1e6 })
+  for (const lang of ['en', 'zh']) {
+    useLang(lang)
+    const w = WORDS[lang]
+    for (const tab of ['overview', 'activity', 'quota']) {
+      const html = view(R, { tab })
+      assert.ok(html.includes(w.mainFoot) && html.indexOf(w.mainFoot) < html.indexOf(feedbackLink()))
+      assert.ok(!html.includes(w.historyFailed))
+      assert.ok(view(R, { tab, historyError: true }).includes(w.historyFailed))
+    }
+  }
+})
 
 test('结论：和平时比；记录还没有那么长时不比，不说假话', () => {
   useLang('zh')
@@ -349,18 +364,95 @@ test('分享图：底部有官网网址；名字清空就不留那一行，再�
 // ---------------------------------------------------------------- 额度 ----
 const win = (kind, used, minutes, left) => ({ kind, name: null, used, minutes, resetsAt: now + left * HOUR })
 const claude = (x = {}) => ({ provider: 'claude', status: 'ok', failure: null, updatedAt: now, windows: [win('weekly', 40, 10080, 84)], ...x })
-const quotaView = (items, more = {}) => view(report(every(9, 1e6), { quota: { at: now, error: null, items, ...more.quota }, quotaPast: more.past }), { tab: 'quota' })
+const quotaView = (items, more = {}) => view(report(every(9, 1e6), { quota: { at: now, error: null, items, ...more.quota }, quotaPast: more.past }), { tab: 'quota', quotaMode: more.mode })
+
+test('额度：只给有已结束周期的来源显示往期，零用量也是有效记录', () => {
+  const items = [claude(), claude({ provider: 'pi' })]
+  const current = [now + 84 * HOUR, 40, now]
+  const past = { local: { claude: { weekly: [current] } } }
+  assert.doesNotMatch(quotaView(items, { past }), /class="past\b/)
+  past.local.claude.weekly.unshift([now - 84 * HOUR, 0, now - 85 * HOUR])
+  for (const mode of ['remaining', 'used']) {
+    const html = quotaView(items, { past, mode })
+    assert.equal((html.match(/class="past"/g) || []).length, 1)
+    assert.equal((html.match(/class="prow num"/g) || []).length, 1)
+    assert.match(html, /data-key="local\|claude"[\s\S]*class="prow num"[\s\S]*>0%<\/b>[\s\S]*data-key="local\|pi"/)
+  }
+})
 
 test('额度：剩多少、预测、过期、太旧，各说各的', () => {
   useLang('zh')
   const half = quotaView([claude()])
   assert.match(half, /60%/)
-  assert.match(half, /大约用到 80%/)
-  assert.doesNotMatch(quotaView([claude({ windows: [win('weekly', 3, 10080, 165)] })]), /大约用到/, '刚重置，不预测')
+  assert.match(half, /大约还剩 20%/)
+  assert.match(quotaView([claude()], { mode: 'used' }), /大约用到 80%/)
+  assert.doesNotMatch(quotaView([claude({ windows: [win('weekly', 3, 10080, 165)] })]), /大约还剩|大约用到/, '刚重置，不预测')
   assert.match(quotaView([claude({ updatedAt: now - 5 * HOUR })]), /5 小时前读到/)
   const expired = quotaView([claude({ windows: [win('weekly', 40, 10080, -1)] })])
   assert.ok(expired.includes(WORDS.zh.quota.expired(40)))
   assert.doesNotMatch(expired, /60%/, '已经重置的不能当成现在的余额')
+})
+
+test('额度：剩余只画实心条和时间线，已用额外画预测斜纹，整页一份图例', () => {
+  useLang('zh')
+  const items = [claude({ windows: [win('weekly', 42, 10080, 168 * .38)] }), claude({ provider: 'pi' })]
+  for (const [mode, main, time, title, end, legend] of [
+    ['remaining', '58.0', '38.0', '还剩', '还剩 32%', '剩余时间'],
+    ['used', '42.0', '62.0', '已用', '用到 68%', '已过时间']
+  ]) {
+    const html = quotaView(items, { mode })
+    assert.ok(html.includes(`本周${title} <b class="num" data-pct="${parseInt(main)}">${parseInt(main)}%</b>`))
+    assert.ok(html.includes(`class="fill" data-key="fill" style="width:${main}%"`))
+    assert.match(html, /class="seg seg-slide" data-key="quota-mode"><span class="seg-thumb" aria-hidden="true"><\/span>/)
+    if (mode === 'remaining') {
+      assert.match(html, /剩余额度/)
+      assert.ok(html.includes('class="pace off" data-key="pace" style="left:58.0%;width:0.0%"'))
+      assert.doesNotMatch(html, /预计还要用/)
+    } else {
+      assert.ok(html.includes('class="pace" data-key="pace" style="left:42.0%;width:25.7%"'))
+      assert.match(html, /<i class="pace"><\/i>预计还要用/)
+    }
+    assert.ok(html.includes(`class="now" data-key="now" style="left:${time}%"`))
+    assert.ok(html.includes(end) && html.includes(legend))
+    assert.equal((html.match(/class="quota-legend/g) || []).length, 1)
+  }
+})
+
+test('额度：两种模式都按未取整的预测分级，85% 充裕、100% 偏快，超过才预计用完', () => {
+  useLang('zh')
+  const show = (used, mode, hours = 84) => quotaView([claude({ windows: [win('weekly', used, 10080, hours)] })], { mode })
+  for (const mode of ['remaining', 'used']) {
+    // 周期刚好过半，已用量是预计用量的一半。
+    for (const [projected, risk] of [[85, 'safe'], [85.1, 'fast'], [90, 'fast'], [100, 'fast'], [100.1, 'over']]) {
+      const html = show(projected / 2, mode)
+      assert.ok(html.includes(`data-risk="${risk}"`) && html.includes(WORDS.zh.quota.risk[risk]), `${mode} ${projected}%`)
+    }
+    assert.match(show(100, mode), /data-risk="exhausted"[\s\S]*已耗尽/)
+    // 周期过了 20%，用 1 - 0.8 作除数会把这两项都错分到下一档。
+    assert.match(show(17, mode, 168 * .8), /data-risk="safe"/)
+    assert.match(show(20, mode, 168 * .8), /data-risk="fast"/)
+  }
+  assert.match(show(60), /data-risk="over"[\s\S]*class="fill" data-key="fill" style="width:40\.0%"[\s\S]*重置前会用完/)
+  assert.match(show(60), /class="pace off" data-key="pace" style="left:40\.0%;width:0\.0%"/)
+  assert.match(show(60, 'used'), /left:60.0%;width:40.0%/)
+  assert.doesNotMatch(show(103), /重置前会用完|width:-|width:103/)
+  assert.match(show(5, 'remaining', 167), /data-risk="safe"/)
+})
+
+test('额度：分项维持宿主顺序，标题转义，只有同名的往期才显示', () => {
+  const names = ['Gemini Models · Weekly', 'Gemini Models · Five Hour', 'Claude and GPT models · Weekly', 'Claude and GPT models · Five Hour']
+  const windows = names.map((name, i) => ({ ...win('bucket', 12, i % 2 ? 300 : 10080, 1), name }))
+  const past = { local: { claude: { bucket: [[now - HOUR, 73, now]], [`bucket:${names[0]}`]: [[now - HOUR, 29, now]] } } }
+  for (const mode of ['remaining', 'used']) {
+    const html = quotaView([claude({ windows })], { past, mode })
+    const indices = names.map((name) => html.indexOf('>' + name))
+    assert.ok(indices.every((i, n) => i >= 0 && (!n || i > indices[n - 1])))
+    assert.match(html, /当期已用[\s\S]*>29%<\//)
+    assert.doesNotMatch(html, />73%<\//)
+  }
+  const unsafe = quotaView([claude({ windows: [{ ...windows[0], name: '<img> · "x"' }] })])
+  assert.doesNotMatch(unsafe, /<img>/)
+  assert.match(unsafe, /&lt;img&gt;/)
 })
 
 test('额度：没有的归到一处并说原因，不当成 0；Pi 从来没有', () => {
@@ -376,9 +468,38 @@ test('额度：没有的归到一处并说原因，不当成 0；Pi 从来没有
 
 test('额度：前几期只画自己记到的，没记到不编', () => {
   useLang('zh')
-  assert.match(quotaView([claude()]), /从装上这一版起自己记录/)
+  assert.doesNotMatch(quotaView([claude()]), /从装上这一版起自己记录|class="past\b/)
   const at = now - 84 * HOUR
   const html = quotaView([claude()], { past: { local: { claude: { weekly: [[at, 100, at - HOUR], [now + 84 * HOUR, 40, now]] } } } })
   assert.equal((html.match(/class="prow/g) || []).length, 1, '还没结束的这一期不算')
   assert.match(html, /用满/)
+})
+
+test('筛选区未开启设备提示：区分纯 WSL、混合、纯远程三种文案，中英同步', () => {
+  const make = (extras, excluded) => {
+    const s = { machine: {}, orca: { catalog: {} }, providers: { claude: { status: 'ok', orcaSessions: 1 } }, bots: [], cells: [[day(0), 12, 'claude', 'm', 1e6, 0, 0, 0, 0]], projects: [], sessions: [] }
+    return buildReport({
+      machines: [{ id: 'local', name: '本机', kind: 'local', status: 'ok', syncedAt: now, summary: s }, ...extras],
+      price: () => PRICE, tz: 'UTC', now, excluded
+    })
+  }
+  const wsl1 = { id: 'env:wsl:ubuntu', name: 'Ubuntu', kind: 'remote', wsl: true }
+  const wsl2 = { id: 'env:wsl:debian', name: 'Debian', kind: 'remote', wsl: true }
+  const rem1 = { id: 'env:a', name: 'MacBook', kind: 'remote' }
+  const rem2 = { id: 'env:b', name: 'Linux', kind: 'remote' }
+
+  useLang('zh')
+  assert.match(view(make([wsl1], { 'm:env:wsl:ubuntu': true })), /class="invite"[^>]*>还有 1 台 WSL 设备默认未开启，去设置里开启 ›<\/button>/)
+  assert.match(view(make([wsl1, wsl2], { 'm:env:wsl:ubuntu': true, 'm:env:wsl:debian': true })), /class="invite"[^>]*>还有 2 台 WSL 设备默认未开启，去设置里开启 ›<\/button>/)
+  assert.match(view(make([wsl1, rem1], { 'm:env:wsl:ubuntu': true, 'm:env:a': true })), /class="invite"[^>]*>还有 2 台远程 \/ WSL 设备默认未开启，去设置里开启 ›<\/button>/)
+  assert.match(view(make([rem1, rem2], { 'm:env:a': true, 'm:env:b': true })), /class="invite"[^>]*>还有 2 台远程设备默认未开启，去设置里开启 ›<\/button>/)
+  assert.doesNotMatch(view(make([wsl1], {})), /class="invite"/)
+
+  useLang('en')
+  assert.match(view(make([wsl1], { 'm:env:wsl:ubuntu': true })), /class="invite"[^>]*>1 WSL instance is off by default\. Turn it on in settings ›<\/button>/)
+  assert.match(view(make([wsl1, wsl2], { 'm:env:wsl:ubuntu': true, 'm:env:wsl:debian': true })), /class="invite"[^>]*>2 WSL instances are off by default\. Turn them on in settings ›<\/button>/)
+  assert.match(view(make([wsl1, rem1], { 'm:env:wsl:ubuntu': true, 'm:env:a': true })), /class="invite"[^>]*>2 remote \/ WSL machines are off by default\. Turn them on in settings ›<\/button>/)
+  assert.match(view(make([rem1], { 'm:env:a': true })), /class="invite"[^>]*>1 remote machine is off by default\. Turn it on in settings ›<\/button>/)
+  assert.match(view(make([rem1, rem2], { 'm:env:a': true, 'm:env:b': true })), /class="invite"[^>]*>2 remote machines are off by default\. Turn them on in settings ›<\/button>/)
+  useLang('zh')
 })

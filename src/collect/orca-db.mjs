@@ -19,6 +19,13 @@ export function orcaDirs(home) {
   return dirs.filter((d) => d && existsSync(join(d, 'agent-session-domain.db')))
 }
 
+// 会话标题可能是字符串，也可能是 { providerSessionId, title } 对象，安全取字符串或 null
+export function titleOf(v) {
+  if (typeof v === 'string') return v || null
+  if (v && typeof v === 'object' && typeof v.title === 'string') return v.title || null
+  return null
+}
+
 // ---- 会话记录：provider、模型、Orca 会话名、账号目录、原生会话 id ----
 async function sessionRecords(dir) {
   const rows = await ask(join(dir, 'agent-session-domain.db'), (db) =>
@@ -34,7 +41,7 @@ async function sessionRecords(dir) {
       orcaId: r.session_id,
       provider: o.provider,
       model: o.options && o.options.model,
-      name: o.conversationName || o.providerConversationTitle || null,
+      name: titleOf(o.conversationName) || titleOf(o.providerConversationTitle),
       home: o.accountHome && o.accountHome.path,
       natives: [...natives]
     }

@@ -22,7 +22,7 @@ Three tabs:
 
 - **Overview**: one sentence on how the period compares with what came before (today is compared with your 7-day average up to the same time of day), tokens and cost side by side, the split by machine, and what the cost would buy (real products at US prices, from a Costco hot dog to a private jet; in Chinese, products and prices from China). Below that: the token mix (cache read, cache write, new input, output) by count and by cost, the trend, and the models.
 - **Activity**: a calendar of the whole year (half a year fits on screen; scroll for the rest), the hours you use it, projects, and sessions and bots. Click a day to see only that day. Sessions sort by usage or by last used; click again to reverse. A bot's sessions are combined in its row.
-- **Limits**: how much of each provider's limit is left on each machine, when it resets, and roughly where you'll end up at the current pace. Providers without a limit are listed with the reason, never as zero. Earlier periods appear once the plugin has recorded them itself.
+- **Limits**: switch between **Remaining** (default) and **Used** here or in settings. Each machine and provider has its own bar. In Remaining, the solid bar shows the quota left, the line marks the time left, and the text below forecasts the balance at reset. In Used, the line marks elapsed time and light stripes extend beyond the solid bar to show expected additional use. Forecasts start 10% into the period. Projected use up to 85% is on track. Above 85% through 100%, the bar turns amber. It turns red if projected use exceeds 100% or the limit is already used up. Providers without a limit are listed with the reason, never as zero. Earlier periods appear once the plugin has recorded them itself.
 
 And around them:
 
@@ -63,7 +63,7 @@ Limits come from Orca, so they appear for whichever accounts Orca can read a lim
 ## Privacy
 
 - **Your records are only read, never changed**, and nothing is sent to third parties.
-- **Remote machines are off by default.** The plugin connects to one only after you tick it.
+- **Remote machines and local WSL instances are off by default.** Local WSL instances are managed as external environments too; the plugin connects to one only after you tick it in settings.
 - **Notifications are only about limits.** They're made on your computer and shown by Orca. If you paired the Orca mobile app, Orca also passes them to your phone.
 - **It makes two kinds of network request itself**: public price lists once a day, and a check for a new version every 6 hours. Neither carries your usage, machine names or account.
 - **Account emails and IDs are dropped where they are read**, never stored or sent back. No credentials are read.
@@ -91,7 +91,7 @@ orca plugin install https://github.com/CherryLover/orca-usage-panel --json
 
 The plugin runs its own code, so Orca asks you to approve its access first: running Node code, its own storage, agent status events, and showing desktop notifications (for limit alerts only).
 
-After installing, only this computer is counted. To add paired remote machines, click the gear in the panel and tick them one by one under **Machines**. Untick one and the plugin stops connecting to it. If you upgrade from 0.1.0 or 0.1.1, you need to tick them again.
+After installing, only this computer is counted. Paired remote machines and local WSL instances are both managed as external environments and stay off by default; to add them, click the gear in the panel and tick them one by one under **Machines**. Untick one and the plugin stops connecting to it. If you upgrade from 0.1.0 or 0.1.1, you need to tick them again.
 
 ## How it works
 
@@ -115,7 +115,7 @@ Providers and models are not hard-coded; the lists follow whatever your Orca use
 
 Claude Code and others clean up old transcripts. After each read the plugin saves the daily numbers (by machine, hour, model and project) in its own storage, so they stay after the originals are gone. Reading the same day again never counts it twice, and a smaller reading never replaces a larger saved one. A year takes roughly 150 KB per machine at one real machine's pace, and about 1.2 MB in a deliberately extreme test. Orca gives each plugin 5 MB.
 
-Files are cached by size and modification time, and append-only logs are read from where the last read stopped, so later refreshes are fast. The plugin reads when Orca opens and every 15 minutes, reads this computer again when a local agent finishes, and refreshes on demand from the panel.
+Files are cached by size and modification time, and append-only logs are read from where the last read stopped, so later refreshes are fast. The plugin reads when Orca opens and every 15 minutes, reads this computer again when a local agent finishes, and refreshes on demand from the panel. The refresh icon spins while the last report stays visible. See settings for individual machines.
 
 ### Prices
 
@@ -152,7 +152,7 @@ This applies to this computer, and to a remote machine only after you turn it on
 | `<orcaUserData>/bot-work.sqlite`, `<orcaUserData>/orchestration.db` | Matching sessions to the bot that started them |
 | `<orcaUserData>/agy-sessions/*/conversations/*.db` | Usage of Antigravity sessions in Orca |
 
-The list of remote machines comes from `orca environment list --json`; `orca-environments.json` is not read directly.
+The list of remote machines comes from `orca host list --include-wsl --json` (falling back to `orca environment list --json` on older Orca versions); `orca-environments.json` is not read directly.
 
 **Agent transcripts (read-only)**
 
@@ -197,8 +197,10 @@ To tell you when a tool is left out of the numbers, the plugin lists these folde
 
 | Command | Where | What is kept |
 | --- | --- | --- |
-| `orca environment list --json` | This computer | Names of paired machines |
+| `orca host list --include-wsl --json` (fallback: `orca environment list --json`) | This computer | Names, ids and platforms of paired machines and relayed WSL instances |
+| `orca terminal create/send/read/close --environment` | This computer | Runs the collector script in a background terminal on remote machines you turned on (`--shell powershell.exe` and chunked `terminal send` on Windows) and reads back the gzip+base64 result |
 | `orca status --json` | This computer | Orca's version, filled in when you click **Feedback** |
+| `orca plugin open <key> --panel usage --json` | This computer, only when you click the status bar item | Nothing; switches the right sidebar to this panel |
 | `orca account list --json` | This computer and remote machines you turned on | For each provider: name, status, failure code, time of the reading, and for each limit window its name, the group of models it covers, percentage used, length and reset time. The output also contains account emails and IDs. They are dropped on that machine: never sent back, stored or logged. No refresh option is used and no credentials are read. |
 | `zstd -dcq` | This computer and remote machines you turned on, only when their Node can't unpack compressed sessions itself: it is older than 22.15, or its built-in zstd fails the plugin's self-check (seen on 22.18 and 24.11; fine from 24.22.1) | Nothing; it unpacks to memory, and no unpacked copy is written |
 | `osascript` (macOS), `powershell` (Windows), `wl-copy` or `xclip` (Linux) | This computer, only when you click **Share on X** | Nothing; it puts the picture on the clipboard, replacing what was there. On Linux the plugin first looks up your desktop session: file names, owners and times in `/tmp/.X11-unix`, `$XDG_RUNTIME_DIR` and `/tmp`, without opening the files |
@@ -212,6 +214,7 @@ The computer's user name is read as the default name on share pictures. It stays
 | `history.<machine>.<YYYY-MM>` | Daily numbers by hour, provider, model and project |
 | `machines` | The latest summary of each machine, including session titles and limits |
 | `quota` | The last 12 periods of each limit: reset time, highest percentage seen, time of the reading |
+| `quotaMode` | Limit display, `remaining` or `used` |
 | `alerts` | Which limits you were told about in the current period, on which machines, and when |
 | `remotes`, `excluded`, `unit`, `lang`, `locale`, `care`, `shareName`, `alertAt`, `news` | Your choices, and whether you closed the note about a new feature |
 | `prices.*` | Price lists and your own prices |
@@ -222,7 +225,7 @@ The computer's user name is read as the default name on share pictures. It stays
 | Path | Where | Notes |
 | --- | --- | --- |
 | `~/.cache/orca-usage-panel/collect-v1.json` | This computer and remote machines you turned on | Cache for incremental reads (a `.tmp` appears briefly while writing) |
-| `~/.cache/orca-usage-panel/collector-<hash>.cjs` | Remote machines you turned on | The collector script, identical to [`src/worker/collector.cjs`](src/worker/collector.cjs) |
+| `~/.cache/orca-usage-panel/collector-<hash>.cjs` | Remote machines you turned on | The collector script, identical to [`src/worker/collector.cjs`](src/worker/collector.cjs) (a `.b64` file appears briefly while uploading on Windows) |
 | `~/.cache/orca-usage-panel/out-<nonce>.txt` | Remote machines you turned on | The result waiting to be read; deleted after the last page |
 | `<system temp folder>/oup-*` | This computer and remote machines you turned on | Read-only snapshot copies of SQLite databases; deleted after use |
 | `<system temp folder>/oup-share-*/usage.png` | This computer | The share picture on its way to the clipboard; deleted right after |
@@ -237,6 +240,8 @@ node --test test/*.test.mjs     # unit and end-to-end tests (real collection, re
 node scripts/demo.mjs           # write demo pages to .orca/demo/*.html
 orca plugin dev watch . --check --json   # load this folder in Orca
 ```
+
+The refresh test runs headless Chrome or Chromium with a temporary profile and sample data. Set `CHROME_BIN` to the browser executable if it’s missing from `PATH`. Without a browser, only this test is skipped.
 
 `panel/index.html` and `src/worker/collector.cjs` are build output. They are committed so that installing from Git needs no build. See [CONTRIBUTING.md](CONTRIBUTING.md) before sending a change, and [CLAUDE.md](CLAUDE.md) (in Chinese) for the structure and design decisions.
 
