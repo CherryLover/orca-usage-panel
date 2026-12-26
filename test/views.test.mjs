@@ -439,6 +439,38 @@ test('额度：两种模式都按未取整的预测分级，85% 充裕、100% �
   assert.match(show(5, 'remaining', 167), /data-risk="safe"/)
 })
 
+test('额度：还不能预测时按已用多少分级，用了 95% 不说充裕', () => {
+  useLang('zh')
+  const open = (used) => ({ ...win('weekly', used, 10080, 0), resetsAt: null })
+  for (const mode of ['remaining', 'used']) {
+    for (const make of [(u) => win('weekly', u, 10080, 165), open]) for (const [used, risk] of [[5, 'safe'], [85, 'safe'], [86, 'fast'], [95, 'fast'], [100, 'exhausted']]) {
+      const html = quotaView([claude({ windows: [make(used)] })], { mode })
+      assert.ok(html.includes(`data-risk="${risk}"`) && html.includes(`class="risk">${WORDS.zh.quota.risk[risk]}<`), `${mode} ${used}%`)
+      assert.doesNotMatch(html, /大约还剩|大约用到|重置前会用完/)
+    }
+    // 不是排第一的窗口，平时不写分级，偏快时要写
+    const second = (u) => quotaView([claude({ windows: [win('weekly', 10, 10080, 84), win('session', u, 300, 4.9)] })], { mode })
+    assert.match(second(95), /偏快/)
+    assert.equal((second(5).match(/class="risk"/g) || []).length, 1)
+  }
+})
+
+test('额度：读数超过 2 小时不预测、不分级；这一期已经用完的照说', () => {
+  useLang('zh')
+  const show = (w, hours, mode) => quotaView([claude({ windows: [w], updatedAt: now - hours * HOUR })], { mode })
+  for (const mode of ['remaining', 'used']) {
+    for (const used of [20, 60, 95]) {
+      const old = show(win('weekly', used, 10080, 84), 3, mode)
+      assert.match(old, /3 小时前读到/)
+      assert.doesNotMatch(old, /class="risk"|class="forecast"|data-risk="(safe|fast|over)"/, `${mode} ${used}%`)
+      assert.doesNotMatch(old, /class="pace" data-key="pace"/, '斜纹也是预测')
+    }
+    assert.match(show(win('weekly', 60, 10080, 84), 1.9, mode), /data-risk="over"/)
+    assert.match(show(win('weekly', 100, 10080, 84), 3, mode), /data-risk="exhausted"[\s\S]*已耗尽/)
+    assert.doesNotMatch(show({ ...win('weekly', 100, 10080, 0), resetsAt: null }, 3, mode), /已耗尽/, '不知道什么时候重置，说不准')
+  }
+})
+
 test('额度：分项维持宿主顺序，标题转义，只有同名的往期才显示', () => {
   const names = ['Gemini Models · Weekly', 'Gemini Models · Five Hour', 'Claude and GPT models · Weekly', 'Claude and GPT models · Five Hour']
   const windows = names.map((name, i) => ({ ...win('bucket', 12, i % 2 ? 300 : 10080, 1), name }))

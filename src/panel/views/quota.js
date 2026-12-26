@@ -1,7 +1,8 @@
 // ============================================================================
 //  额度：一台机器 × 一个 provider 一块，各显示各的，不相加
 //    有窗口就显示，没有窗口、没读到、出错的都进「没有额度的来源」并说明原因，不当成 0
-//    预测只在这一期过了一成以上才说；过去几期只有插件自己记到的，没记到就不显示
+//    预测只在这一期过了一成以上才说；还不能预测时按已用多少分级；读数太旧就不预测、不分级
+//    过去几期只有插件自己记到的，没记到就不显示
 // ============================================================================
 import { L } from '../../shared/i18n.js'
 import { quotaModeOf, windowKey } from '../../shared/quota.js'
@@ -30,14 +31,17 @@ const clock = (ms, now) => (Math.abs(ms - now) < DAY && new Date(ms).getDate() =
 const dateOf = (ms) => { const d = new Date(ms); return L.date(d.getMonth() + 1, d.getDate()) }
 
 // 风险和预测都按消耗量计算。剩余条只画当前余量，预测留在文字里。
-function gaugeValues(w, now, usedMode) {
+// 读数太旧（stale）：之后又用了多少不知道，只有这一期已经用完了还能肯定
+function gaugeValues(w, now, usedMode, stale) {
   const used = clamp(w.used)
   // 先用毫秒算出已过时间，最后再除，避免 1 - 剩余比例的浮点误差使预测跨档。
   const span = w.minutes * 60_000
   const elapsed = span - (w.resetsAt - now)
   const passed = w.resetsAt && span > 0 && elapsed >= 0 && elapsed <= span ? elapsed / span : null
-  const goal = passed >= ENOUGH && used > 0 && used < 100 ? used * span / elapsed : null
-  const risk = used >= 100 ? 'exhausted' : goal > 100 ? 'over' : goal > 85 ? 'fast' : 'safe'
+  const goal = !stale && passed >= ENOUGH && used > 0 && used < 100 ? used * span / elapsed : null
+  const known = stale ? used >= 100 && w.resetsAt : true
+  const level = goal ?? used
+  const risk = !known ? 'unknown' : used >= 100 ? 'exhausted' : level > 100 ? 'over' : level > 85 ? 'fast' : 'safe'
   const axis = (value) => usedMode ? value : 100 - value
   const value = axis(used)
   const time = passed === null ? null : axis(passed * 100)
@@ -45,17 +49,17 @@ function gaugeValues(w, now, usedMode) {
   return { value, time, risk, goal, stripeWidth }
 }
 
-function windowBlock(R, key, w, now, lead, usedMode) {
+function windowBlock(R, key, w, now, lead, usedMode, stale) {
   const id = esc(windowKey(w))
   if (w.resetsAt && w.resetsAt <= now) return `<div class="quota" data-key="${id}"><div>${windowName(w)}</div><div class="mut">${L.quota.expired(Math.round(clamp(w.used)))}</div></div>`
-  const { value, time, risk, goal, stripeWidth } = gaugeValues(w, now, usedMode)
+  const { value, time, risk, goal, stripeWidth } = gaugeValues(w, now, usedMode, stale)
   const here = COUNTED.includes(w.kind) && w.minutes && w.resetsAt ? usedBetween(R, key, w.resetsAt - w.minutes * 60_000, now + HOUR) : null
   const title = (usedMode ? L.quota.spent : L.quota.left)(windowName(w), `<b class="num" data-pct="${Math.round(value)}">${Math.round(value)}%</b>`)
   const forecast = goal === null ? '' : goal > 100 ? L.quota.over : usedMode ? L.quota.pace(Math.round(goal)) : L.quota.paceLeft(Math.round(100 - goal))
   return `<div class="quota${lead ? ' lead-quota' : ''}" data-key="${id}" data-risk="${risk}">
     <div class="row-b quota-head"><span>${title}</span><span class="num mut">${w.resetsAt ? L.quota.resets(clock(w.resetsAt, now)) : ''}</span></div>
     <div class="gauge"><div class="track"><div class="fill" data-key="fill" style="width:${value.toFixed(1)}%"></div><div class="pace${stripeWidth > 0 ? '' : ' off'}" data-key="pace" style="left:${value.toFixed(1)}%;width:${stripeWidth.toFixed(1)}%"></div></div>${time !== null ? `<div class="now" data-key="now" style="left:${time.toFixed(1)}%"></div>` : ''}</div>
-    ${lead || goal || risk === 'exhausted' ? `<div class="forecast"><span class="risk">${L.quota.risk[risk]}</span>${goal ? `<span>${forecast}</span>` : ''}</div>` : ''}
+    ${risk !== 'unknown' && (lead || goal || risk !== 'safe') ? `<div class="forecast"><span class="risk">${L.quota.risk[risk]}</span>${goal ? `<span>${forecast}</span>` : ''}</div>` : ''}
     ${here && here.tok ? `<div class="row-b"><span class="mut">${L.quota.here}</span><span class="num pair"><b>${fmtTok(here.tok)}</b><span class="soft">${fmtUsd(here.usd)}</span></span></div>` : ''}</div>`
 }
 
@@ -93,7 +97,7 @@ function card(R, m, item, past, now, usedMode) {
   const old = Math.floor((now - item.updatedAt) / HOUR)
   return `<section class="roomy-gap quota-card" data-key="${esc(key)}" style="--device:${m.color}"><div class="row-b"><h2 class="large">${providerLabel(R, item.provider)}</h2>${machineTag(m)}</div>
     ${old >= STALE_HOURS ? `<div class="warn small">${L.quota.old(old)}</div>` : ''}
-    ${windows.map((w, i) => windowBlock(R, key, w, now, i === 0, usedMode)).join('')}
+    ${windows.map((w, i) => windowBlock(R, key, w, now, i === 0, usedMode, old >= STALE_HOURS)).join('')}
     ${windows[0].minutes * 60_000 >= DAY ? pastBlock(R, key, past[item.provider], windows[0], now) : ''}</section>`
 }
 
