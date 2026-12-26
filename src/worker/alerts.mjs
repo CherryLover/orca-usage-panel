@@ -65,6 +65,7 @@ export function judge(state, readings, { now, at, silent = false }) {
   // 早先的版本认不出分模型的名字，几个分项混在一个 bucket 里：换成分开记的那一次只记下，不补发
   const mixed = new Set(state.tracks.filter((t) => t.k === 'bucket').flatMap((t) => Object.keys(t.m).map((mid) => `${mid}|${t.p}`)))
   const split = new Set()
+  const seen = { ...state.seen } // 进这一轮之前的：同一家有好几个窗口，第一次读到时都算第一次
   for (const r of readings) {
     if (r.stale) continue
     const f = follow(state.tracks, r, now)
@@ -73,7 +74,7 @@ export function judge(state, readings, { now, at, silent = false }) {
     const who = `${r.mid}|${r.p}`
     // 第一次在这台设备上读到这一家：只记下用到哪了，不一装上就响
     if (r.w.pool && mixed.has(who)) split.add(who)
-    const quiet = silent || (isNew && (!state.seen[who] || split.has(who)))
+    const quiet = silent || (isNew && (!seen[who] || split.has(who)))
     state.seen[who] = 1
     const level = r.w.used >= FULL ? FULL : !isShort(r.w) && at !== 'off' && r.w.used >= Number(at) ? Number(at) : null
     if (level && !(level in track.told)) quiet ? (track.told[level] = 0) : add(level === FULL ? 'full' : 'near', track, r)

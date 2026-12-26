@@ -195,6 +195,22 @@ test('从认不出名字的旧记录换过来：不补发、不误报重置；�
   assert.deepEqual((await x.see({ a: ag(100, 4, 100, 2) })).map((n) => n.title), ['Antigravity 的 Gemini 用完了'])
 })
 
+test('第一次读到一家有好几个窗口：都只记下，不会从第二个开始就响', async () => {
+  const x = rig()
+  const all = (u) => ({ a: { claude: [win('session', 30, T0 + 2 * HOUR), win('weekly', u, RESET), win('fableWeekly', 92, RESET, { minutes: 10080 })] } })
+  assert.deepEqual(await x.see(all(85)), [])
+  assert.deepEqual((await x.see(all(100))).map((n) => n.title), ['Claude 用完了'])
+})
+
+test('旧版存下的分项没有分组信息：等新读数来了再记，不当成新的一期去提醒', async () => {
+  const x = rig()
+  const old = ag(85, 4, 90, 2).antigravity.map(({ part, pool, ...w }) => w)
+  assert.deepEqual(await x.see({ a: { antigravity: old } }), [])
+  assert.deepEqual(await x.see({ a: ag(85, 4, 90, 2) }), [], '第一次读到，只记下')
+  assert.ok(x.store.alerts.tracks.every((t) => t.k.startsWith('pool:')))
+  assert.deepEqual((await x.see({ a: ag(100, 4, 90, 2) })).map((n) => n.title), ['Antigravity 的 Gemini 用完了'])
+})
+
 test('几个一起到：合成一条，先用完的排前面；混在一起时用完在前', async () => {
   const x = rig()
   const see = (a, b) => x.see({ a: { claude: [win('weekly', a, T0 + 20 * HOUR)], codex: [win('weekly', b, RESET)] } })
