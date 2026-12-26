@@ -5,10 +5,12 @@
 import { L } from '../../shared/i18n.js'
 import { dayLabel, esc, fmtTok, fmtUsd, weekday } from '../core/format.js'
 import { CROSS, seg } from '../views/frame.js'
-import { cardSvg, dateAt, shareData } from './card.js'
+import { CARD, cardSvg, dateAt, nameSize, shareData } from './card.js'
 
 export const NAME_MAX = 24
 export const TAG = '#VibeCoding' // 预填在文案末尾，用户能删能改
+// 预览里的名字是输入框，字号跟图上的一样缩
+export const nameFont = (name) => `${((nameSize(name.trim()) / CARD.w) * 100).toFixed(2)}cqw`
 const X_MAX = 280
 const KINDS = ['1', '7', '30', 'year']
 
@@ -64,7 +66,7 @@ export function shareDialog(R, S, keys, P) {
   return `<div class="veil" data-key="share" data-act="shareVeil"><div class="sheet rise" role="dialog" aria-modal="true" aria-label="${L.share.title}">
     <div class="row-b"><span class="title">${L.share.title}</span><button class="icon" data-act="shareClose" aria-label="${L.close}">${CROSS}</button></div>
     ${seg(names, h.kind, 'shareKind')}
-    <div class="card${h.kind === 'year' ? ' night' : ''}" data-key="card-${h.kind}">${cardSvg(R, d, { cost: h.cost })}<input id="sharename" data-input="shareName" value="${esc(S.shareName)}" maxlength="${NAME_MAX}" placeholder="${L.share.namePlaceholder}" aria-label="${L.share.name}" title="${L.share.name}" spellcheck="false" autocomplete="off"></div>
+    <div class="card${h.kind === 'year' ? ' night' : ''}" data-key="card-${h.kind}">${cardSvg(R, d, { cost: h.cost })}<input id="sharename" style="font-size:${nameFont(S.shareName)}" data-input="shareName" value="${esc(S.shareName)}" maxlength="${NAME_MAX}" placeholder="${L.share.namePlaceholder}" aria-label="${L.share.name}" title="${L.share.name}" spellcheck="false" autocomplete="off"></div>
     <div class="show"><span class="mut">${L.share.show}</span><label><input type="checkbox" data-act="shareCost" ${h.cost ? 'checked' : ''}> ${L.cost}</label></div>
     <div class="group"><div class="row-b"><label class="mut" for="xtext">${L.share.text}</label>${d.total ? `<button class="more" data-act="shareLine">${L.share.another}</button>` : ''}</div>
       <textarea id="xtext" data-input="shareText" rows="7">${esc(text)}</textarea><span id="xleft" class="num mut${xLeft(text) < 0 ? ' warn' : ''}">${leftText(text)}</span></div>

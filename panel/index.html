@@ -21,12 +21,12 @@
   /* 热力图：蓝紫；Token 四类：同一色系由深到浅。都避开设备的颜色 */
   --h0: #282a30; --h1: #343b66; --h2: #4a57a3; --h3: #6b7ade; --h4: #a3adff; --deep: #17181b;
   --cr: #434e94; --cw: #6676d6; --in: #9ea9ff; --out: #e3e6ff; --past: #8b919c;
-  --warn: #e8b339; --amber: #e4a14b; --danger: #fa8585;
+  --warn: #e8b339; --amber: #ecd03f; --danger: #fa8585;
   --good: #7fc99a;
   --link: #8fb8ff;
   --radius: var(--orca-radius, 8px);
 }
-html.light { --h0: #eceef2; --h1: #d3d9f6; --h2: #aab5ee; --h3: #7181de; --h4: #3e4fc4; --deep: #ffffff; --cr: #333e8c; --cw: #5b6cd0; --in: #95a1f0; --out: #c9d0fa; --past: #8a90a0; --warn: #966009; --amber: #d8922f; --danger: #c5444a; --good: #2f8a55; --link: #2f63c4; --off: #b8bbc2; }
+html.light { --h0: #eceef2; --h1: #d3d9f6; --h2: #aab5ee; --h3: #7181de; --h4: #3e4fc4; --deep: #ffffff; --cr: #333e8c; --cw: #5b6cd0; --in: #95a1f0; --out: #c9d0fa; --past: #8a90a0; --warn: #966009; --amber: #c9a50a; --danger: #c5444a; --good: #2f8a55; --link: #2f63c4; --off: #b8bbc2; }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--fg); }
 h2 { margin: 0; font-size: 13px; font-weight: 600; }
@@ -306,7 +306,7 @@ i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: no
 .card { position: relative; border-radius: 4px; overflow: hidden; color: #17181b; container-type: inline-size; }
 .card.night { color: #ffffff; }
 .card svg { width: 100%; height: auto; }
-.card input { position: absolute; left: 5.93%; top: 91.6%; width: 58%; height: 5.2%; padding: 0; border: 0; border-bottom: 1px dashed color-mix(in srgb, currentColor 40%, transparent); border-radius: 0; background: transparent; color: inherit; font: 600 3.7cqw/1.2 Inter, -apple-system, 'PingFang SC', sans-serif; }
+.card input { position: absolute; right: 5.93%; top: 89.7%; width: 50.5%; height: 5.4%; padding: 0; border: 0; border-bottom: 1px dashed color-mix(in srgb, currentColor 40%, transparent); border-radius: 0; background: transparent; color: inherit; font: 600 3.89cqw/1.2 Inter, -apple-system, 'PingFang SC', sans-serif; text-align: right; }
 .card input::placeholder { color: inherit; opacity: .6; }
 .card input:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .show { display: flex; align-items: center; gap: 14px; font-size: 12px; }
@@ -390,9 +390,9 @@ textarea { width: 100%; resize: vertical; padding: 10px 12px; border-radius: 8px
 //  等价物：费用相当于什么。中英文各一套真实商品，按各自市场的售价由低到高排
 //    [当地售价, 图（panel/share/goods.js 的键）, 说法, 英文复数]
 //  价格和汇率都写死，不联网。每次发版前逐条复查，来源和口径见 CLAUDE.md「等价物」
-//  2026-12-24 查证；「起」= 起售价
+//  2026-12-24 查证，12-26 复查；「起」= 起售价
 // ============================================================================
-const CNY_PER_USD = 6.7040 // 外汇交易中心中间价，2026-12-24
+const CNY_PER_USD = 6.7004 // 外汇交易中心中间价，2026-12-25
 
 const GOODS_ZH = [
   [15, 'video', '个月 B站大会员'], // 连续包月
@@ -491,7 +491,7 @@ const zh = {
   thisMachine: '本机',
   remote: '远程环境',
   wsl: 'WSL',
-  syncDone: (ok, bad) => `刷新完成 · ${ok} 台设备已同步${bad ? `，${bad} 台读不了` : ''}`,
+  syncDone: (ok, bad) => `${bad} 台读不了 · ${ok} 台已同步`,
   refreshFailed: '刷新失败，保留上次数据',
   modeFailed: '额度显示偏好保存失败',
   close: '收起',
@@ -717,7 +717,7 @@ const zh = {
     risk: { safe: '充裕', fast: '偏快', over: '预计用完', exhausted: '已耗尽' },
     quotaLeft: '剩余额度', future: '预计还要用', timeLeft: '剩余时间', timePassed: '已过时间',
     hours: (n) => `${n} 小时额度`,
-    weekly: '本周', fableWeekly: '本周 Fable ', monthly: '本月', bucket: '分项额度',
+    weekly: '本周', fableWeekly: '本周 Fable ', monthly: '本月', bucket: '分项额度', named: (name) => `${name} `,
     resets: (when) => `${when} 重置`,
     at: (weekday, time) => `周${weekday} ${time}`,
     over: '照现在速度，重置前会用完',
@@ -865,7 +865,7 @@ const en = {
   thisMachine: 'This machine',
   remote: 'Remote',
   wsl: 'WSL',
-  syncDone: (ok, bad) => `Done · ${s(ok, 'machine')} synced${bad ? `, ${bad} can’t be read` : ''}`,
+  syncDone: (ok, bad) => `${bad} can’t be read · ${ok} synced`,
   refreshFailed: 'Refresh failed. Showing the last reading.',
   modeFailed: 'Couldn’t save the limit display preference.',
   close: 'Dismiss',
@@ -1081,7 +1081,7 @@ const en = {
     risk: { safe: 'On track', fast: 'Running high', over: 'May run out', exhausted: 'Used up' },
     quotaLeft: 'Quota left', future: 'Expected use', timeLeft: 'Time left', timePassed: 'Time elapsed',
     hours: (n) => `in the ${n}-hour limit`,
-    weekly: 'this week', fableWeekly: 'for Fable this week', monthly: 'this month', bucket: 'in this limit',
+    weekly: 'this week', fableWeekly: 'for Fable this week', monthly: 'this month', bucket: 'in this limit', named: (name) => `in ${name}`,
     resets: (when) => `Resets ${when}`,
     at: (weekday, time) => `${weekday} ${time}`,
     over: 'At this pace it runs out before the reset',
@@ -2338,13 +2338,12 @@ const careArt = (id) => CARE_ART[id].draw().join('')
 //  分享图：540×675 的 SVG，预览和导出是同一张，导出时才写上名字
 //    1     24 小时表盘       7     七个杯子
 //    30    月历气泡          year  夜空年历
-//  图上只有用量、费用、官网网址和自己写的名字，没有设备、项目、会话
+//  图上只有用量、费用和自己写的名字，没有网址、设备、项目、会话
 // ============================================================================
 
 const CARD = { w: 540, h: 675 }
 const [LEFT, RIGHT] = [32, 508]
 const HOT = '#e2574c'
-const SITE = 'cherrylover.github.io/orca-usage-panel' // 看到图的人照着就能找来
 const FONT = "Inter, -apple-system, 'PingFang SC', 'Segoe UI', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif"
 const SKIN = {
   1: { bg: '#c9cffb', fg: '#17181b', line: 'rgba(23,24,27,.22)' }, 7: { bg: '#ffe0c2', fg: '#17181b', line: 'rgba(23,24,27,.22)' },
@@ -2355,12 +2354,14 @@ function text(x, y, size, weight, body, { anchor = 'start', fill = '', spacing =
   return `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}"${fill ? ` fill="${fill}"` : ''}${spacing ? ` letter-spacing="${spacing}"` : ''}>${esc(body)}</text>`
 }
 
-// 一行放不下就缩小字号（英文的等价物名字、自己写的名字都可能很长）。导出时量不到字宽，按平均字宽略往宽里估
-function fitLine(y, size, body) {
-  const em = [...body].reduce((n, c) => n + (c > '\u2e7f' ? 1.04 : 0.56), 0)
-  return text(LEFT, y, Math.min(size, Math.floor(((RIGHT - LEFT) / em) * 10) / 10), 600, body)
-}
-const costLine = (y, body) => fitLine(y, 22.5, body)
+// 放不下就缩小字号（英文的等价物名字、自己写的名字都可能很长）。导出时量不到字宽，按字宽略往宽里估
+const fit = (size, room, em) => Math.min(size, Math.floor((room / em) * 10) / 10)
+const costLine = (y, body) => text(LEFT, y, fit(22.5, RIGHT - LEFT, [...body].reduce((n, c) => n + (c > '\u2e7f' ? 1.04 : 0.56), 0)), 600, body)
+
+// 名字在右下角，左边是插件名，不能碰到它。名字可能全是大写，所以宽字母单独算
+const NAME_ROOM = 270
+const wide = (c) => (c > '\u2e7f' ? 1.04 : /[WM@%mw]/.test(c) ? 1 : /[A-Z&]/.test(c) ? 0.78 : 0.62)
+const nameSize = (name) => fit(21, NAME_ROOM, Math.max(1, [...name].reduce((n, c) => n + wide(c), 0)))
 
 // ---- 这个周期的数字 ----
 function shareData(R, keys, P, kind) {
@@ -2448,8 +2449,8 @@ const DRAW = { 1: drawDay, 7: drawWeek, 30: drawMonth, year: drawYear }
 function cardSvg(R, d, { cost, name = '' }) {
   const skin = SKIN[d.kind]
   const money = cost && d.usd ? L.share.money(fmtUsd(d.usd), d.like.text) : ''
-  const foot = `<path d="M${LEFT} 565H${RIGHT}" stroke="${skin.line}" stroke-width="1.3"/>` + text(LEFT, 587, 14.5, 600, 'Multi-Machine Usage') + text(RIGHT, 587, 14.5, 400, L.share.plugin, { anchor: 'end' }) 
-    + text(LEFT, 612, 17, 500, SITE) + (name ? fitLine(641, 20, name) : '')
+  const foot = `<path d="M${LEFT} 586H${RIGHT}" stroke="${skin.line}" stroke-width="1.3"/>` + text(LEFT, 616, 16, 600, 'Multi-Machine Usage') + text(LEFT, 638, 14, 400, L.share.plugin)
+    + (name ? text(RIGHT, 630, nameSize(name), 600, name, { anchor: 'end' }) : '')
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${CARD.w} ${CARD.h}" width="${CARD.w}" height="${CARD.h}" font-family="${FONT}" fill="${skin.fg}"><rect width="${CARD.w}" height="${CARD.h}" fill="${skin.bg}"/>${DRAW[d.kind](R, d, money)}${foot}</svg>`
 }
 
@@ -2526,6 +2527,8 @@ const errorText = (e) => esc(L.errors[e] || e || '')
 
 const NAME_MAX = 24
 const TAG = '#VibeCoding' // 预填在文案末尾，用户能删能改
+// 预览里的名字是输入框，字号跟图上的一样缩
+const nameFont = (name) => `${((nameSize(name.trim()) / CARD.w) * 100).toFixed(2)}cqw`
 const X_MAX = 280
 const KINDS = ['1', '7', '30', 'year']
 
@@ -2581,7 +2584,7 @@ function shareDialog(R, S, keys, P) {
   return `<div class="veil" data-key="share" data-act="shareVeil"><div class="sheet rise" role="dialog" aria-modal="true" aria-label="${L.share.title}">
     <div class="row-b"><span class="title">${L.share.title}</span><button class="icon" data-act="shareClose" aria-label="${L.close}">${CROSS}</button></div>
     ${seg(names, h.kind, 'shareKind')}
-    <div class="card${h.kind === 'year' ? ' night' : ''}" data-key="card-${h.kind}">${cardSvg(R, d, { cost: h.cost })}<input id="sharename" data-input="shareName" value="${esc(S.shareName)}" maxlength="${NAME_MAX}" placeholder="${L.share.namePlaceholder}" aria-label="${L.share.name}" title="${L.share.name}" spellcheck="false" autocomplete="off"></div>
+    <div class="card${h.kind === 'year' ? ' night' : ''}" data-key="card-${h.kind}">${cardSvg(R, d, { cost: h.cost })}<input id="sharename" style="font-size:${nameFont(S.shareName)}" data-input="shareName" value="${esc(S.shareName)}" maxlength="${NAME_MAX}" placeholder="${L.share.namePlaceholder}" aria-label="${L.share.name}" title="${L.share.name}" spellcheck="false" autocomplete="off"></div>
     <div class="show"><span class="mut">${L.share.show}</span><label><input type="checkbox" data-act="shareCost" ${h.cost ? 'checked' : ''}> ${L.cost}</label></div>
     <div class="group"><div class="row-b"><label class="mut" for="xtext">${L.share.text}</label>${d.total ? `<button class="more" data-act="shareLine">${L.share.another}</button>` : ''}</div>
       <textarea id="xtext" data-input="shareText" rows="7">${esc(text)}</textarea><span id="xleft" class="num mut${xLeft(text) < 0 ? ' warn' : ''}">${leftText(text)}</span></div>
@@ -3042,7 +3045,7 @@ const rank = (w) => MAIN_FIRST.indexOf(w.kind)
 const clamp = (v) => Math.min(100, Math.max(0, v))
 
 function windowName(w) {
-  if (w.name) return `${esc(w.name)} `
+  if (w.name) return L.quota.named(esc(w.name))
   return w.kind === 'session' ? L.quota.hours(Math.round((w.minutes || 300) / 60)) : L.quota[w.kind]
 }
 
@@ -3611,7 +3614,7 @@ async function deliver(send) {
 // 边打字边记，不重画；名字停下来才存
 let nameTimer = null
 const INPUTS = {
-  shareName: (v) => { S.shareName = v; clearTimeout(nameTimer); nameTimer = setTimeout(() => request('shareName.set', { name: v }), 400) },
+  shareName: (v, el) => { S.shareName = v; el.style.fontSize = nameFont(v); clearTimeout(nameTimer); nameTimer = setTimeout(() => request('shareName.set', { name: v }), 400) },
   shareText: (v) => {
     S.share.text = v
     const left = document.getElementById('xleft')
@@ -3620,7 +3623,7 @@ const INPUTS = {
     app.querySelector('[data-act=shareX]').disabled = xLeft(v) < 0
   }
 }
-app.addEventListener('input', (ev) => { const fn = INPUTS[ev.target.dataset.input]; if (fn) fn(ev.target.value) })
+app.addEventListener('input', (ev) => { const fn = INPUTS[ev.target.dataset.input]; if (fn) fn(ev.target.value, ev.target) })
 app.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && S.share) { S.share = null; render() } })
 
 app.addEventListener('click', async (ev) => {

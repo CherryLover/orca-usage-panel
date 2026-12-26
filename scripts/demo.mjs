@@ -43,7 +43,7 @@ function summary(plan, W) {
   })
   return {
     machine: { hostname: 'demo' }, orca: { catalog: { claude: [['claude-opus-5-5', 'Opus 5.5'], ['claude-sonnet-5-5', 'Sonnet 5.5']], codex: [['gpt-6.3-astra', 'GPT-6.3-Astra']], antigravity: [['gemini-4-neon', 'Gemini 4 Neon']] } },
-    providers: Object.fromEntries(plan.map(([p]) => [p, { status: 'ok', orcaSessions: 12 }]).concat(plan.length > 2 ? [['hermes', { status: 'no-reader', orcaSessions: 0, last: today.getTime() - 9 * 86400000 }]] : [])),
+    providers: Object.fromEntries(plan.map(([p]) => [p, { status: 'ok', orcaSessions: 12 }]).concat(plan.length > 2 ? [['kiro', { status: 'no-reader', orcaSessions: 0, last: today.getTime() - 9 * 86400000 }]] : [])),
     cells, projects: [...projects].map(([k, v]) => [...JSON.parse(k), ...v]), quota: quota(plan), sessions, bots: plan.length > 2 ? [{ id: 'bot-1', name: W.bot, agent: 'claude', tasks: 4 }] : []
   }
 }

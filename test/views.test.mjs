@@ -343,20 +343,20 @@ test('分享图：等价物名字再长，费用那行也不超出右边；放�
   useLang('zh')
 })
 
-test('分享图：底部有官网网址；名字清空就不留那一行，再长也不超出右边', () => {
-  const em = (s) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 1 : 0.56), 0)
+test('分享图：没有网址；名字在右下角，清空就不留，再长也碰不到左边的插件名', () => {
+  const em = (s) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 1 : c === 'W' ? 0.95 : 0.6), 0)
   for (const lang of ['zh', 'en']) for (const kind of KINDS) {
     useLang(lang)
     const R = report(every(40, 2e7)), d = dataOf(R, kind)
-    const lines = (name) => [...cardSvg(R, d, { cost: true, name }).matchAll(/<text x="32" y="(\d+)" font-size="([\d.]+)"[^>]*>([^<]*)</g)].map(([, y, size, body]) => [+y, +size, body]).filter(([y]) => y > 565)
-    assert.deepEqual(lines('').map((l) => l[2]), ['Multi-Machine Usage', 'cherrylover.github.io/orca-usage-panel'])
-    assert.ok(lines('')[1][1] >= 17, '手机上看图也认得清')
+    const foot = (name) => [...cardSvg(R, d, { cost: true, name }).matchAll(/<text x="(\d+)" y="(\d+)" font-size="([\d.]+)"[^>]*text-anchor="(\w+)"[^>]*>([^<]*)</g)].map(([, x, y, size, anchor, body]) => ({ x: +x, y: +y, size: +size, anchor, body })).filter((l) => l.y > 586)
+    assert.deepEqual(foot('').map((l) => l.body), ['Multi-Machine Usage', L.share.plugin])
+    assert.doesNotMatch(cardSvg(R, d, { cost: true, name: 'alex' }), /github|https?:\/\/(?!www\.w3\.org)/)
     for (const name of ['alex', '名'.repeat(NAME_MAX), 'W'.repeat(NAME_MAX)]) {
-      const all = lines(name)
-      assert.equal(all[2][2], name)
-      for (const [y, size, body] of all) assert.ok(em(body) * size <= 476 && y < 650, `${body} ${size}`)
-      all.slice(1).forEach(([y, size], i) => assert.ok(y - size > all[i][0], '行和行不叠'))
+      const own = foot(name)[2]
+      assert.deepEqual([own.body, own.anchor, own.x], [name, 'end', 508])
+      assert.ok(em(name) * own.size <= 270, `${name} ${own.size}`)
     }
+    assert.equal(foot('alex')[2].size, 21)
   }
   useLang('zh')
 })
@@ -482,6 +482,9 @@ test('额度：分项维持宿主顺序，标题转义，只有同名的往期�
     assert.match(html, /当期已用[\s\S]*>29%<\//)
     assert.doesNotMatch(html, />73%<\//)
   }
+  useLang('en')
+  assert.match(quotaView([claude({ windows })], { mode: 'remaining' }), /left in Gemini Models · Weekly/)
+  useLang('zh')
   const unsafe = quotaView([claude({ windows: [{ ...windows[0], name: '<img> · "x"' }] })])
   assert.doesNotMatch(unsafe, /<img>/)
   assert.match(unsafe, /&lt;img&gt;/)

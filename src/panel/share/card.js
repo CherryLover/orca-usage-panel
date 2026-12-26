@@ -2,7 +2,7 @@
 //  分享图：540×675 的 SVG，预览和导出是同一张，导出时才写上名字
 //    1     24 小时表盘       7     七个杯子
 //    30    月历气泡          year  夜空年历
-//  图上只有用量、费用、官网网址和自己写的名字，没有设备、项目、会话
+//  图上只有用量、费用和自己写的名字，没有网址、设备、项目、会话
 // ============================================================================
 import { L } from '../../shared/i18n.js'
 import { dayLabel, dayWeek, esc, fmtTok, fmtUsd, weekday } from '../core/format.js'
@@ -13,7 +13,6 @@ import { area, disc, ink, r2, slab } from './shapes.js'
 export const CARD = { w: 540, h: 675 }
 const [LEFT, RIGHT] = [32, 508]
 const HOT = '#e2574c'
-const SITE = 'cherrylover.github.io/orca-usage-panel' // 看到图的人照着就能找来
 const FONT = "Inter, -apple-system, 'PingFang SC', 'Segoe UI', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif"
 const SKIN = {
   1: { bg: '#c9cffb', fg: '#17181b', line: 'rgba(23,24,27,.22)' }, 7: { bg: '#ffe0c2', fg: '#17181b', line: 'rgba(23,24,27,.22)' },
@@ -24,12 +23,14 @@ function text(x, y, size, weight, body, { anchor = 'start', fill = '', spacing =
   return `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}"${fill ? ` fill="${fill}"` : ''}${spacing ? ` letter-spacing="${spacing}"` : ''}>${esc(body)}</text>`
 }
 
-// 一行放不下就缩小字号（英文的等价物名字、自己写的名字都可能很长）。导出时量不到字宽，按平均字宽略往宽里估
-function fitLine(y, size, body) {
-  const em = [...body].reduce((n, c) => n + (c > '\u2e7f' ? 1.04 : 0.56), 0)
-  return text(LEFT, y, Math.min(size, Math.floor(((RIGHT - LEFT) / em) * 10) / 10), 600, body)
-}
-const costLine = (y, body) => fitLine(y, 22.5, body)
+// 放不下就缩小字号（英文的等价物名字、自己写的名字都可能很长）。导出时量不到字宽，按字宽略往宽里估
+const fit = (size, room, em) => Math.min(size, Math.floor((room / em) * 10) / 10)
+const costLine = (y, body) => text(LEFT, y, fit(22.5, RIGHT - LEFT, [...body].reduce((n, c) => n + (c > '\u2e7f' ? 1.04 : 0.56), 0)), 600, body)
+
+// 名字在右下角，左边是插件名，不能碰到它。名字可能全是大写，所以宽字母单独算
+const NAME_ROOM = 270
+const wide = (c) => (c > '\u2e7f' ? 1.04 : /[WM@%mw]/.test(c) ? 1 : /[A-Z&]/.test(c) ? 0.78 : 0.62)
+export const nameSize = (name) => fit(21, NAME_ROOM, Math.max(1, [...name].reduce((n, c) => n + wide(c), 0)))
 
 // ---- 这个周期的数字 ----
 export function shareData(R, keys, P, kind) {
@@ -117,7 +118,7 @@ const DRAW = { 1: drawDay, 7: drawWeek, 30: drawMonth, year: drawYear }
 export function cardSvg(R, d, { cost, name = '' }) {
   const skin = SKIN[d.kind]
   const money = cost && d.usd ? L.share.money(fmtUsd(d.usd), d.like.text) : ''
-  const foot = `<path d="M${LEFT} 565H${RIGHT}" stroke="${skin.line}" stroke-width="1.3"/>` + text(LEFT, 587, 14.5, 600, 'Multi-Machine Usage') + text(RIGHT, 587, 14.5, 400, L.share.plugin, { anchor: 'end' }) 
-    + text(LEFT, 612, 17, 500, SITE) + (name ? fitLine(641, 20, name) : '')
+  const foot = `<path d="M${LEFT} 586H${RIGHT}" stroke="${skin.line}" stroke-width="1.3"/>` + text(LEFT, 616, 16, 600, 'Multi-Machine Usage') + text(LEFT, 638, 14, 400, L.share.plugin)
+    + (name ? text(RIGHT, 630, nameSize(name), 600, name, { anchor: 'end' }) : '')
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${CARD.w} ${CARD.h}" width="${CARD.w}" height="${CARD.h}" font-family="${FONT}" fill="${skin.fg}"><rect width="${CARD.w}" height="${CARD.h}" fill="${skin.bg}"/>${DRAW[d.kind](R, d, money)}${foot}</svg>`
 }

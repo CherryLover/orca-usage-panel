@@ -10,7 +10,7 @@ import { createSaver } from './core/save.js'
 import { createSlider } from './core/slider.js'
 import { shareData } from './share/card.js'
 import { saveImage, sendToX } from './share/deliver.js'
-import { leftText, newShare, nextLine, xLeft } from './share/dialog.js'
+import { leftText, nameFont, newShare, nextLine, xLeft } from './share/dialog.js'
 import { sliderState } from './views/alerts.js'
 import { errorText, ISSUE_URL, issueUrl, openLink, REPO_URL, TABS } from './views/frame.js'
 import { mainView, topBar } from './views/main.js'
@@ -258,7 +258,7 @@ async function deliver(send) {
 // 边打字边记，不重画；名字停下来才存
 let nameTimer = null
 const INPUTS = {
-  shareName: (v) => { S.shareName = v; clearTimeout(nameTimer); nameTimer = setTimeout(() => request('shareName.set', { name: v }), 400) },
+  shareName: (v, el) => { S.shareName = v; el.style.fontSize = nameFont(v); clearTimeout(nameTimer); nameTimer = setTimeout(() => request('shareName.set', { name: v }), 400) },
   shareText: (v) => {
     S.share.text = v
     const left = document.getElementById('xleft')
@@ -267,7 +267,7 @@ const INPUTS = {
     app.querySelector('[data-act=shareX]').disabled = xLeft(v) < 0
   }
 }
-app.addEventListener('input', (ev) => { const fn = INPUTS[ev.target.dataset.input]; if (fn) fn(ev.target.value) })
+app.addEventListener('input', (ev) => { const fn = INPUTS[ev.target.dataset.input]; if (fn) fn(ev.target.value, ev.target) })
 app.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && S.share) { S.share = null; render() } })
 
 app.addEventListener('click', async (ev) => {

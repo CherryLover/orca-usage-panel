@@ -23,7 +23,7 @@ const rank = (w) => MAIN_FIRST.indexOf(w.kind)
 const clamp = (v) => Math.min(100, Math.max(0, v))
 
 function windowName(w) {
-  if (w.name) return `${esc(w.name)} `
+  if (w.name) return L.quota.named(esc(w.name))
   return w.kind === 'session' ? L.quota.hours(Math.round((w.minutes || 300) / 60)) : L.quota[w.kind]
 }
 
