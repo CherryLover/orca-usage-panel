@@ -27,7 +27,7 @@ function periodTitle(R, P) {
 const big = (v, fmt, id) => `<span class="num big" data-roll="${v}" data-fmt="${id}">${fmt(v)}</span>`
 
 function machineRow(m, tok, usd, all, reading) {
-  const note = `${m.local ? L.thisMachine : L.remote}${m.status === 'error' ? ` · ${L.stale}` : ''}`
+  const note = `${m.local ? L.thisMachine : m.wsl ? L.wsl : L.remote}${m.status === 'error' ? ` · ${L.stale}` : ''}`
   const text = tok ? fmtTok(tok) : reading ? L.reading : m.status === 'no-workspace' || !m.syncedAt ? L.unreadable : L.noUse
   return `<div class="drow" data-key="${esc(m.id)}"><i class="dot" style="background:${m.color}"></i><span class="cut">${esc(m.name)} <em>${note}</em></span><span class="num strong">${text}</span><span class="num soft">${tok ? fmtUsd(usd) : ''}</span><span class="num mut">${tok ? pct(tok, all) : ''}</span></div>`
 }

@@ -122,6 +122,8 @@ i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: no
 .chip i, .dot { border-radius: 50%; }
 .chip.off { color: var(--muted); text-decoration: line-through; }
 .chip.ghost { border-color: transparent; color: var(--muted); }
+.invite { display: block; width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--link) 32%, var(--line)); background: color-mix(in srgb, var(--link) 10%, var(--card)); color: var(--link); font-size: 12px; line-height: 1.45; text-align: left; overflow-wrap: break-word; transition: background-color .15s, border-color .15s; }
+.invite:hover { background: color-mix(in srgb, var(--link) 16%, var(--card)); border-color: color-mix(in srgb, var(--link) 50%, var(--line)); }
 .turn { display: inline-block; transition: transform .2s; font-weight: 400; }
 [aria-expanded=true] > .turn { transform: rotate(90deg); }
 .daychip { flex: none; display: flex; align-items: center; border: 1px solid var(--line2); border-radius: 8px; transition: background .2s, border-color .2s; }

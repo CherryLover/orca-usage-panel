@@ -128,6 +128,8 @@ i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: no
 .chip i, .dot { border-radius: 50%; }
 .chip.off { color: var(--muted); text-decoration: line-through; }
 .chip.ghost { border-color: transparent; color: var(--muted); }
+.invite { display: block; width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--link) 32%, var(--line)); background: color-mix(in srgb, var(--link) 10%, var(--card)); color: var(--link); font-size: 12px; line-height: 1.45; text-align: left; overflow-wrap: break-word; transition: background-color .15s, border-color .15s; }
+.invite:hover { background: color-mix(in srgb, var(--link) 16%, var(--card)); border-color: color-mix(in srgb, var(--link) 50%, var(--line)); }
 .turn { display: inline-block; transition: transform .2s; font-weight: 400; }
 [aria-expanded=true] > .turn { transform: rotate(90deg); }
 .daychip { flex: none; display: flex; align-items: center; border: 1px solid var(--line2); border-radius: 8px; transition: background .2s, border-color .2s; }
@@ -388,6 +390,7 @@ const zh = {
   noWorkspace: 'Orca 里没有这台的工作区',
   thisMachine: '本机',
   remote: '远程环境',
+  wsl: 'WSL',
   syncDone: (ok, bad) => `刷新完成 · ${ok} 台设备已同步${bad ? `，${bad} 台读不了` : ''}`,
   refreshFailed: '刷新失败，保留上次数据',
   modeFailed: '额度显示偏好保存失败',
@@ -399,7 +402,11 @@ const zh = {
   today: '今天',
   ranges: { 7: '7 天', 30: '30 天', all: '全部' },
   pickDay: '选日期',
-  invite: (n) => `还有 ${n} 台远程设备没开启，去设置里选择 ›`,
+  invite: {
+    wsl: (n) => `还有 ${n} 台 WSL 设备默认未开启，去设置里开启 ›`,
+    mixed: (n) => `还有 ${n} 台远程 / WSL 设备默认未开启，去设置里开启 ›`,
+    remote: (n) => `还有 ${n} 台远程设备默认未开启，去设置里开启 ›`
+  },
   unpriced: '未定价',
   providersFoot: '这里列的是在这几台电脑上读到了用量的 provider，不是写死的名单。用了新的 provider，会自动出现在这里。',
   prevMonth: '上个月',
@@ -450,7 +457,7 @@ const zh = {
   notRead: '未读取',
   include: (name) => `计入 ${name}`,
   turnOn: (name) => `开启 ${name}`,
-  machinesFoot: (path) => `<b>远程设备默认关闭。</b>勾选一台，表示允许插件经 Orca 的连接，在那台机器的一个工作区里开后台终端、运行采集脚本，并在它的 ${path} 里存脚本和缓存。脚本还会在那台机器上跑一次 <span class="mono">orca account list --json</span>，只带回额度的百分比和重置时间，账号邮箱和 ID 不带回来。勾选后马上读一次，之后打开 Orca 时和每 15 分钟各读一次；取消勾选就不再连接。连不上的保留上次读到的数据。Orca 里没有任何工作区的环境读不了，在那台机器上打开一个文件夹就行。`,
+  machinesFoot: (path) => `<b>远程和 WSL 设备默认关闭，需逐台勾选开启。</b>勾选一台，表示允许插件经 Orca 的连接，在那台机器的一个工作区里开后台终端、运行采集脚本，并在它的 ${path} 里存脚本和缓存。脚本还会在那台机器上跑一次 <span class="mono">orca account list --json</span>，只带回额度的百分比和重置时间，账号邮箱和 ID 不带回来。勾选后马上读一次，之后打开 Orca 时和每 15 分钟各读一次；取消勾选就不再连接。连不上的保留上次读到的数据。Orca 里没有任何工作区的环境读不了，在那台机器上打开一个文件夹就行。`,
   providers: 'Provider',
   providersSub: 'Orca 用过、或在这几台机器上读到了用量的',
   noReader: '有记录，还不会读',
@@ -719,6 +726,7 @@ const en = {
   noWorkspace: 'No workspace in Orca',
   thisMachine: 'This machine',
   remote: 'Remote',
+  wsl: 'WSL',
   syncDone: (ok, bad) => `Done · ${s(ok, 'machine')} synced${bad ? `, ${bad} can’t be read` : ''}`,
   refreshFailed: 'Refresh failed. Showing the last reading.',
   modeFailed: 'Couldn’t save the limit display preference.',
@@ -729,7 +737,11 @@ const en = {
   today: 'Today',
   ranges: { 7: '7d', 30: '30d', all: 'All' },
   pickDay: 'Pick a day',
-  invite: (n) => (n === 1 ? '1 remote machine is off. Turn it on in settings ›' : `${n} remote machines are off. Turn them on in settings ›`),
+  invite: {
+    wsl: (n) => (n === 1 ? '1 WSL instance is off by default. Turn it on in settings ›' : `${n} WSL instances are off by default. Turn them on in settings ›`),
+    mixed: (n) => `${n} remote / WSL machines are off by default. Turn them on in settings ›`,
+    remote: (n) => (n === 1 ? '1 remote machine is off by default. Turn it on in settings ›' : `${n} remote machines are off by default. Turn them on in settings ›`)
+  },
   unpriced: 'No price',
   providersFoot: 'These are the providers with usage on your machines. The list isn’t fixed: use a new provider in Orca and it shows up here.',
   prevMonth: 'Previous month',
@@ -778,7 +790,7 @@ const en = {
   notRead: 'Not read yet',
   include: (name) => `Include ${name}`,
   turnOn: (name) => `Turn on ${name}`,
-  machinesFoot: (path) => `<b>Remote machines are off by default.</b> Turning one on lets the plugin open a background terminal in one of its workspaces through Orca’s connection, run a collector script there, and keep that script and a cache in ${path}. The script also runs <span class="mono">orca account list --json</span> there and brings back only the limit percentages and reset times, never the account email or ID. It reads once right away, then when Orca opens and every 15 minutes. Turn it off to stop connecting. If a machine can’t be reached, the last reading stays. A machine with no workspace in Orca can’t be read; open a folder on it first.`,
+  machinesFoot: (path) => `<b>Remote and WSL machines are off by default; tick each one to turn it on.</b> Turning one on lets the plugin open a background terminal in one of its workspaces through Orca’s connection, run a collector script there, and keep that script and a cache in ${path}. The script also runs <span class="mono">orca account list --json</span> there and brings back only the limit percentages and reset times, never the account email or ID. It reads once right away, then when Orca opens and every 15 minutes. Turn it off to stop connecting. If a machine can’t be reached, the last reading stays. A machine with no workspace in Orca can’t be read; open a folder on it first.`,
   providers: 'Providers',
   providersSub: 'Used in Orca or found on these machines',
   noReader: 'Has records, not supported yet',
@@ -2120,15 +2132,23 @@ function sourceChips(R, S, P) {
   return `<div class="chips">${rows}</div><div class="foot">${L.providersFoot}</div>`
 }
 
+function inviteText(R) {
+  const closed = R.machines.filter((m) => !m.local && !m.included)
+  if (!closed.length) return ''
+  const wsl = closed.filter((m) => m.wsl).length
+  const kind = wsl === closed.length ? 'wsl' : wsl > 0 ? 'mixed' : 'remote'
+  return L.invite[kind](closed.length)
+}
+
 function filterBar(R, S, P, keys) {
   const offSrc = R.providers.filter((p) => p.included && S.offSrc[p.id]).length
-  const closed = R.machines.filter((m) => !m.local && !m.included).length
+  const invite = inviteText(R)
   const cur = P.who === 'day' ? null : P.who === 'today' ? 'today' : S.range
   return `<div class="filters"><div class="row-b">${seg([['today', L.today], ['7', L.ranges[7]], ['30', L.ranges[30]], ['all', L.ranges.all]], cur, 'range')}${dayPicker(R, S, P)}</div>
     ${S.calOpen ? calendar(R, S, P, keys) : ''}
     <div class="chips">${machineChips(R, S)}<button class="chip ghost" data-act="srcOpen" aria-expanded="${!!S.srcOpen}">${L.providersCap(offSrc)} <b class="turn">›</b></button></div>
     ${S.srcOpen ? sourceChips(R, S, P) : ''}
-    ${closed ? `<button class="more" data-act="view" data-v="settings">${L.invite(closed)}</button>` : ''}</div>`
+    ${invite ? `<button class="invite" data-act="view" data-v="settings">${invite}</button>` : ''}</div>`
 }
 
 // ---- 选日期：月历，有用量的日子按当天总量深浅，带数字 ----
@@ -2178,7 +2198,7 @@ function periodTitle(R, P) {
 const big = (v, fmt, id) => `<span class="num big" data-roll="${v}" data-fmt="${id}">${fmt(v)}</span>`
 
 function machineRow(m, tok, usd, all, reading) {
-  const note = `${m.local ? L.thisMachine : L.remote}${m.status === 'error' ? ` · ${L.stale}` : ''}`
+  const note = `${m.local ? L.thisMachine : m.wsl ? L.wsl : L.remote}${m.status === 'error' ? ` · ${L.stale}` : ''}`
   const text = tok ? fmtTok(tok) : reading ? L.reading : m.status === 'no-workspace' || !m.syncedAt ? L.unreadable : L.noUse
   return `<div class="drow" data-key="${esc(m.id)}"><i class="dot" style="background:${m.color}"></i><span class="cut">${esc(m.name)} <em>${note}</em></span><span class="num strong">${text}</span><span class="num soft">${tok ? fmtUsd(usd) : ''}</span><span class="num mut">${tok ? pct(tok, all) : ''}</span></div>`
 }
@@ -2616,7 +2636,7 @@ function deviceSettings(R, S) {
     const state = !m.included ? (m.local ? L.notCounted : L.off) : x.status === 'syncing' ? L.reading : x.status === 'error' ? L.connectFailed : x.status === 'no-workspace' ? L.noWorkspaceShort : x.syncedAt ? L.syncedShort(hm(x.syncedAt)) : L.notRead
     const warn = m.included && (x.status === 'error' || x.status === 'no-workspace')
     return `<label class="setrow"><i style="background:${m.included ? m.color : 'var(--off)'}"></i>
-      <span class="grow"><span>${esc(m.name)}</span><em>${m.local ? L.thisMachine : L.remote}${m.included && x.error && x.status === 'error' ? ' · ' + errorText(x.error) : ''}</em></span>
+      <span class="grow"><span>${esc(m.name)}</span><em>${m.local ? L.thisMachine : m.wsl ? L.wsl : L.remote}${m.included && x.error && x.status === 'error' ? ' · ' + errorText(x.error) : ''}</em></span>
       <span class="num ${warn ? 'warn' : 'muted'}">${state}</span><input type="checkbox" data-act="include" data-v="m:${esc(m.id)}" ${m.included ? 'checked' : ''} aria-label="${(m.local ? L.include : L.turnOn)(esc(m.name))}"></label>`
   }).join('')
   return `<div class="row-b"><div><b>${L.machines}</b><div class="sub">${L.machinesSub(syncing ? L.readingNow : L.lastRefresh(hm(S.sync.syncedAt || R.generatedAt)))}</div></div>

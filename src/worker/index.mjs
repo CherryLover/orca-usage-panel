@@ -321,7 +321,7 @@ function manifestVersion() {
 }
 
 const userName = () => { try { return userInfo().username.slice(0, NAME_MAX) } catch { return '' } }
-const remembered = (saved) => [localMachine(), ...Object.entries(saved).filter(([id]) => id.startsWith('env:')).map(([id, m]) => ({ id, name: m.name, kind: 'remote', envId: id.slice(4), ...(m.platform ? { platform: m.platform } : {}), ...(m.wsl ? { wsl: true } : {}), ...(m.server ? { server: m.server } : {}) }))]
+const remembered = (saved) => [localMachine(), ...Object.entries(saved).filter(([id]) => id.startsWith('env:')).map(([id, m]) => ({ id, name: m.name, kind: 'remote', envId: id.slice(4), ...(m.platform ? { platform: m.platform } : {}), ...(m.wsl || /^env:wsl:/i.test(id) ? { wsl: true } : {}), ...(m.server ? { server: m.server } : {}) }))]
 
 function short(n) {
   if (n >= 1e9) return `${(n / 1e9).toFixed(n >= 1e10 ? 1 : 2).replace(/\.?0+$/, '')}B`

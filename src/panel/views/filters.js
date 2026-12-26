@@ -28,15 +28,23 @@ function sourceChips(R, S, P) {
   return `<div class="chips">${rows}</div><div class="foot">${L.providersFoot}</div>`
 }
 
+function inviteText(R) {
+  const closed = R.machines.filter((m) => !m.local && !m.included)
+  if (!closed.length) return ''
+  const wsl = closed.filter((m) => m.wsl).length
+  const kind = wsl === closed.length ? 'wsl' : wsl > 0 ? 'mixed' : 'remote'
+  return L.invite[kind](closed.length)
+}
+
 export function filterBar(R, S, P, keys) {
   const offSrc = R.providers.filter((p) => p.included && S.offSrc[p.id]).length
-  const closed = R.machines.filter((m) => !m.local && !m.included).length
+  const invite = inviteText(R)
   const cur = P.who === 'day' ? null : P.who === 'today' ? 'today' : S.range
   return `<div class="filters"><div class="row-b">${seg([['today', L.today], ['7', L.ranges[7]], ['30', L.ranges[30]], ['all', L.ranges.all]], cur, 'range')}${dayPicker(R, S, P)}</div>
     ${S.calOpen ? calendar(R, S, P, keys) : ''}
     <div class="chips">${machineChips(R, S)}<button class="chip ghost" data-act="srcOpen" aria-expanded="${!!S.srcOpen}">${L.providersCap(offSrc)} <b class="turn">›</b></button></div>
     ${S.srcOpen ? sourceChips(R, S, P) : ''}
-    ${closed ? `<button class="more" data-act="view" data-v="settings">${L.invite(closed)}</button>` : ''}</div>`
+    ${invite ? `<button class="invite" data-act="view" data-v="settings">${invite}</button>` : ''}</div>`
 }
 
 // ---- 选日期：月历，有用量的日子按当天总量深浅，带数字 ----

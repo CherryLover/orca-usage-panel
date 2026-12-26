@@ -39,8 +39,8 @@ test('启动和手动刷新都不碰没开启的远程设备，界面说明还�
   assert.deepEqual(t.calls, [])
   const { report: R } = await t.get()
   assert.deepEqual(R.machines.map((m) => m.included), [true, false, false])
-  assert.match(mainView(R, S), /还有 2 台远程设备没开启/)
-  assert.match(settingsView(R, S), /远程设备默认关闭/)
+  assert.match(mainView(R, S), /还有 2 台远程设备默认未开启，去设置里开启/)
+  assert.match(settingsView(R, S), /远程和 WSL 设备默认关闭，需逐台勾选开启/)
   assert.match(settingsView(R, S), /orca account list --json/, '开启之前就说清楚会跑这条命令')
   await t.worker.stop()
 })
@@ -112,8 +112,50 @@ test('旧版 Orca 问不到 host list 时回退到 `orca environment list`', asy
   const list = await discoverMachines(async (args) => {
     seen.push(args.join(' '))
     if (args[0] === 'host') throw new Error('unknown command')
-    return { environments: [{ id: 'x', name: '工作机', hostPlatform: 'linux', endpoints: [] }] }
+    return {
+      environments: [
+        { id: 'x', name: '工作机', hostPlatform: 'linux', endpoints: [] },
+        { id: 'wsl:ubuntu-26.04', name: 'Ubuntu-26.04', hostPlatform: 'linux', endpoints: [] }
+      ]
+    }
   })
   assert.deepEqual(seen, ['host list --include-wsl', 'environment list'])
-  assert.deepEqual(list[1], { id: 'env:x', name: '工作机', kind: 'remote', envId: 'x', platform: 'linux' })
+  assert.deepEqual(list.slice(1), [
+    { id: 'env:x', name: '工作机', kind: 'remote', envId: 'x', platform: 'linux' },
+    { id: 'env:wsl:ubuntu-26.04', name: 'Ubuntu-26.04', kind: 'remote', envId: 'wsl:ubuntu-26.04', platform: 'linux', wsl: true }
+  ])
+})
+
+test('Windows 本地 WSL（kind: environment, id: wsl:...）识别为 wsl: true 且默认关闭', async () => {
+  const found = await discoverMachines(async () => ({
+    hosts: [
+      { kind: 'local', id: 'local', name: 'DESKTOP', platform: 'win32' },
+      { kind: 'environment', id: 'wsl:ubuntu-26.04', name: 'Ubuntu-26.04', platform: 'linux' }
+    ]
+  }))
+  assert.deepEqual(found.slice(1), [
+    { id: 'env:wsl:ubuntu-26.04', name: 'Ubuntu-26.04', kind: 'remote', envId: 'wsl:ubuntu-26.04', platform: 'linux', wsl: true }
+  ])
+
+  const t = setup({ discover: async () => found })
+  await until(t.settled)
+  await t.handlers['usage.refresh']()
+  await until(t.settled)
+  assert.deepEqual(t.calls, [])
+  const { report: R } = await t.get()
+  assert.equal(R.machines[1].wsl, true)
+  assert.equal(R.machines[1].included, false)
+  assert.match(mainView(R, S), /还有 1 台 WSL 设备默认未开启，去设置里开启/)
+  await t.worker.stop()
+
+  // 旧缓存没有 wsl 字段时，remembered() 也从 env:wsl:... 推导出 wsl: true
+  const t2 = setup({
+    stored: { machines: { 'env:wsl:ubuntu-26.04': { name: 'Ubuntu-26.04' } } },
+    discover: async () => { throw new Error('CLI 不可用') }
+  })
+  await until(t2.settled)
+  const { report: R2 } = await t2.get()
+  assert.equal(R2.machines[1].wsl, true)
+  assert.equal(R2.machines[1].included, false)
+  await t2.worker.stop()
 })

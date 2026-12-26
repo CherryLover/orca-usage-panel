@@ -58,7 +58,7 @@ Limits come from Orca, so they appear for whichever accounts Orca can read a lim
 ## Privacy
 
 - **Your records are only read, never changed**, and nothing is sent to third parties.
-- **Remote machines are off by default.** The plugin connects to one only after you tick it.
+- **Remote machines and local WSL instances are off by default.** Local WSL instances are managed as external environments too; the plugin connects to one only after you tick it in settings.
 - **It makes two kinds of network request itself**: public price lists once a day, and a check for a new version every 6 hours. Neither carries your usage, machine names or account.
 - **Account emails and IDs are dropped where they are read**, never stored or sent back. No credentials are read.
 - **Share pictures** never show machines, projects or sessions, and nothing is posted unless you post it.
@@ -85,7 +85,7 @@ orca plugin install https://github.com/CherryLover/orca-usage-panel --json
 
 The plugin runs its own code, so Orca asks you to approve its access first: running Node code, its own storage, and agent status events.
 
-After installing, only this computer is counted. To add paired remote machines, click the gear in the panel and tick them one by one under **Machines**. Untick one and the plugin stops connecting to it. If you upgrade from 0.1.0 or 0.1.1, you need to tick them again.
+After installing, only this computer is counted. Paired remote machines and local WSL instances are both managed as external environments and stay off by default; to add them, click the gear in the panel and tick them one by one under **Machines**. Untick one and the plugin stops connecting to it. If you upgrade from 0.1.0 or 0.1.1, you need to tick them again.
 
 ## How it works
 

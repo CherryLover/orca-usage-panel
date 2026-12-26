@@ -85,7 +85,7 @@ test('语言：设置里能手动切换，立即生效并告诉 worker，重新�
   await p.click('view', 'settings')
   assert.match(p.html(), /data-act="lang" data-v="auto" aria-pressed="true"/)
   await p.click('lang', 'en')
-  assert.match(p.html(), /Remote machines are off by default/)
+  assert.match(p.html(), /Remote and WSL machines are off by default/)
   assert.ok(p.sent.some(([n, i]) => n === 'lang.set' && i.lang === 'en'))
   await p.click('view', 'main')
   assert.equal(p.active(), 'Usage ↓')

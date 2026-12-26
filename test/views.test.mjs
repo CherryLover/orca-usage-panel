@@ -365,3 +365,32 @@ test('额度：前几期只画自己记到的，没记到不编', () => {
   assert.equal((html.match(/class="prow/g) || []).length, 1, '还没结束的这一期不算')
   assert.match(html, /用满/)
 })
+
+test('筛选区未开启设备提示：区分纯 WSL、混合、纯远程三种文案，中英同步', () => {
+  const make = (extras, excluded) => {
+    const s = { machine: {}, orca: { catalog: {} }, providers: { claude: { status: 'ok', orcaSessions: 1 } }, bots: [], cells: [[day(0), 12, 'claude', 'm', 1e6, 0, 0, 0, 0]], projects: [], sessions: [] }
+    return buildReport({
+      machines: [{ id: 'local', name: '本机', kind: 'local', status: 'ok', syncedAt: now, summary: s }, ...extras],
+      price: () => PRICE, tz: 'UTC', now, excluded
+    })
+  }
+  const wsl1 = { id: 'env:wsl:ubuntu', name: 'Ubuntu', kind: 'remote', wsl: true }
+  const wsl2 = { id: 'env:wsl:debian', name: 'Debian', kind: 'remote', wsl: true }
+  const rem1 = { id: 'env:a', name: 'MacBook', kind: 'remote' }
+  const rem2 = { id: 'env:b', name: 'Linux', kind: 'remote' }
+
+  useLang('zh')
+  assert.match(view(make([wsl1], { 'm:env:wsl:ubuntu': true })), /class="invite"[^>]*>还有 1 台 WSL 设备默认未开启，去设置里开启 ›<\/button>/)
+  assert.match(view(make([wsl1, wsl2], { 'm:env:wsl:ubuntu': true, 'm:env:wsl:debian': true })), /class="invite"[^>]*>还有 2 台 WSL 设备默认未开启，去设置里开启 ›<\/button>/)
+  assert.match(view(make([wsl1, rem1], { 'm:env:wsl:ubuntu': true, 'm:env:a': true })), /class="invite"[^>]*>还有 2 台远程 \/ WSL 设备默认未开启，去设置里开启 ›<\/button>/)
+  assert.match(view(make([rem1, rem2], { 'm:env:a': true, 'm:env:b': true })), /class="invite"[^>]*>还有 2 台远程设备默认未开启，去设置里开启 ›<\/button>/)
+  assert.doesNotMatch(view(make([wsl1], {})), /class="invite"/)
+
+  useLang('en')
+  assert.match(view(make([wsl1], { 'm:env:wsl:ubuntu': true })), /class="invite"[^>]*>1 WSL instance is off by default\. Turn it on in settings ›<\/button>/)
+  assert.match(view(make([wsl1, wsl2], { 'm:env:wsl:ubuntu': true, 'm:env:wsl:debian': true })), /class="invite"[^>]*>2 WSL instances are off by default\. Turn them on in settings ›<\/button>/)
+  assert.match(view(make([wsl1, rem1], { 'm:env:wsl:ubuntu': true, 'm:env:a': true })), /class="invite"[^>]*>2 remote \/ WSL machines are off by default\. Turn them on in settings ›<\/button>/)
+  assert.match(view(make([rem1], { 'm:env:a': true })), /class="invite"[^>]*>1 remote machine is off by default\. Turn it on in settings ›<\/button>/)
+  assert.match(view(make([rem1, rem2], { 'm:env:a': true, 'm:env:b': true })), /class="invite"[^>]*>2 remote machines are off by default\. Turn them on in settings ›<\/button>/)
+  useLang('zh')
+})
