@@ -5,6 +5,8 @@
 // ============================================================================
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { cleanGoods } from '../src/shared/goods.js'
+import { judge, ledger, sumOf } from '../src/worker/badges.mjs'
 import { buildReport } from '../src/worker/report.mjs'
 import { SNAPSHOT } from '../src/worker/price-snapshot.mjs'
 
@@ -74,17 +76,28 @@ const machines = (W) => [
   { id: 'env:a', name: 'build-mini', kind: 'remote', status: 'ok', syncedAt: Date.now(), summary: summary([['claude', 'claude-opus-5-5', 2500000], ['claude', 'claude-sonnet-5-5', 200000], ['antigravity', 'gemini-4-neon', 400000]], W) },
   { id: 'env:b', name: 'laptop', kind: 'remote', status: 'idle' }
 ]
-const report = (W) => buildReport({ machines: machines(W), quotaPast, excluded: { 'm:env:b': true }, // 没开启的远程设备
-  price: (m) => (SNAPSHOT[m] ? { ...SNAPSHOT[m], ...SITE.find(([p]) => m.startsWith(p))[1] } : null), tz: Intl.DateTimeFormat().resolvedOptions().timeZone })
+const price = (m) => (SNAPSHOT[m] ? { ...SNAPSHOT[m], ...SITE.find(([p]) => m.startsWith(p))[1] } : null)
+const report = (all) => buildReport({ machines: all, quotaPast, excluded: { 'm:env:b': true }, // 没开启的远程设备
+  price, tz: Intl.DateTimeFormat().resolvedOptions().timeZone })
+
+// 等价物：两个月前开始用这个版本，之前拿下的写「某天前」，之后的有准日期
+function goods(all) {
+  const read = all.filter((m) => m.summary).map((m) => ({ ...m, rows: m.summary }))
+  const days = ledger(read, price), set = cleanGoods()
+  const at = (n) => ({ days: days.filter(([d]) => d <= day(n)), machines: read, sets: set, today: day(n) })
+  const { got } = judge(judge({}, at(60)), at(0))
+  return { set, ready: true, got, fresh: { zh: [], en: [] }, intro: false, sum: sumOf(days), from: days[0][0] }
+}
 
 const html = readFileSync(root + 'panel/index.html', 'utf8')
 mkdirSync(root + '.orca/demo', { recursive: true })
 // 每一页：页面打开后替用户点一下
-const PAGES = { main: null, activity: '[data-v=activity]', quota: '[data-v=quota]', share: '[data-act=share]', settings: '[data-v=settings]' }
+const PAGES = { main: null, activity: '[data-v=activity]', quota: '[data-v=quota]', share: '[data-act=share]', settings: '[data-v=settings]', goods: '[data-act=goodsOpen]' }
 for (const lang of ['en', 'zh']) for (const [name, press] of Object.entries(PAGES)) {
   seed = 7
-  const res = JSON.stringify({ report: report(DEMO[lang]), unit: 'tok', syncing: false, syncedAt: Date.now(), lang, care: true, alerts: { at: '80', news: false }, shareName: 'alex' })
-  const inj = `<script>globalThis.__PREVIEW__=async(n)=>n==="usage.get"?${res}:n==="prices.status"?{fetchedAt:Date.now()}:{};</script>`
+  const all = machines(DEMO[lang])
+  const res = JSON.stringify({ report: report(all), goods: goods(all), unit: 'tok', syncing: false, syncedAt: Date.now(), lang, care: true, alerts: { at: '80', news: false }, shareName: 'alex' })
+  const inj = `<script>globalThis.__PREVIEW__=async(n)=>n==="usage.get"?${res}:n==="prices.status"?{fetchedAt:Date.now()}:{ok:true};</script>`
   const after = press ? `<script>setTimeout(()=>document.querySelector('${press}').click(),300)</script>` : ''
   writeFileSync(root + `.orca/demo/${name}.${lang}.html`, html.replace('<main id="app">', () => inj + '<main id="app">').replace('</body>', after + '</body>').replace('<html lang="en">', '<html lang="en" class="dark">'))
 }

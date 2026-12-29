@@ -1,21 +1,9 @@
 // ============================================================================
-//  读数背后的一句话：结论、相当于什么、关怀。纯函数，只决定说哪一句，字都在 i18n.js
+//  读数背后的一句话：结论、关怀。纯函数，只决定说哪一句，字都在 i18n.js
 // ============================================================================
 import { L } from '../../shared/i18n.js'
 import { dayLabel, fmtTok, pct } from './format.js'
 import { daily, hourGrid, isFiltered, period, projectRows, streak, total, totalByNow } from './model.js'
-
-// 费用换成当地的钱，落在哪一档就用哪一样；不到第一档只说「还不到」。商品和价格在 shared/goods.js
-export function worth(usd) {
-  const [rate, shelf] = L.shelf()
-  const paid = usd * rate
-  const i = Math.max(0, shelf.findLastIndex(([price]) => paid >= price))
-  const [price, art] = shelf[i]
-  const n = paid / price
-  const count = n < 10 ? n.toFixed(1).replace('.0', '') : Math.round(n).toLocaleString('en-US')
-  const under = paid < price
-  return { i, art, under, count, text: under ? L.underGoods : L.about(L.goods(count, i)) }
-}
 
 // 对比的基准：今天看前 7 天到同一时刻的平均，过去某一天看前 7 日日均，一段时间看上一段；「全部」没有可比的
 // 记录还没有那么长时不比：拿半截的数据当基准，只会说出「多了 300%」这种假话

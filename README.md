@@ -20,7 +20,7 @@ English | [简体中文](README.zh-CN.md)
 
 Three tabs:
 
-- **Overview**: one sentence on how the period compares with what came before (today is compared with your 7-day average up to the same time of day), tokens and cost side by side, the split by machine, and what the cost would buy (real products at US prices, from a Costco hot dog to a private jet; in Chinese, products and prices from China). Below that: the token mix (cache read, cache write, new input, output) by count and by cost, the trend, and the models.
+- **Overview**: one sentence on how the period compares with what came before (today is compared with your 7-day average up to the same time of day), tokens and cost side by side, the split by machine, and what the cost would buy (real products at US prices, from a Costco hot dog to a private jet; in Chinese, products and prices from China). You can choose what it's measured with. Below that: the token mix (cache read, cache write, new input, output) by count and by cost, the trend, and the models.
 - **Activity**: a calendar of the whole year (half a year fits on screen; scroll for the rest), the hours you use it, projects, and sessions and bots. Click a day to see only that day. Sessions sort by usage or by last used; click again to reverse. A bot's sessions are combined in its row.
 - **Limits**: switch between **Remaining** (default) and **Used** here or in settings. Each machine and provider has its own bar. In Remaining, the solid bar shows the quota left, the line marks the time left, and the text below forecasts the balance at reset. In Used, the line marks elapsed time and light stripes extend beyond the solid bar to show expected additional use. Forecasts start 10% into the period. Projected use up to 85% is on track. Above 85% through 100%, the bar turns yellow. It turns red if projected use exceeds 100% or the limit is already used up. When there's no forecast yet, the colour goes by what's already used. Readings more than 2 hours old get no forecast and no rating. Providers without a limit are listed with the reason, never as zero. Earlier periods appear once the plugin has recorded them itself.
 
@@ -28,7 +28,8 @@ And around them:
 
 - **Time and machine filters**: today (default), 7 days, 30 days, all time, or any single day. Click a machine or provider to exclude it. Overview and Activity both follow.
 - **Kind words**: a short note when you rested, stayed up late or worked a lot, one a day at most. Turn it off in settings.
-- **Share**: a picture of today, 7 days, 30 days or the year. It shows usage, the cost if you want it, and a name you can edit or clear. It never shows machines, projects or sessions. **Share on X** copies the picture and opens X with the text filled in, ending with `#VibeCoding` and a link to [the website](https://cherrylover.github.io/orca-usage-panel/); you paste the picture and post it yourself. You can also save the picture.
+- **Equivalents**: click "That would buy" on the overview. Pin the thing you want to measure with, add your own with a price, and hide the ones you don't care about. When your all-time cost reaches the price of something, it lights up, and you never lose it. The amounts come from API list prices, not what you paid.
+- **Share**: a picture of today, 7 days, 30 days or the year. It shows usage, the cost and what it would buy (each has its own switch, and you can change the item just for that picture), and a name you can edit or clear. It never shows machines, projects or sessions. **Share on X** copies the picture and opens X with the text filled in, ending with `#VibeCoding` and a link to [the website](https://cherrylover.github.io/orca-usage-panel/); you paste the picture and post it yourself. You can also save the picture.
 - **Costs** are estimates from API list prices, not a bill.
 - **English and Chinese**: the panel follows Orca's language (Chinese in Chinese, English for everything else), or pick one in settings. The plugin name, sidebar tab and command name live in the plugin manifest, which holds one language, so they stay in English.
 - **Limit alerts**: a system notification when a limit gets down to 20% left (drag the slider in settings to pick any point from 50% left to used up), when it's used up, and after it resets. Each is said once per period. Limits that cover only some models, such as Claude's Fable or Antigravity's Gemini and Claude/GPT groups, are checked separately, and the alert names which one. The slider and the alerts follow the remaining/used switch on the Limits tab. Turn alerts off in settings.
@@ -217,7 +218,9 @@ The computer's user name is read as the default name on share pictures. It stays
 | `quota` | The last 12 periods of each limit: reset time, highest percentage seen, time of the reading |
 | `quotaMode` | Limit display, `remaining` or `used` |
 | `alerts` | Which limits you were told about in the current period, on which machines, and when |
-| `remotes`, `excluded`, `unit`, `lang`, `locale`, `care`, `shareName`, `alertAt`, `alertLast`, `news` | Your choices, and whether you closed the note about a new feature |
+| `goods` | Equivalents: what you measure with, what you hid, and your own items (name, price, unit, icon), one set for each language |
+| `badges` | What you've reached, on which day, its name and price at the time, and the ids of the machines counted |
+| `remotes`, `excluded`, `unit`, `lang`, `locale`, `care`, `shareName`, `shareShow`, `alertAt`, `alertLast`, `news` | Your choices, and whether you closed the note about a new feature |
 | `prices.*` | Price lists and your own prices |
 | `update` | When the plugin last checked for a new version, and the latest version it found |
 

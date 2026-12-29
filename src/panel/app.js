@@ -2,10 +2,12 @@
 //  面板控制器：向 worker 要报表，按状态渲染；所有交互走 data-act 委托
 //  面板只做展示和筛选，读文件、联网、开终端都在 worker 里
 // ============================================================================
+import { cleanItem, shareShowOf } from '../shared/goods.js'
 import { L, LANGS, langOf, useLang } from '../shared/i18n.js'
 import { alertOf, quotaModeOf } from '../shared/quota.js'
 import { paint, resetTips, settle, watchTips } from './core/dom.js'
-import { comboKeys, period } from './core/model.js'
+import { choice, measure } from './core/goods.js'
+import { comboKeys, period, total } from './core/model.js'
 import { createSaver } from './core/save.js'
 import { createSlider } from './core/slider.js'
 import { shareData } from './share/card.js'
@@ -13,7 +15,7 @@ import { saveImage, sendToX } from './share/deliver.js'
 import { leftText, nameFont, newShare, nextLine, xLeft } from './share/dialog.js'
 import { sliderState } from './views/alerts.js'
 import { errorText, ISSUE_URL, issueUrl, openLink, REPO_URL, TABS } from './views/frame.js'
-import { mainView, topBar } from './views/main.js'
+import { goodsPage, mainView, topBar } from './views/main.js'
 import { deviceSettings, settingsView } from './views/settings.js'
 
 const host = globalThis.orca
@@ -29,7 +31,8 @@ const S = {
   editing: null, priceDiff: null, priceStatus: null,
   reading: false, about: {}, update: null, linkFailed: '', // reading：插件刚启动，这一轮还没读完
   alerts: { ...alertOf(), news: false }, alertTest: null, alertError: false,
-  care: true, share: null, shareName: '', // share 不为空就是分享弹层开着
+  care: true, share: null, shareName: '', shareShow: shareShowOf(), // share 不为空就是分享弹层开着；shareShow 是记住的两个开关
+  goods: null, goodsError: false, goodsFresh: [], goodsForm: null, arrange: false, // 等价物：worker 给的那份，和等价物页自己的状态
   lang: 'auto' // auto 跟随 Orca；worker 存着正本（状态栏也要用），本地记一份免得打开时闪一下
 }
 let R = null
@@ -38,6 +41,7 @@ let loadSeq = 0
 let modeSeq = 0
 let modeWrite = null
 let slider = null
+let focusOn = '' // 画完以后光标放到哪：原来按的那个按钮已经不在了
 // 没存上就回到确实存下的那个；滑块自己滑回去
 const alertSaver = createSaver((v) => request('alerts.set', v), (saved) => {
   S.alerts = { ...S.alerts, ...saved }
@@ -49,6 +53,22 @@ function setAlert(change, wait) {
   S.alertError = false
   alertSaver.push(alertOf(S.alerts.at, S.alerts.last), wait)
 }
+
+// 等价物的设置：选哪一样、藏哪些、自己加的。整份存，没存上就回到确实存下的那份
+const goodsSaver = createSaver(async (set) => {
+  const res = await request('goods.set', { set })
+  if (!res.ok) throw new Error('not saved')
+  S.goods = { ...S.goods, ready: res.ready, got: res.got, fresh: res.fresh }
+  render()
+}, (set) => { S.goods = { ...S.goods, set }; S.goodsError = true; render() })
+function setGoods(change) {
+  if (!S.goods?.set) return
+  const shelf = L.goods.shelf
+  S.goods = { ...S.goods, set: { ...S.goods.set, [shelf]: { ...choice(S), ...change } } }
+  S.goodsError = false
+  goodsSaver.push(S.goods.set)
+}
+const blankItem = () => ({ name: '', price: '', unit: L.goods.unit, art: 'gift' })
 
 async function rawRequest(name, input) {
   if (host && host.plugin && host.plugin.request) return host.plugin.request(name, input || {}, { timeoutMs: 120000 })
@@ -80,9 +100,10 @@ function render() {
   useLang(lang)
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'
   resetTips()
-  paint(app, !R || !R.days.length ? `<div class="empty pad">${R ? L.nothing : L.loading}</div>` : S.view === 'settings' ? settingsView(R, S) : mainView(R, S))
+  paint(app, !R || !R.days.length ? `<div class="empty pad">${R ? L.nothing : L.loading}</div>` : S.view === 'settings' ? settingsView(R, S) : S.view === 'goods' ? goodsPage(R, S) : mainView(R, S))
   settle(app)
   tendSlider()
+  if (focusOn) { const el = app.querySelector?.(focusOn); focusOn = ''; if (el) el.focus() }
 }
 
 // 设置页的提醒滑块：新出现就接手，还在就把现在的设置告诉它，不在了就放手
@@ -107,7 +128,7 @@ function renderSync() {
 }
 
 async function load() {
-  const seq = syncSeq, id = ++loadSeq, mode = modeSeq, alertVersion = alertSaver.pending ? -1 : alertSaver.version
+  const seq = syncSeq, id = ++loadSeq, mode = modeSeq, alertVersion = alertSaver.pending ? -1 : alertSaver.version, goodsVersion = goodsSaver.pending ? -1 : goodsSaver.version
   const pendingMode = modeWrite
   try {
     const res = await request('usage.get', { locale: orcaLocale() })
@@ -128,7 +149,8 @@ async function load() {
       if (alertVersion === alertSaver.version && !alertSaver.pending) { const saved = alertOf(at, last); Object.assign(S.alerts, saved); alertSaver.confirm(saved) }
     }
     S.historyError = !!res.historyError
-    if (!S.share) S.shareName = res.shareName || ''
+    if (res.goods && goodsVersion === goodsSaver.version && !goodsSaver.pending) { S.goods = res.goods; goodsSaver.confirm(res.goods.set) }
+    if (!S.share) { S.shareName = res.shareName || ''; S.shareShow = shareShowOf(res.shareShow) }
     // 往返期间若已有更新的同步进度或手动刷新，别用旧快照把 syncing 覆写回去
     if (seq === syncSeq) {
       S.sync.syncing = res.syncing
@@ -196,13 +218,52 @@ const ACTIONS = {
   srcOpen: () => { S.srcOpen = !S.srcOpen },
   more: () => { S.more = !S.more },
   view: (v) => { S.view = v; S.editing = null; S.alertTest = null; S.alertError = false; if (v === 'settings') loadPriceStatus(); window.scrollTo(0, 0) },
+  // ---- 等价物 ----
+  goodsOpen: () => { S.goodsFresh = S.goods?.fresh?.[L.goods.shelf] || []; ACTIONS.goodsSeen(); ACTIONS.view('goods') },
+  goodsSeen: () => {
+    if (!S.goods || (!S.goods.intro && !Object.values(S.goods.fresh || {}).some((x) => x.length))) return
+    S.goods = { ...S.goods, intro: false, fresh: {} }
+    request('goods.seen').catch(() => {}) // 没记下的话，下次打开再说一遍，不要紧
+  },
+  goodsBack: () => { Object.assign(S, { arrange: false, goodsForm: null, goodsFresh: [], goodsError: false }); ACTIONS.view('main') },
+  // 点一样就固定，再点一下回到自动
+  goodsPick: (v) => setGoods({ pin: choice(S).pin === v ? null : v }),
+  goodsMode: (v) => {
+    const P = period(R, S)
+    setGoods({ pin: v === 'auto' ? null : choice(S).pin || measure(total(R, comboKeys(R, S), P.from, P.to, 'usd'), S).key })
+  },
+  goodsArrange: () => { S.arrange = !S.arrange; S.goodsForm = null },
+  goodsHide: (v) => {
+    const { hide: { [v]: was, ...rest }, pin } = choice(S)
+    setGoods({ hide: was ? rest : { ...rest, [v]: true }, pin: pin === v ? null : pin })
+  },
+  goodsAdd: () => { S.goodsForm = blankItem(); focusOn = '#good-name' },
+  goodsEdit: (v) => { S.goodsForm = { ...choice(S).own.find((x) => x.id === v) }; focusOn = '#good-name' },
+  goodsIcon: (v) => { S.goodsForm = { ...S.goodsForm, art: v } },
+  goodsCancel: () => { S.goodsForm = null },
+  goodsSave: () => {
+    const { item, bad } = cleanItem(S.goodsForm)
+    if (bad.length) { S.goodsForm = { ...S.goodsForm, tried: true }; focusOn = `#good-${bad[0]}`; return }
+    const own = choice(S).own
+    if (item.id) setGoods({ own: own.map((x) => (x.id === item.id ? item : x)) })
+    else setGoods({ own: [...own, { ...item, id: `own-${Date.now().toString(36)}` }] })
+    S.goodsForm = null
+  },
+  goodsRemove: () => {
+    const { id } = S.goodsForm, { own, pin } = choice(S)
+    setGoods({ own: own.filter((x) => x.id !== id), pin: pin === id ? null : pin })
+    S.goodsForm = null
+  },
   // ---- 分享 ----
   share: () => { S.share = newShare(S) },
   shareClose: () => { S.share = null },
   shareVeil: (v, el, ev) => { if (ev.target === el) S.share = null }, // 点到弹层外面
   shareKind: (v) => { S.share = newShare(S, v) },
-  shareCost: () => { S.share = { ...S.share, cost: !S.share.cost, text: null, sent: null } },
-  shareLine: () => { S.share = nextLine(R, shareData(R, comboKeys(R, S), period(R, S), S.share.kind), S.share) },
+  shareCost: () => showOnCard({ cost: !S.share.cost }),
+  shareGoods: () => showOnCard({ goods: !S.share.goods }),
+  shareLikeOpen: () => { S.share = { ...S.share, likeOpen: !S.share.likeOpen } },
+  shareLike: (v) => { S.share = { ...S.share, like: v || undefined, likeOpen: false, text: null, sent: null }; focusOn = '[data-act=shareLikeOpen]' },
+  shareLine: () => { S.share = nextLine(R, shareData(R, comboKeys(R, S), period(R, S), S.share.kind, S), S.share) },
   shareX: () => deliver(sendToX),
   shareSave: () => deliver(saveImage),
   refresh: () => {
@@ -246,6 +307,13 @@ const ACTIONS = {
   priceDiscard: () => { request('prices.discard'); S.priceDiff = null }
 }
 
+// 图上放什么，记住，下次打开还是这样
+function showOnCard(change) {
+  S.share = { ...S.share, ...change, text: null, sent: null }
+  S.shareShow = { cost: S.share.cost, goods: S.share.goods }
+  request('shareShow.set', S.shareShow).catch(() => {})
+}
+
 async function visit(url, shown = url) { S.linkFailed = (await openLink(host, url)) ? '' : shown }
 
 async function deliver(send) {
@@ -259,6 +327,7 @@ async function deliver(send) {
 let nameTimer = null
 const INPUTS = {
   shareName: (v, el) => { S.shareName = v; el.style.fontSize = nameFont(v); clearTimeout(nameTimer); nameTimer = setTimeout(() => request('shareName.set', { name: v }), 400) },
+  goodsField: (v, el) => { S.goodsForm = { ...S.goodsForm, [el.dataset.field]: v }; render() },
   shareText: (v) => {
     S.share.text = v
     const left = document.getElementById('xleft')
@@ -268,7 +337,10 @@ const INPUTS = {
   }
 }
 app.addEventListener('input', (ev) => { const fn = INPUTS[ev.target.dataset.input]; if (fn) fn(ev.target.value, ev.target) })
-app.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && S.share) { S.share = null; render() } })
+app.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && (S.share || S.goodsForm)) { if (S.share) S.share = null; else S.goodsForm = null; render() }
+  if (ev.key === 'Enter' && !ev.isComposing && ev.target.dataset?.input === 'goodsField') { ACTIONS.goodsSave(); render() } // 输入法选字的回车不算
+})
 
 app.addEventListener('click', async (ev) => {
   const el = ev.target.closest('[data-act]')

@@ -10,11 +10,13 @@
 // ============================================================================
 import { readFileSync } from 'node:fs'
 import { userInfo } from 'node:os'
+import { cleanGoods, shareShowOf } from '../shared/goods.js'
 import { LANGS, WORDS, langOf } from '../shared/i18n.js'
 import { isRatio, quotaModeOf } from '../shared/quota.js'
 import { collect } from '../collect/main.mjs'
 import { cliRun } from '../collect/orca-cli.mjs'
 import { createAlerts } from './alerts.mjs'
+import { createBadges, ledger, sumOf } from './badges.mjs'
 import { readingsOf } from './limits.mjs'
 import { cliTransport, collectRemote, firstWorktree } from './channel.mjs'
 import { createClipboard } from './clipboard.mjs'
@@ -23,7 +25,7 @@ import { discoverMachines, localMachine } from './machines.mjs'
 import { createOpener } from './open-panel.mjs'
 import { createPriceBook } from './prices.mjs'
 import { mergeQuota } from './quota-history.mjs'
-import { buildReport, providerName } from './report.mjs'
+import { buildReport, dayKey, providerName } from './report.mjs'
 import { createPacker } from './rpc.mjs'
 import { storage } from './storage.mjs'
 import { createUpdates, latestTag } from './updates.mjs'
@@ -65,8 +67,9 @@ export function start(orca, deps = DEFAULTS) {
   const history = createHistory(store)
   const updates = createUpdates(store, { current: ABOUT.plugin, latest: deps.latestTag, now: deps.now, log: (m) => orca.log(m) })
   const now = deps.now || Date.now
+  const badges = createBadges(store)
   const alerts = createAlerts(store, { now, log: (m) => orca.log(m), show: (note) => orca.host.call('notifications.show', note) })
-  const state = { agentAt: 0, machines: [], syncing: false, syncedAt: null, timer: null, agentTimer: null, stopped: false, queued: new Set(), historyError: false, ready: false, fresh: false, orcaVersion: '' } // ready：存着的数据读出来了；fresh：这次启动后各设备都读过一轮（成不成都算）
+  const state = { agentAt: 0, machines: [], syncing: false, syncedAt: null, timer: null, agentTimer: null, stopped: false, queued: new Set(), goods: null, historyError: false, ready: false, fresh: false, orcaVersion: '' } // ready：存着的数据读出来了；fresh：这次启动后各设备都读过一轮（成不成都算）
 
   // ---------------------------------------------------------------- 同步 ----
   async function loadMachines() {
@@ -123,7 +126,7 @@ export function start(orca, deps = DEFAULTS) {
     state.machines = remembered(saved).map((m) => ({ ...saved[m.id], ...m, status: 'idle' }))
     await adoptOld()
     // 新装的不用说「更新时多要的权限」，只有从旧版上来的才说
-    if (!(await store.get('news')) && !Object.keys(saved).length) await store.set('news', NEWS)
+    if (!(await store.get('news')) && !Object.keys(saved).length) { await store.set('news', NEWS); await badges.seen().catch((e) => orca.log(`Badges unavailable: ${e.message}`)) }
   }
 
   async function adoptOld() {
@@ -172,6 +175,7 @@ export function start(orca, deps = DEFAULTS) {
       await persist()
       if (!only) firstRound()
       await autoPrices()
+      await judgeBadges()
       await statusBar()
       changed = true
     } catch (e) {
@@ -221,9 +225,38 @@ export function start(orca, deps = DEFAULTS) {
     return [...set]
   }
 
+  // ---------------------------------------------------------------- 等价物 ----
+  // 用户的选择和自己加的东西。读不出来就抛出去，不拿空的盖掉
+  async function goodsNow() {
+    if (state.goods) return state.goods
+    const saved = await store.get('goods')
+    if (!saved && (await store.keys()).includes('goods')) throw new Error('goods unreadable')
+    return (state.goods ||= cleanGoods(saved))
+  }
+
+  // 各设备都读过一轮、历史每个月都读得出来，才评判谁拿到了；少算一份会把日期记错
+  async function judgeBadges() {
+    if (!state.fresh || !history.whole) return
+    try {
+      const [price, excluded, sets] = [await prices.resolver(), await excludedNow(), await goodsNow()]
+      const machines = withRows().filter((m) => !excluded[`m:${m.id}`])
+      await badges.judge({ days: ledger(machines, price, excluded), machines, sets, today: dayKey(now(), tz) })
+    } catch (e) { orca.log(`Couldn't work out badges: ${e.message}`) }
+  }
+
+  // 面板要的：设置、勋章、累计。存储读不出来时没有这一块，面板按自动显示、不让改
+  async function goodsView(machines) {
+    try {
+      const set = await goodsNow()
+      await badges.load()
+      const days = ledger(machines, await prices.resolver(), await excludedNow())
+      return { set, ...badges.view(), sum: sumOf(days), from: days[0]?.[0] || '' }
+    } catch (e) { orca.log(`Equivalents unavailable: ${e.message}`); return null }
+  }
+
   // ---------------------------------------------------------------- 报表 ----
-  async function report() {
-    return buildReport({ machines: withRows(), price: await prices.resolver(), tz, excluded: await excludedNow(), quotaPast: (await store.get('quota')) || {} })
+  async function report(machines = withRows()) {
+    return buildReport({ machines, price: await prices.resolver(), tz, excluded: await excludedNow(), quotaPast: (await store.get('quota')) || {} })
   }
 
   // 界面语言：worker 自己问不到 Orca 的语言，由面板打开时报上来；还没打开过就先用系统的
@@ -255,8 +288,9 @@ export function start(orca, deps = DEFAULTS) {
   orca.panels.handle('usage.get', async (input) => {
     const { locale } = input || {} // 命令行调用时是 null
     if (typeof locale === 'string' && locale !== (await store.get('locale'))) { await store.set('locale', locale); statusBar() }
+    const machines = withRows()
     return pack({
-      report: state.ready ? await report() : null, fresh: state.fresh, about: { ...ABOUT, orca: state.orcaVersion }, update: await updates.found(), syncing: state.syncing, syncedAt: state.syncedAt, historyError: state.historyError,
+      report: state.ready ? await report(machines) : null, goods: state.ready ? await goodsView(machines) : null, shareShow: shareShowOf(await store.get('shareShow')), fresh: state.fresh, about: { ...ABOUT, orca: state.orcaVersion }, update: await updates.found(), syncing: state.syncing, syncedAt: state.syncedAt, historyError: state.historyError,
       quotaMode: quotaModeOf(await store.get('quotaMode')), unit: (await store.get('unit')) || 'tok', lang: (await store.get('lang')) || 'auto', care: (await store.get('care')) !== false,
       alerts: { ...await alerts.setting(), news: state.ready && (await store.get('news')) !== NEWS }, shareName: (await store.get('shareName')) ?? userName()
     })
@@ -273,6 +307,16 @@ export function start(orca, deps = DEFAULTS) {
     try { const r = await alerts.test(WORDS[await lang()], quotaModeOf(await store.get('quotaMode'))); return { ok: !(r && r.delivered === false) } } catch (e) { orca.log(`Couldn't show a notification: ${e.message}`); return { ok: false } }
   })
   orca.panels.handle('news.seen', async () => { await store.set('news', NEWS); return { ok: true } })
+  orca.panels.handle('goods.set', async ({ set }) => {
+    await goodsNow()
+    const next = cleanGoods(set)
+    await store.set('goods', next)
+    state.goods = next
+    await judgeBadges() // 刚加的那件，按已有的累计可能已经够了
+    return { ok: true, set: next, ...badges.view() }
+  })
+  orca.panels.handle('goods.seen', async () => { await badges.seen(); return { ok: true } })
+  orca.panels.handle('shareShow.set', async (show) => { await store.set('shareShow', shareShowOf(show)); return { ok: true } })
   // 分享图上的名字：没改过就是电脑的用户名；清空也是一种选择，存空字符串
   orca.panels.handle('shareName.set', async ({ name }) => { await store.set('shareName', String(name ?? '').slice(0, NAME_MAX)); return { ok: true } })
   orca.panels.handle('clipboard.image', deps.clipboard || createClipboard())

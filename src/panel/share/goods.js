@@ -2,6 +2,7 @@
 //  等价物插画：日常物件（车船飞机在 rides.js）。120×120，圆底 + 一样东西
 //  只画这类东西的样子：不画标志、不写牌子、不画品牌角色。键见 shared/goods.js
 // ============================================================================
+import { GENERIC } from './generic.js'
 import { RIDES } from './rides.js'
 import { area, disc, ground, ink, oval, shrink, slab, water } from './shapes.js'
 
@@ -112,9 +113,9 @@ const THINGS = {
   ]]
 }
 
-const GOOD_ART = { ...THINGS, ...RIDES }
+const GOOD_ART = { ...THINGS, ...RIDES, ...GENERIC }
 // [底色, 画法, 缩放]：长的东西缩一点，不伸出圆外
 export function goodArt(key) {
-  const [paper, draw, k = 1] = GOOD_ART[key]
+  const [paper, draw, k = 1] = GOOD_ART[key] || GOOD_ART.gift // 勋章里存着的旧图可能已经没有了
   return area(disc(60, 60, 56), paper) + (k === 1 ? draw().join('') : shrink(k, 60, 64, draw()))
 }

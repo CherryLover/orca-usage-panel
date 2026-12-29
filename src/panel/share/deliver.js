@@ -39,11 +39,11 @@ async function copy(request, buffer) {
   return res.copied === true
 }
 
-const imageOf = (R, S, keys, P) => png(cardSvg(R, shareData(R, keys, P, S.share.kind), { cost: S.share.cost, name: S.shareName.trim() }))
+const imageOf = (R, S, keys, P) => png(cardSvg(R, shareData(R, keys, P, S.share.kind, S), { cost: S.share.cost, goods: S.share.goods, name: S.shareName.trim() }))
 const pasteKey = () => (/Mac/.test(navigator.platform) ? '⌘V' : 'Ctrl+V')
 
 export async function sendToX({ R, S, keys, P, host, request }) {
-  const text = S.share.text ?? shareText(R, shareData(R, keys, P, S.share.kind), S.share)
+  const text = S.share.text ?? shareText(R, shareData(R, keys, P, S.share.kind, S), S.share)
   const copied = await imageOf(R, S, keys, P).then((b) => copy(request, b)).catch(() => false)
   const opened = await Promise.resolve().then(() => host.shell.openExternal(INTENT + encodeURIComponent(text))).then((r) => r.opened === true, () => false)
   const say = copied ? (opened ? L.share.copied(pasteKey()) : L.share.copiedOnly) : opened ? L.share.openedOnly : L.share.failed

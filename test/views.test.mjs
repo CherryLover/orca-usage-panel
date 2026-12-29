@@ -1,10 +1,12 @@
 // 面板的说法和画法：结论、等价物、关怀、年历、额度、分享。纯函数，直接给报表看画出来什么
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { baseline, care, fullDay, headline, worth } from '../src/panel/core/insight.js'
+import { measure } from '../src/panel/core/goods.js'
+import { baseline, care, fullDay, headline } from '../src/panel/core/insight.js'
 import { comboKeys, period, yearWeeks } from '../src/panel/core/model.js'
 import { cardSvg, shareData } from '../src/panel/share/card.js'
 import { NAME_MAX, newShare, nextLine, shareText, TAG, xLeft, xLen } from '../src/panel/share/dialog.js'
+import { saveImage, sendToX } from '../src/panel/share/deliver.js'
 import { goodArt } from '../src/panel/share/goods.js'
 import { feedbackLink } from '../src/panel/views/frame.js'
 import { mainView } from '../src/panel/views/main.js'
@@ -119,28 +121,29 @@ test('关怀：用得多按整天比，免得上午就说干了不少；用得�
 
 const SHELF = { zh: [CNY_PER_USD, GOODS_ZH], en: [1, GOODS_EN] }
 // 每一档刚好 n 份要花多少美元（多一点点，免得换算来回差一位）
-const usdOf = (lang, n = 1) => SHELF[lang][1].map(([price]) => (price * n * (1 + 1e-9)) / SHELF[lang][0])
+const worth = (usd, S = {}, key) => measure(usd, S, key)
+const usdOf = (lang, n = 1) => SHELF[lang][1].map(([, price]) => (price * n * (1 + 1e-9)) / SHELF[lang][0])
 
 test('等价物：中英文各一套，从便宜到贵；每档都有自己的说法和图', () => {
   assert.deepEqual([GOODS_ZH.length, GOODS_EN.length], [17, 22])
   for (const lang of ['zh', 'en']) {
     useLang(lang)
-    const goods = SHELF[lang][1], prices = goods.map(([p]) => p)
+    const goods = SHELF[lang][1], prices = goods.map(([, p]) => p)
     assert.deepEqual(prices, [...prices].sort((a, b) => a - b))
-    assert.deepEqual(usdOf(lang).map((u) => worth(u).i), goods.map((_, i) => i))
-    for (const list of [usdOf(lang).map((u) => worth(u).text), goods.map(([, art]) => goodArt(art))]) {
+    assert.deepEqual(usdOf(lang).map((u) => worth(u).key), goods.map(([key]) => key))
+    for (const list of [usdOf(lang).map((u) => worth(u).text), goods.map(([, , art]) => goodArt(art))]) {
       assert.equal(new Set(list).size, goods.length)
       for (const x of list) assert.doesNotMatch(x, /undefined|NaN/)
     }
-    goods.slice(1).forEach(([p, , name], i) => assert.ok(p / prices[i] < 4, `${name} 和前一档差太远`))
+    goods.slice(1).forEach(([, p, , name], i) => assert.ok(p / prices[i] < 4, `${name} 和前一档差太远`))
   }
   useLang('zh')
 })
 
 test('等价物：中文按人民币比，英文按美元比；数字、单复数、没到第一档都读得通', () => {
   const say = (lang, usd) => { useLang(lang); return worth(usd).text }
-  assert.deepEqual([1, 15 / CNY_PER_USD + 0.001, 8, 40, 39400, 9e6].map((u) => say('zh', u)), ['还不到一个月 B站大会员', '约 1 个月 B站大会员', '约 1.1 顿肯德基 V50', '约 1 年山姆会员', '约 1.2 辆小米 SU7', '约 10 辆法拉利 12Cilindri'])
-  assert.deepEqual([1, 1.5, 3, 30, 60, 1e4, 1e8].map((u) => say('en', u)), ['not quite a Costco hot dog', 'about 1 Costco hot dog', 'about 2 Costco hot dogs', 'about 1.1 months of Netflix Premium', 'about 1.2 Stanley Quenchers', 'about 1 Harley Nightster', 'about 28 Cirrus Vision Jets'])
+  assert.deepEqual([1, 15 / CNY_PER_USD + 0.001, 8, 40, 39400, 9e6].map((u) => say('zh', u)), ['一个月 B站大会员的 44%', '1 个月 B站大会员', '1.1 顿肯德基 V50', '1 年山姆会员', '1.2 辆小米 SU7', '10 辆法拉利 12Cilindri'])
+  assert.deepEqual([1, 1.5, 3, 30, 60, 1e4, 1e8].map((u) => say('en', u)), ['66% of a Costco hot dog', '1 Costco hot dog', '2 Costco hot dogs', '1.1 months of Netflix Premium', '1.2 Stanley Quenchers', '1 Harley Nightster', '28 Cirrus Vision Jets'])
   useLang('zh')
 })
 
@@ -189,28 +192,30 @@ test('年历：平年、闰年、跨周都排对；选中一天有两处能清�
 // ---------------------------------------------------------------- 分享 ----
 const KINDS = ['1', '7', '30', 'year']
 const tail = () => `\n\n${L.share.tryIt}${L.share.link}\n${TAG}` // 引导、链接和标签也占 280 的预算
-const dataOf = (R, kind, S) => ask(R, (r, k, p) => shareData(r, k, p, kind), S)
-const lineOf = (R, kind, line, { cost = true, S } = {}) => shareText(R, dataOf(R, kind, S), { ...newShare(base, kind), cost, line }).replace(tail(), '')
+const dataOf = (R, kind, S) => ask(R, (r, k, p, s) => shareData(r, k, p, kind, s), S)
+const lineOf = (R, kind, line, { cost = true, goods = cost, S } = {}) => shareText(R, dataOf(R, kind, S), { ...newShare(base, kind), cost, goods, line }).replace(tail(), '')
 const allOf = (R, kind, opt) => [...new Set([0, 1, 2, 3, 4, 5].map((i) => lineOf(R, kind, i, opt)))]
 
-test('分享文案：每个周期 6 句；中英文、最长的数字都不超过 X 的长度；关掉费用就一点钱都不提', () => {
+test('分享文案：每个周期 6 句；中英文、最长的数字都不超过 X 的长度；费用和等价物各关各的', () => {
   assert.equal(xLen('中文ab'), 6)
   assert.equal(xLen('x https://example.com/' + 'y'.repeat(200)), 2 + 23)
   const none = { offDev: { local: true } }
   const cases = [[every(400, 9.99e12)], [{ 0: 9.99e12 }], [{ 0: 1 }], [{ ...every(40, 1e6), 1: 0, 3: 2e6 }], [every(3, 1e6), none], [{ 3: 2e6 }, { range: 'day', day: day(3) }], [{ 3: 2e6 }, { range: 'day', day: day(5) }]]
   for (const lang of ['zh', 'en']) {
     useLang(lang)
-    const goods = SHELF[lang][1].flatMap(([, , ...names]) => names)
+    const goods = SHELF[lang][1].flatMap(([, , , ...names]) => names)
     for (const kind of KINDS) {
       assert.equal(WORDS[lang].share.lines[kind].length, 6)
-      for (const [use, S] of cases) for (const cost of [true, false]) {
+      for (const [use, S] of cases) for (const cost of [true, false]) for (const has of [true, false]) {
         const R = report(use)
-        for (const text of allOf(R, kind, { cost, S })) {
+        for (const text of allOf(R, kind, { cost, goods: has, S })) {
           assert.ok(xLeft(text + tail()) >= 0, `${lang} ${kind}: ${text}`)
           assert.doesNotMatch(text, /undefined|NaN|null|false|true|PRIVATE|\bAI\b/)
           assert.doesNotMatch(text, /[，。：,:]\s*[，。,.]| {2}|[，,：:]\n|^\s|\s$/, `标点残缺：${text}`)
           assert.match(text, /[。？.?]$/)
-          if (!cost) { assert.doesNotMatch(text, /\$|标价|list price|相当于|还不到|not quite/); for (const g of goods) assert.ok(!text.includes(` ${g}`), text) }
+          if (!cost) assert.doesNotMatch(text, /[$¥]/)
+          if (!has) { assert.doesNotMatch(text, /相当于|还不到|less than 1%/); for (const g of goods) assert.ok(!text.includes(` ${g}`), text) }
+          if (!cost && !has) assert.doesNotMatch(text, /标价|list price/)
         }
       }
     }
@@ -259,7 +264,7 @@ test('分享文案：照数据换说法，不合适的跳过', () => {
   }
   assert.equal(allOf(cheapOne, '1').length, 5)
   assert.equal(allOf(cheapOne, 'year').length, 5)
-  assert.match(lineOf(cheap, '1', 0), /还不到一个月 B站大会员/)
+  assert.match(lineOf(cheap, '1', 0), /还不到一个月 B站大会员的 1%/)
   // 选了过去的一天就写日期；一个 Token 都没用，只剩一句说得通的
   const past = { S: { range: 'day', day: day(1) } }
   for (const text of allOf(full, '1', past)) assert.doesNotMatch(text, /今天|今日/)
@@ -279,7 +284,7 @@ test('分享文案：随机开头；「换一句」走完一轮不重复；开�
     const d = dataOf(R, kind)
     const n = allOf(R, kind, { cost }).length
     const seen = []
-    let share = { ...newShare(base, kind), cost, line: from, text: '自己改过的' }
+    let share = { ...newShare(base, kind), cost, goods: cost, line: from, text: '自己改过的' }
     for (let i = 0; i <= n; i++) { seen.push(shareText(R, d, share)); share = nextLine(R, d, share) }
     assert.equal(share.text, null)
     assert.equal(new Set(seen).size, n, `${kind} 从第 ${from} 句开始`)
@@ -294,7 +299,7 @@ test('分享图：没有机器、项目、会话名；费用能去掉；名字�
     useLang(lang)
     const R = report(every(40, 2e7))
     const d = ask(R, (r, k, p) => shareData(r, k, p, kind))
-    const svg = cardSvg(R, d, { cost: true, name: '<b>&' })
+    const svg = cardSvg(R, d, { cost: true, goods: true, name: '<b>&' })
     assert.doesNotMatch(svg, /PRIVATE|undefined|NaN|dash/)
     assert.match(svg, /&lt;b&gt;&amp;/)
     assert.match(svg, /\$/)
@@ -325,20 +330,68 @@ test('今年的分享图：记录再少，格子也不盖住上面的总数和�
   }
 })
 
-test('分享图：等价物名字再长，费用那行也不超出右边；放得下的字号不变', () => {
+// 图上每一行字：[x, y, 字号, 内容]
+const linesOn = (svg) => [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)" font-size="([\d.]+)"[^>]*>([^<]*)</g)].map(([, x, y, size, body]) => [+x, +y, +size, body])
+
+test('分享图：等价物名字再长，也不超出右边；放得下的字号不变', () => {
   const em = (s) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 1 : 0.54), 0) // 600 字重在 Inter / SF 里量到的平均字宽
-  for (const lang of ['zh', 'en']) for (const kind of ['1', '7', '30', 'year']) {
+  for (const lang of ['zh', 'en']) for (const kind of KINDS) {
     useLang(lang)
-    const R = report(every(40, 2e7))
-    const d = ask(R, (r, k, p) => shareData(r, k, p, kind))
-    const sizes = [1, 1.44, 2.65, 12].flatMap((n) => usdOf(lang, n)).map((usd) => {
-      const [, size, body] = cardSvg(R, { ...d, usd, like: worth(usd) }, { cost: true }).match(/font-size="([\d.]+)"[^>]*>(\$[^<]*)</)
-      assert.ok(em(body) * size <= 476, `${lang} ${kind}：${body} 宽 ${Math.round(em(body) * size)}`)
-      assert.ok(size >= 16, `${body} 只剩 ${size}`)
-      return Number(size)
-    })
-    assert.equal(Math.max(...sizes), 22.5)
-    if (lang === 'zh') assert.equal(Math.min(...sizes), 22.5)
+    const R = report(every(40, 2e7)), d = dataOf(R, kind)
+    const long = { goods: { set: { [lang]: { own: [{ id: 'own-1', name: lang === 'zh' ? '周末去海边住一晚的民宿加早餐和停车费呀' : 'W'.repeat(20), price: 30, unit: '次', art: 'star' }], hide: {} } } } }
+    const likes = [0.004, 0.44, 1, 2.65, 12].flatMap((n) => SHELF[lang][1].map(([key, price]) => worth((price * n * (1 + 1e-9)) / SHELF[lang][0], {}, key))).concat(measure(60, long, 'own-1'), measure(0.5, long, 'own-1'))
+    for (const like of likes) {
+      const rows = linesOn(cardSvg(R, { ...d, usd: 99999, like }, { cost: true, goods: true })).filter(([x, y]) => x === 160 && y > 470 && y < 586)
+      assert.ok(rows.length >= 2, like.text)
+      for (const [x, , size, body] of rows) assert.ok(x + em(body) * size <= 512 && size >= 12, `${lang} ${kind}：${body} ${size}`)
+    }
+  }
+  useLang('zh')
+})
+
+test('分享图：费用和等价物两个开关，四种组合都成立；都关掉时图往下铺满，不留空', () => {
+  for (const lang of ['zh', 'en']) for (const kind of KINDS) {
+    useLang(lang)
+    const R = report(every(400, 2e6)), d = dataOf(R, kind)
+    const draw = (cost, goods) => cardSvg(R, d, { cost, goods, name: 'alex' })
+    const low = (svg) => Math.max(...linesOn(svg).filter(([, y]) => y < 586).map(([, y]) => y))
+    assert.ok(draw(true, true).includes('$') && draw(true, true).includes(d.like.name))
+    assert.ok(draw(true, false).includes('$') && !draw(true, false).includes(d.like.name))
+    assert.doesNotMatch(draw(false, true), /[$¥]/)
+    assert.ok(draw(false, true).includes(d.like.name))
+    const bare = draw(false, false)
+    assert.doesNotMatch(bare, /[$¥]|标价|list price/)
+    if (kind === '7' || kind === 'year') assert.ok(low(bare) > 530 && low(bare) < 580, `${kind} ${low(bare)}`)
+    for (const svg of [bare, draw(true, false), draw(false, true)]) assert.doesNotMatch(svg, /undefined|NaN/)
+  }
+  useLang('zh')
+})
+
+test('分享弹层：等价物关掉，「换一个」和提示一起收起；关费用开等价物时说一句；不到 1% 才提议换', () => {
+  useLang('zh')
+  const goods = { set: { zh: { pin: 'su7', hide: {}, own: [] } } }
+  const R = report({ 0: 1e6 })
+  const open = (share) => view(R, { goods, share: { ...newShare(base, '1'), ...share } })
+  assert.match(open({}), /class="like-far"/)
+  assert.match(open({}), /还不到一辆小米 SU7 的 1%/)
+  assert.doesNotMatch(open({ goods: false }), /like-far|shareLikeOpen|能大致推出/)
+  assert.match(open({ cost: false }), /从等价物能大致推出费用/)
+  assert.doesNotMatch(open({}), /能大致推出/)
+  const swapped = open({ like: 'haidilao' })
+  assert.match(swapped, /只在这次分享里用/)
+  assert.doesNotMatch(swapped, /like-far/)
+  assert.match(swapped, /goods-tag on/, '概览还是固定着的那件')
+  assert.deepEqual([newShare(base).cost, newShare(base).goods, newShare({ ...base, shareShow: { cost: false, goods: true } }).cost], [true, true, false], '开关是记住的')
+})
+
+test('送出去以后说的话都是文字：没画成、没打开、取消、存好', async () => {
+  for (const lang of ['zh', 'en']) {
+    useLang(lang)
+    const R = report({ 0: 2e7 }), S = { ...base, share: newShare(base, '1') }
+    const ctx = { R, S, keys: comboKeys(R, S), P: period(R, S), request: async () => ({}), host: { shell: { openExternal: async () => ({ opened: true }) }, files: { saveAs: async () => ({ status: 'saved' }) } } }
+    assert.equal((await saveImage(ctx)).text, L.share.saveFailed) // 这里没有浏览器，图画不出来
+    assert.equal((await sendToX(ctx)).text, L.share.openedOnly)
+    for (const k of ['saved', 'notSaved', 'saveFailed', 'copiedOnly', 'openedOnly', 'failed']) assert.equal(typeof L.share[k], 'string', k)
   }
   useLang('zh')
 })

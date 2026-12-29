@@ -4,8 +4,6 @@
 //
 //  语言 = 用户在设置里选的 zh / en；选 auto 时跟随 Orca 的界面语言，中文以外都用英文
 // ============================================================================
-import { CNY_PER_USD, GOODS_EN, GOODS_ZH } from './goods.js'
-
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const pad = (n) => String(n).padStart(2, '0')
@@ -22,6 +20,13 @@ const subjectZh = (p) => spanZh(p) + (p.who === 'day' ? ' ' : '') // 日期和�
 const refZh = (p) => ({ today: '平时这个时候', day: '平时' })[p.who] || '上一段'
 const refEn = (p) => ({ today: 'your average by this time', day: 'your daily average' })[p.who] || `the ${p.n} days before`
 const beEn = (p) => ({ today: 'is', day: 'was' })[p.who] || 'are'
+
+// 汉字后面跟英文或数字，中间空一格；反过来也一样
+const spZh = (x, after = 0) => (after ? (/[\x21-\x7e]$/.test(x) ? `${x} ` : x) : /^[\x21-\x7e]/.test(x) ? ` ${x}` : x)
+const ofZh = (one) => `${spZh(one, 1)}的`
+// 分享文案里提费用和等价物的那半句：两个开关各管各的，都关就整段没有
+const moreZh = (p, usd) => [p.usd && usd, p.worth].filter(Boolean).map((x) => `，${x}`).join('')
+const moreEn = (p, usd) => [p.usd && usd, p.worth].filter(Boolean).map((x) => `, ${x}`).join('')
 
 const zh = {
   // ---- 日期 ----
@@ -197,10 +202,27 @@ const zh = {
   unpricedNote: (n) => `${n} 个模型没有价格，没算进费用`,
   noUse: '没有用量',
   worthCap: '这些费用相当于',
-  shelf: () => [CNY_PER_USD, GOODS_ZH], // 等价物：[1 美元换多少当地钱, 商品]
-  goods: (n, i) => `${n} ${GOODS_ZH[i][2]}`,
-  about: (x) => `约 ${x}`,
-  underGoods: '还不到一个月 B站大会员',
+
+  // ---- 等价物 ----
+  goods: {
+    shelf: 'zh', coin: '¥', // 用哪一套商品、什么钱
+    one: (g) => `一${g.raw}`, many: (n, g) => `${n} ${g.raw}`,
+    part: (one, p) => `${ofZh(one)} ${p}`, tiny: (one) => `还不到${ofZh(one)} 1%`,
+    title: '等价物', sub: '按 API 标价折算，不是真实花费', arrange: '整理', done: '完成',
+    auto: '自动', pick: '自己选', pinned: '已固定', cap: (span) => `${spZh(span, 1)}的费用相当于`,
+    how: '用什么衡量', hint: '点下面任意一样，就换成用它衡量。概览和分享一起变。', using: '在用', fresh: '新',
+    total: '累计', from: (day, v, usd) => `从 ${day} 记到现在，约 ${v}（${usd}）`, next: '下一件', yours: '你选的', nth: (n, one) => `第 ${n} ${one.slice(1)}`, left: (v) => `还差 ${v}`,
+    got: (n, all) => `已拿下 ${n} / ${all}`, ahead: (n) => `还没到 ${n}`, zero: '还没有拿下的。用着用着就有了。', own: '自定义', add: '加一样',
+    by: (day) => `${day} 前`, inYear: (y, day) => `${y}/${day}`,
+    rules: (day) => `勋章只看累计，跟上面选的时间没有关系，拿到了就不收回。日期带「前」的，是按现有记录推算的：记录从 ${day} 开始，再早的用量不知道，实际可能更早。`,
+    hidden: (n) => `藏起来 ${n} 件，点「整理」可以放回来`, hide: '隐藏', show: '放回来', edit: '修改', arrangeSub: '点一下隐藏，再点放回来。隐藏的不参与「自动」，已经拿到的勋章不会丢。',
+    addTitle: '加一样自己的', editTitle: '改一改', formSub: '只存在你的 Orca 里。会标上「自定义」，「自动」不会选到它。', repriced: '改了价格，这一件会重新算。',
+    field: { name: '名字', price: '价格（元）', unit: '单位' }, unit: '件', icon: '图标', remove: '删除', preview: '看起来是', bad: { name: '写个名字', price: '填一个大于 0 的数字' }, full: (n) => `最多加 ${n} 件`,
+    icons: { coffee: '咖啡', keyboard: '键盘', gpu: '显卡', camera: '相机', book: '书', bag: '背包', gift: '礼物', star: '星星', phone: '手机', laptop: '电脑', handheld: '掌机', earbuds: '耳机', sneaker: '球鞋', car: '汽车', motorcycle: '摩托车', plane: '飞机' },
+    won: (one) => `拿下${one}`, wonSub: (n) => `累计费用已经相当于这么多了，这是第 ${n} 件`, look: '去看看', ok: '知道了',
+    intro: '等价物可以自己选了', introSub: (n) => (n ? `按现有记录，你已经拿下 ${n} 件。想一直用哪一样衡量，也可以自己定。` : '想一直用哪一样衡量，可以自己定；用得多了，还会一件件拿下来。'),
+    failed: '没存上，已经回到原来的样子。再试一次。', unavailable: '等价物的设置这次没读出来，先按「自动」显示，改不了。刷新后再试。'
+  },
 
   // ---- 关怀：标题和正文的键一样，正文每条按日子轮着用 ----
   careTitle: {
@@ -310,21 +332,26 @@ const zh = {
     link: 'https://cherrylover.github.io/orca-usage-panel/zh/', // 官网会按浏览器语言自己换，但 X 抓预览时不会，所以直接给中文页
     plugin: 'Orca 插件', busiest: (h) => `最忙 ${h} 点`, week: (span) => `这一周 · ${span}`, rest: '休息',
     worked: (n) => `${n} 天在干活`, lived: (n) => (n ? `${n} 天在生活` : '下个月留几天空圈'), mine: (y) => `我的 ${y}`, best: (day) => `最忙的一天 ${day}`,
-    money: (usd, worth) => `${usd}，${worth}`, worth: (goods) => `相当于 ${goods}`,
+    // 图上：费用和等价物都有、只有等价物、只有费用
+    both: (usd) => `按标价约 ${usd}，相当于`, goodsOnly: (whole) => '按标价折算，相当于', costOnly: '按标价估算约', soFar: (p) => `已经攒了 ${p}`, notYet: '还不到 1%',
+    // 文案里的等价物；alone = 没有提费用
+    worth: (d, alone) => `${alone && d.kind !== 'tiny' ? '按标价算' : ''}${d.kind === 'tiny' ? d.text : `相当于${spZh(d.text)}`}`, went: (d) => spZh(d.text),
+    like: '等价物', follow: '跟随概览', once: '只在这次分享里用', change: '换一个', fold: '收起', undo: '改回跟随概览', hint: '从等价物能大致推出费用。',
+    far: (span, one) => `${spZh(span, 1)}的用量还不到${ofZh(one)} 1%。`, swap: (name) => `换成${spZh(name)}`,
     // 文案：每个周期 6 句，点「换一句」轮着来。返回空字符串 = 这一句现在不合适，跳过
     // p = { day, tok, usd, worth, goods, peak, hot, calm, work, rest, best, year }
-    //   day 空 = 今天；usd、worth 空 = 不提费用；goods 空 = 不提费用或不到第一档；hot / calm 是星期几（0 = 周日），-1 = 分不出来
+    //   day 空 = 今天；usd 空 = 不提费用；worth 空 = 不提等价物；goods 空 = 不提等价物或不到 1%；hot / calm 是星期几（0 = 周日），-1 = 分不出来
     lines: {
       1: [
-        (p) => `${dayZh(p)}和 Orca 一起干了 ${p.tok} Token 的活${p.usd && `，按标价算约 ${p.usd}，${p.worth}`}。\n忙完了，去好好吃顿饭。`,
+        (p) => `${dayZh(p)}和 Orca 一起干了 ${p.tok} Token 的活${moreZh(p, `按标价算约 ${p.usd}`)}。\n忙完了，去好好吃顿饭。`,
         (p) => `最忙的是 ${p.peak} 点。${dayZh(p)}一共 ${p.tok} Token${p.usd && `，约 ${p.usd}`}。\n剩下的交给明天。`,
         (p) => `${p.day || '今天'} Orca 替我跑了 ${p.tok} Token。\n我负责想，它负责跑，配合得还行。`,
         (p) => `Orca ${dayZh(p)}吃掉了 ${p.tok} Token${p.usd && `，约 ${p.usd}`}。\n它吃饱了，该我吃饭了。`,
-        (p) => p.goods && `${p.day ? `${p.day} ` : '今日'}收工：按标价算，在 Orca 里用掉了 ${p.goods}。\n东西没见着，活是真干完了。`,
+        (p) => p.goods && `${p.day ? `${p.day} ` : '今日'}收工：按标价算，在 Orca 里用掉了${p.goods}。\n东西没见着，活是真干完了。`,
         (p) => `把${p.day ? ` ${p.day} ` : '今天'}画成了一个钟：和 Orca 一起用了 ${p.tok} Token，每根柱子是一个小时。\n空着的地方，是我在过日子。`
       ],
       7: [
-        (p) => `这一周和 Orca 一起用了 ${p.tok} Token${p.usd && `，约 ${p.usd}，${p.worth}`}。\n${p.rest ? `歇了 ${p.rest} 天，不亏。` : '一天没歇，周末得补上。'}`,
+        (p) => `这一周和 Orca 一起用了 ${p.tok} Token${moreZh(p, `约 ${p.usd}`)}。\n${p.rest ? `歇了 ${p.rest} 天，不亏。` : '一天没歇，周末得补上。'}`,
         (p) => `七个杯子，每天倒一点。这周 Orca 帮我倒了 ${p.tok} Token。\n你们这周倒了多少？`,
         (p) => `Orca 的周报：${p.tok} Token${p.usd && `，约 ${p.usd}`}。\n我的周报：还活着。`,
         (p) => (p.calm < 0 ? '' : `周${zh.week[p.hot]}最忙，周${zh.week[p.calm]}最闲。这周和 Orca 一起用了 ${p.tok} Token。\n下周想多几天像周${zh.week[p.calm]}那样的。`),
@@ -333,7 +360,7 @@ const zh = {
       ],
       30: [
         (p) => `过去 30 天，${p.work} 天在干活，${p.rest ? `${p.rest} 天在生活。` : '一天没歇。下个月留几天给自己。'}\n和 Orca 一共用了 ${p.tok} Token${p.usd && `，约 ${p.usd}`}。`,
-        (p) => `这个月和 Orca 一起用了 ${p.tok} Token${p.usd && `，${p.worth}`}。\n圆圈越大那天越忙，下个月想多几个空心的。`,
+        (p) => `这个月和 Orca 一起用了 ${p.tok} Token${p.worth && `，${p.worth}`}。\n圆圈越大那天越忙，下个月想多几个空心的。`,
         (p) => `Orca 这个月跑了 ${p.tok} Token${p.usd && `，按标价约 ${p.usd}`}。\n省下来的时间，记得花在自己身上。`,
         (p) => `最大的那个圆是 ${p.best}，那天我和 Orca 都挺拼。\n${p.rest ? `最好看的，是空心的那${p.rest === 1 ? '个' : '几个'}。` : '这个月一个空心的都没有，下个月补上。'}`,
         (p) => `这个月把重活交给了 Orca：${p.tok} Token。\n自己留了件轻的：想清楚要做什么。`,
@@ -344,7 +371,7 @@ const zh = {
         (p) => `把这一年用 Orca 的日子画成了一张图：${p.tok} Token。\n最忙的一天是 ${p.best}。`,
         (p) => `${p.year} 年，亮着的格子是我和 Orca 在干活，一共 ${p.work} 天。\n暗着的格子，是生活。`,
         (p) => `年终总结，一句话版：${p.work} 天，${p.tok} Token，一个 Orca。\n剩下的日子，都是自己的。`,
-        (p) => p.goods && `按标价算，今年在 Orca 里用掉了 ${p.goods}。\n最值的，是那些按时下班的晚上。`,
+        (p) => p.goods && `按标价算，今年在 Orca 里用掉了${p.goods}。\n最值的，是那些按时下班的晚上。`,
         (p) => `如果 Token 是星星，我和 Orca 今年攒了 ${p.tok} 颗。\n明年少熬夜，多看真的星星。`
       ]
     }
@@ -565,10 +592,26 @@ const en = {
   unpricedNote: (n) => `${s(n, 'model')} without a price, not in the cost`,
   noUse: 'No usage',
   worthCap: 'That would buy',
-  shelf: () => [1, GOODS_EN],
-  goods: (n, i) => `${n} ${GOODS_EN[i][n === '1' ? 2 : 3]}`,
-  about: (x) => `about ${x}`,
-  underGoods: 'not quite a Costco hot dog',
+
+  goods: {
+    shelf: 'en', coin: '$',
+    one: (g) => `${/^[aeio]/i.test(g.raw) ? 'an' : 'a'} ${g.raw}`, many: (n, g) => (g.custom ? `${n} × ${g.raw}` : `${n} ${n === '1' ? g.raw : g.many}`),
+    part: (one, p) => `${p} of ${one}`, tiny: (one) => `less than 1% of ${one}`,
+    title: 'Equivalents', sub: 'From API list prices, not what you paid', arrange: 'Arrange', done: 'Done',
+    auto: 'Auto', pick: 'My pick', pinned: 'Pinned', cap: (span) => `${span}, that would buy`,
+    how: 'Measure with', hint: 'Pick anything below to measure with it. The overview and sharing follow.', using: 'In use', fresh: 'New',
+    total: 'All time', from: (day, v, usd) => `About ${v} since ${day}`, next: 'Next up', yours: 'Your pick', nth: (n, one) => `${one.replace(/^an? /, '')} no. ${n}`, left: (v) => `${v} to go`,
+    got: (n, all) => `Earned ${n} of ${all}`, ahead: (n) => `${n} to go`, zero: 'Nothing yet. Keep going and they’ll come.', own: 'Custom', add: 'Add your own',
+    by: (day) => `by ${day}`, inYear: (y, day) => `${day}, ${y}`,
+    rules: (day) => `Badges count all-time use, not the period above, and you never lose one. “By” dates are worked out from the records we have. They start on ${day}, so the real date may be earlier.`,
+    hidden: (n) => `${n} hidden. Choose Arrange to bring them back`, hide: 'Hide', show: 'Show', edit: 'Edit', arrangeSub: 'Click to hide, click again to bring back. Auto skips hidden ones. Badges you earned are kept.',
+    addTitle: 'Add your own', editTitle: 'Edit', formSub: 'Stays in your Orca. It’s marked Custom, and Auto never picks it.', repriced: 'A new price means this one is worked out again.',
+    field: { name: 'Name', price: 'Price ($)', unit: 'Unit' }, unit: '', icon: 'Icon', remove: 'Delete', preview: 'It will read', bad: { name: 'Give it a name', price: 'Enter a number above 0' }, full: (n) => `You can add up to ${n}`,
+    icons: { coffee: 'Coffee', keyboard: 'Keyboard', gpu: 'Graphics card', camera: 'Camera', book: 'Book', bag: 'Backpack', gift: 'Gift', star: 'Star', phone: 'Phone', laptop: 'Laptop', handheld: 'Handheld console', earbuds: 'Earbuds', sneaker: 'Sneaker', car: 'Car', motorcycle: 'Motorcycle', plane: 'Plane' },
+    won: (one) => `You reached ${one}`, wonSub: (n) => `Your all-time use is now worth one. That’s badge ${n}`, look: 'Take a look', ok: 'Got it',
+    intro: 'You can now pick the equivalent', introSub: (n) => (n ? `Your records already earn ${s(n, 'badge')}. You can also pin the one you want to measure with.` : 'Pin the one you want to measure with. You’ll earn more of them as you go.'),
+    failed: 'Couldn’t save that, so it’s back to how it was. Try again.', unavailable: 'Your equivalents couldn’t be read this time, so this shows Auto and can’t be changed. Refresh and try again.'
+  },
 
   careTitle: {
     restToday: () => 'No usage yet today', restDay: (p) => `Nothing on ${p.day}`, restSpan: () => 'No usage in this period',
@@ -672,10 +715,13 @@ const en = {
     link: 'https://cherrylover.github.io/orca-usage-panel/',
     plugin: 'Orca plugin', busiest: (h) => `Busiest at ${h}:00`, week: (span) => `This week · ${span}`, rest: 'rest',
     worked: (n) => `${s(n, 'day')} at work`, lived: (n) => (n ? `${s(n, 'day')} off` : 'Leave some open circles'), mine: (y) => `My ${y}`, best: (day) => `Busiest day ${day}`,
-    money: (usd, worth) => `${usd}, ${worth}`, worth: (goods) => `or ${goods}`,
+    both: (usd) => `About ${usd} at list prices, or`, goodsOnly: (whole) => (whole ? 'At list prices, that’s worth' : 'At list prices, saving up for'), costOnly: 'Estimated at list prices', soFar: (p) => `${p} of the way there`, notYet: 'less than 1% so far',
+    worth: (d, alone) => `${d.kind === 'tiny' ? '' : alone ? 'worth ' : 'or '}${d.text}${alone ? ' at list prices' : ''}`, went: (d) => d.text,
+    like: 'Equivalent', follow: 'Same as overview', once: 'For this share only', change: 'Change', fold: 'Close', undo: 'Use the overview’s', hint: 'The equivalent still gives a rough idea of the cost.',
+    far: (span, one) => `That’s less than 1% of ${one}.`, swap: (name) => `Use ${name}`,
     lines: {
       1: [
-        (p) => `${p.tok} tokens of work with Orca ${dayEn(p)}${p.usd && `, about ${p.usd} at list prices, ${p.worth}`}.\nDone. Time for a proper dinner.`,
+        (p) => `${p.tok} tokens of work with Orca ${dayEn(p)}${moreEn(p, `about ${p.usd} at list prices`)}.\nDone. Time for a proper dinner.`,
         (p) => `Busiest at ${p.peak}:00. ${p.tok} tokens ${dayEn(p)}${p.usd && `, about ${p.usd}`}.\nThe rest can wait until tomorrow.`,
         (p) => `Orca ran ${p.tok} tokens for me ${dayEn(p)}.\nI did the thinking, it did the running. Not a bad team.`,
         (p) => `Orca ate ${p.tok} tokens ${dayEn(p)}${p.usd && `, about ${p.usd}`}.\nIt’s full. My turn for dinner.`,
@@ -683,7 +729,7 @@ const en = {
         (p) => `My ${p.day || 'day'} with Orca as a clock: ${p.tok} tokens, one bar per hour.\nThe gaps are me having a life.`
       ],
       7: [
-        (p) => `This week with Orca: ${p.tok} tokens${p.usd && `, about ${p.usd}, ${p.worth}`}.\n${p.rest ? `Took ${s(p.rest, 'day')} off. Worth it.` : 'No days off. I owe myself a weekend.'}`,
+        (p) => `This week with Orca: ${p.tok} tokens${moreEn(p, `about ${p.usd}`)}.\n${p.rest ? `Took ${s(p.rest, 'day')} off. Worth it.` : 'No days off. I owe myself a weekend.'}`,
         (p) => `Seven cups, a little poured in each day. Orca and I got to ${p.tok} tokens this week.\nHow full were yours?`,
         (p) => `Orca’s weekly report: ${p.tok} tokens${p.usd && `, about ${p.usd}`}.\nMine: still alive.`,
         (p) => (p.calm < 0 ? '' : `Busiest on ${WEEKDAY[p.hot]}, quietest on ${WEEKDAY[p.calm]}. ${p.tok} tokens with Orca this week.\nNext week I’d like more ${WEEKDAY[p.calm]}s.`),
@@ -692,7 +738,7 @@ const en = {
       ],
       30: [
         (p) => `The last 30 days: ${p.work} at work, ${p.rest ? `${p.rest} off.` : 'none off. Next month I’m keeping a few for myself.'}\n${p.tok} tokens with Orca${p.usd && `, about ${p.usd}`}.`,
-        (p) => `My month with Orca: ${p.tok} tokens${p.usd && `, ${p.worth}`}.\nBigger circles are busier days. I’d like more open ones next month.`,
+        (p) => `My month with Orca: ${p.tok} tokens${p.worth && `, ${p.worth}`}.\nBigger circles are busier days. I’d like more open ones next month.`,
         (p) => `Orca ran ${p.tok} tokens this month${p.usd && `, about ${p.usd} at list prices`}.\nNote to self: spend the saved time on yourself.`,
         (p) => `The biggest circle is ${p.best}. Orca and I both went hard that day.\n${p.rest ? `The best-looking ${p.rest === 1 ? 'one is the open one' : 'ones are the open ones'}.` : 'Not one open circle this month. I’ll fix that next month.'}`,
         (p) => `I gave Orca the heavy work this month: ${p.tok} tokens.\nI kept the light part: figuring out what to do.`,

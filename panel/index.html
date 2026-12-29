@@ -379,6 +379,82 @@ textarea { width: 100%; resize: vertical; padding: 10px 12px; border-radius: 8px
 .linked > .row-b > div:first-child { flex: 1 1 0; }
 .over { font-size: 12px; color: var(--soft); line-height: 1.55; overflow-wrap: anywhere; }
 .alert-live { display: flex; flex-direction: column; gap: 10px; }
+/* ---- 等价物：概览入口、消息、等价物页、分享里换一个 ---- */
+.goods-go { grid-template-columns: 56px minmax(0, 1fr) auto; padding: 8px; margin: 0 -8px; width: calc(100% + 16px); border: 0; border-radius: 10px; background: transparent; text-align: left; transition: background .15s; }
+.goods-go:hover { background: color-mix(in srgb, var(--fg) 6%, var(--bg)); }
+.goods-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border: 1px solid var(--line2); border-radius: 12px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.goods-tag.on { color: var(--link); border-color: color-mix(in srgb, var(--link) 45%, var(--line)); }
+.goods-big { grid-template-columns: 76px minmax(0, 1fr); gap: 14px; }
+.goods-big b { font-size: 19px; line-height: 1.3; text-wrap: pretty; }
+.goal { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: center; }
+.goal > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.goal b { font-weight: 600; }
+.goal .fill { background: #f0a04b; border-radius: 5px; }
+.goal .track { height: 8px; }
+.goods-list { gap: 12px; }
+.goods-list > h2 { margin-top: 6px; }
+.goods-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
+.ware { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 10px 4px 9px; border: 1.5px solid transparent; border-radius: 10px; background: var(--card); text-align: center; transition: background .15s, border-color .2s; }
+.ware:hover { background: color-mix(in srgb, var(--fg) 8%, var(--card)); }
+.ware .art { position: relative; width: 58px; height: 58px; margin-bottom: 4px; }
+.ware .art svg:first-child { width: 58px; height: 58px; }
+.ware b { font-size: 12px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; word-break: keep-all; text-wrap: balance; }
+.ware .mut { margin-top: auto; }
+.ware:not(.got, .add) .art > svg { filter: grayscale(1); opacity: .42; }
+.ware:not(.got, .add) b { color: var(--muted); }
+.ware.cur { border-color: var(--link); }
+.ware.off { border: 1.5px dashed var(--line2); background: transparent; }
+.ware.off .art, .ware.off b { opacity: .45; }
+.ware > em { position: absolute; top: 5px; left: 5px; padding: 1px 5px; border-radius: 6px; background: var(--on); color: var(--fg); font-size: 10px; font-weight: 500; line-height: 1.4; z-index: 1; }
+.ware > em.use { background: var(--link); color: var(--bg); font-weight: 600; }
+.ware > em.fresh { background: #e2574c; color: #ffffff; font-weight: 600; }
+.ware .tick { position: absolute; right: -2px; bottom: -1px; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: #2f8a55; color: #ffffff; border: 2px solid var(--card); }
+.ware .times { position: absolute; right: -14px; top: -4px; padding: 1px 6px; border-radius: 8px; background: #f0a04b; color: #17181b; font-size: 11px; font-weight: 700; }
+.ware.add { border: 1.5px dashed var(--line2); background: transparent; }
+.ware.add .art { display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--card); }
+.ware.add .art i { width: auto; height: auto; font-size: 26px; font-style: normal; color: var(--muted); }
+.goods-form { background: color-mix(in srgb, var(--card) 60%, var(--bg)); }
+.goods-form .fields { grid-template-columns: minmax(0, 2fr) minmax(0, 1.1fr) minmax(0, .8fr); }
+.goods-form .fields input { width: 100%; min-width: 0; font-size: 13px; }
+.goods-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 6px; }
+.goods-icons button { padding: 3px; border: 2px solid transparent; border-radius: 10px; background: transparent; }
+.goods-icons button.on { border-color: var(--link); background: var(--card); }
+.goods-row { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
+.goods-row svg { width: 34px; height: 34px; }
+.goods-won { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; align-items: center; }
+.goods-won > div:last-child { display: flex; flex-direction: column; gap: 4px; }
+.goods-won b { font-size: 16px; }
+.medal { position: relative; width: 84px; height: 84px; }
+.medal > svg:last-child { position: absolute; inset: 13px; animation: medal-in .6s cubic-bezier(.2,1.4,.4,1); }
+.rays { position: absolute; inset: 0; animation: rays-in .9s cubic-bezier(.2,.8,.2,1); }
+@keyframes medal-in { from { transform: scale(.3) rotate(-14deg); opacity: 0; } }
+@keyframes rays-in { from { transform: scale(.5) rotate(-50deg); opacity: 0; } }
+.like { display: flex; flex-direction: column; gap: 8px; }
+.like-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.like-row > div { display: flex; flex-direction: column; min-width: 0; }
+.like-row .more { align-self: center; }
+.like b { font-weight: 600; }
+.like-far { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--line)); background: color-mix(in srgb, var(--warn) 9%, var(--bg)); font-size: 12px; }
+.like-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 4px; max-height: 262px; overflow-y: auto; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.like-grid button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px; border: 1.5px solid transparent; border-radius: 8px; background: transparent; font-size: 11px; line-height: 1.25; min-width: 0; }
+.like-grid button.on { border-color: var(--link); }
+.like-grid svg { width: 38px; height: 38px; flex: none; }
+.like-grid span { overflow-wrap: anywhere; word-break: keep-all; }
+@media (max-width: 379px) {
+  .goods-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .goods-go { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px; }
+  .goods-go b { font-size: 14px; }
+  .goods-big { grid-template-columns: 60px minmax(0, 1fr); gap: 12px; }
+  .goods-big b { font-size: 16px; }
+  .goods-form .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .goods-form .f-name { grid-column: 1 / -1; }
+  .goods-won { grid-template-columns: 64px minmax(0, 1fr); }
+  .medal { width: 64px; height: 64px; }
+  .medal > svg:last-child { inset: 10px; }
+}
+.ware:disabled { cursor: default; }
+.goods-form [aria-invalid] { border-color: var(--warn); }
+.top:has(.back) .back, .back > div { min-width: 0; }
 </style>
 </head>
 <body>
@@ -388,56 +464,104 @@ textarea { width: 100%; resize: vertical; padding: 10px 12px; border-radius: 8px
 // ---- src/shared/goods.js
 // ============================================================================
 //  等价物：费用相当于什么。中英文各一套真实商品，按各自市场的售价由低到高排
-//    [当地售价, 图（panel/share/goods.js 的键）, 说法, 英文复数]
+//    [编号, 当地售价, 图（panel/share/goods.js 的键）, 说法, 英文复数]
+//  编号记在用户的勋章和选择里：发布后不能改、不能挪给别的商品。换商品就用新编号，旧的勋章照样留着
 //  价格和汇率都写死，不联网。每次发版前逐条复查，来源和口径见 CLAUDE.md「等价物」
 //  2026-12-24 查证，12-26 复查；「起」= 起售价
 // ============================================================================
 const CNY_PER_USD = 6.7004 // 外汇交易中心中间价，2026-12-25
 
 const GOODS_ZH = [
-  [15, 'video', '个月 B站大会员'], // 连续包月
-  [49.99, 'meal', '顿肯德基 V50'],
-  [97, 'hotpot', '顿海底捞'], // 2026 中期财报人均
-  [260, 'club', '年山姆会员'], // 普通会员
-  [475, 'castle', '张上海迪士尼门票'], // 平日最低档
-  [999, 'earbuds', '副 AirPods 5'],
-  [3799, 'tablet', '台 iPad'], // 起
-  [6799, 'phone', '部 iPhone 17'], // 起
-  [15999, 'laptop', '台 MacBook Pro'], // 起
-  [43800, 'sportbike', '辆张雪 820RR'], // 起
-  [54800, 'van', '辆五菱宏光'], // 起
-  [85000, 'robot', '台宇树 G1 机器人'], // 起
-  [219900, 'fastback', '辆小米 SU7'], // 起
-  [479800, 'suv', '辆问界 M9'], // 起
-  [1008000, 'offroader', '辆仰望 U8'], // 起
-  [2390000, 'evtol', '架亿航 EH216-S'], // 2024 年官方指导价
-  [5988000, 'coupe', '辆法拉利 12Cilindri'] // 指导价
+  ['bili', 15, 'video', '个月 B站大会员'], // 连续包月
+  ['kfc-v50', 49.99, 'meal', '顿肯德基 V50'],
+  ['haidilao', 97, 'hotpot', '顿海底捞'], // 2026 中期财报人均
+  ['sams', 260, 'club', '年山姆会员'], // 普通会员
+  ['sh-disney', 475, 'castle', '张上海迪士尼门票'], // 平日最低档
+  ['airpods-5', 999, 'earbuds', '副 AirPods 5'],
+  ['ipad', 3799, 'tablet', '台 iPad'], // 起
+  ['iphone-17', 6799, 'phone', '部 iPhone 17'], // 起
+  ['macbook-pro', 15999, 'laptop', '台 MacBook Pro'], // 起
+  ['zx-820rr', 43800, 'sportbike', '辆张雪 820RR'], // 起
+  ['wuling-hongguang', 54800, 'van', '辆五菱宏光'], // 起
+  ['unitree-g1', 85000, 'robot', '台宇树 G1 机器人'], // 起
+  ['su7', 219900, 'fastback', '辆小米 SU7'], // 起
+  ['aito-m9', 479800, 'suv', '辆问界 M9'], // 起
+  ['yangwang-u8', 1008000, 'offroader', '辆仰望 U8'], // 起
+  ['eh216-s', 2390000, 'evtol', '架亿航 EH216-S'], // 2024 年官方指导价
+  ['ferrari-12c', 5988000, 'coupe', '辆法拉利 12Cilindri'] // 指导价
 ]
 
 const GOODS_EN = [
-  [1.5, 'hotdog', 'Costco hot dog', 'Costco hot dogs'],
-  [4.99, 'chicken', 'Costco rotisserie chicken', 'Costco rotisserie chickens'],
-  [12.99, 'music', 'month of Spotify Premium', 'months of Spotify Premium'],
-  [26.99, 'film', 'month of Netflix Premium', 'months of Netflix Premium'],
-  [50, 'tumbler', 'Stanley Quencher', 'Stanley Quenchers'],
-  [115, 'sneaker', 'pair of Air Force 1s', 'pairs of Air Force 1s'],
-  [249, 'earbuds', 'pair of AirPods Pro', 'pairs of AirPods Pro'],
-  [499.99, 'handheld', 'Nintendo Switch 2', 'Nintendo Switch 2 consoles'],
-  [1199, 'phone', 'iPhone 18 Pro', 'iPhone 18 Pros'], // 起
-  [1999, 'laptop', 'MacBook Pro', 'MacBook Pros'], // 起
-  [3599, 'minibike', 'Honda Grom', 'Honda Groms'],
-  [5799, 'scooter', 'Vespa Primavera', 'Vespa Primaveras'],
-  [9999, 'motorcycle', 'Harley Nightster', 'Harley Nightsters'],
-  [23325, 'car', 'Toyota Corolla', 'Toyota Corollas'], // 起
-  [38630, 'sedan', 'Tesla Model 3', 'Tesla Model 3s'], // 起
-  [79990, 'pickup', 'Rivian R1T', 'Rivian R1Ts'], // 起
-  [137850, 'sportscar', 'Porsche 911', 'Porsche 911s'], // 起
-  [198400, 'trailer', 'Airstream Classic', 'Airstream Classics'], // 起
-  [386649, 'wedge', 'Lamborghini Temerario', 'Lamborghini Temerarios'],
-  [750000, 'space', 'Virgin Galactic seat', 'Virgin Galactic seats'],
-  [2100000, 'hypercar', 'McLaren W1', 'McLaren W1s'], // 媒体口径
-  [3600000, 'plane', 'Cirrus Vision Jet', 'Cirrus Vision Jets'] // 媒体口径
+  ['costco-hotdog', 1.5, 'hotdog', 'Costco hot dog', 'Costco hot dogs'],
+  ['costco-chicken', 4.99, 'chicken', 'Costco rotisserie chicken', 'Costco rotisserie chickens'],
+  ['spotify', 12.99, 'music', 'month of Spotify Premium', 'months of Spotify Premium'],
+  ['netflix', 26.99, 'film', 'month of Netflix Premium', 'months of Netflix Premium'],
+  ['stanley', 50, 'tumbler', 'Stanley Quencher', 'Stanley Quenchers'],
+  ['af1', 115, 'sneaker', 'pair of Air Force 1s', 'pairs of Air Force 1s'],
+  ['airpods-pro', 249, 'earbuds', 'pair of AirPods Pro', 'pairs of AirPods Pro'],
+  ['switch-2', 499.99, 'handheld', 'Nintendo Switch 2', 'Nintendo Switch 2 consoles'],
+  ['iphone-18-pro', 1199, 'phone', 'iPhone 18 Pro', 'iPhone 18 Pros'], // 起
+  ['macbook-pro', 1999, 'laptop', 'MacBook Pro', 'MacBook Pros'], // 起
+  ['honda-grom', 3599, 'minibike', 'Honda Grom', 'Honda Groms'],
+  ['vespa', 5799, 'scooter', 'Vespa Primavera', 'Vespa Primaveras'],
+  ['harley-nightster', 9999, 'motorcycle', 'Harley Nightster', 'Harley Nightsters'],
+  ['corolla', 23325, 'car', 'Toyota Corolla', 'Toyota Corollas'], // 起
+  ['model-3', 38630, 'sedan', 'Tesla Model 3', 'Tesla Model 3s'], // 起
+  ['rivian-r1t', 79990, 'pickup', 'Rivian R1T', 'Rivian R1Ts'], // 起
+  ['porsche-911', 137850, 'sportscar', 'Porsche 911', 'Porsche 911s'], // 起
+  ['airstream', 198400, 'trailer', 'Airstream Classic', 'Airstream Classics'], // 起
+  ['temerario', 386649, 'wedge', 'Lamborghini Temerario', 'Lamborghini Temerarios'],
+  ['virgin-galactic', 750000, 'space', 'Virgin Galactic seat', 'Virgin Galactic seats'],
+  ['mclaren-w1', 2100000, 'hypercar', 'McLaren W1', 'McLaren W1s'], // 媒体口径
+  ['vision-jet', 3600000, 'plane', 'Cirrus Vision Jet', 'Cirrus Vision Jets'] // 媒体口径
 ]
+
+// ---- 用户自己的设置：按清单各记各的 { pin: 用哪一样衡量（空 = 自动）, hide: { 编号: true }, own: [自己加的] } ----
+const SHELVES = { zh: { rate: CNY_PER_USD, goods: GOODS_ZH }, en: { rate: 1, goods: GOODS_EN } }
+const ICONS = ['coffee', 'keyboard', 'gpu', 'camera', 'book', 'bag', 'gift', 'star', 'phone', 'laptop', 'handheld', 'earbuds', 'sneaker', 'car', 'motorcycle', 'plane']
+const LIMIT = { name: 20, unit: 3, price: 1e9, own: 30 }
+
+// 控制字符和改变书写方向的字符会弄乱画面、弄坏导出的图
+const plain = (x, n) => [...String(x ?? '').replace(/[\p{Cc}\u2028-\u202e\u2066-\u2069\ufffe\uffff]/gu, ' ').replace(/\p{Cs}/gu, '').replace(/\s+/g, ' ').trim()].slice(0, n).join('').trim()
+const cents = (x) => {
+  const raw = String(x ?? '').replace(/[,，\s]/g, '')
+  return /^\d+(\.\d*)?$/.test(raw) ? Math.round(Number(raw) * 100) / 100 : 0
+}
+
+// 自己加的一件：填得不对的字段名放在 bad 里
+function cleanItem({ id, name, price, unit, art } = {}) {
+  const item = { id, name: plain(name, LIMIT.name), price: cents(price), unit: plain(unit, LIMIT.unit), art: ICONS.includes(art) ? art : 'gift' }
+  const bad = [...(item.name ? [] : ['name']), ...(item.price > 0 && item.price <= LIMIT.price ? [] : ['price'])]
+  return { item, bad }
+}
+
+// 清单上的每一件，从便宜到贵。raw 接在数量后面：中文是「台 iPad」，英文是单数
+const UNIT = { zh: /^(个月|.)\s?/, en: /^(month|pair) of / }
+const gap = (unit, name) => (/^[\x20-\x7e]/.test(name) ? `${unit} ${name}` : unit + name)
+function itemsOf(shelf, set = {}) {
+  const base = SHELVES[shelf].goods.map(([key, price, art, raw, many]) => ({ key, price, art, raw, many, name: raw.replace(UNIT[shelf], '') }))
+  const own = (set.own || []).map((x) => ({ key: x.id, price: x.price, art: x.art, name: x.name, raw: shelf === 'zh' ? gap(x.unit || '件', x.name) : x.name, custom: true }))
+  return [...base, ...own].map((g) => ({ ...g, hidden: !!(set.hide || {})[g.key] })).sort((a, b) => a.price - b.price)
+}
+
+// 存之前过一遍：坏的条目丢掉；选的那件没了或藏起来了，就回到自动
+function cleanShelf(shelf, set) {
+  const own = [], seen = new Set()
+  for (const x of Array.isArray(set?.own) ? set.own.slice(0, LIMIT.own) : []) {
+    const { item, bad } = cleanItem(x || {})
+    if (bad.length || !/^own-[a-z0-9]{1,24}$/.test(item.id) || seen.has(item.id)) continue
+    seen.add(item.id)
+    own.push(item)
+  }
+  const known = new Set(SHELVES[shelf].goods.map(([key]) => key))
+  const hide = Object.fromEntries(Object.keys(set?.hide || {}).filter((k) => known.has(k) && set.hide[k] === true).map((k) => [k, true]))
+  const pin = (known.has(set?.pin) && !hide[set.pin]) || seen.has(set?.pin) ? set.pin : null
+  return { pin, hide, own }
+}
+const cleanGoods = (all) => Object.fromEntries(Object.keys(SHELVES).map((k) => [k, cleanShelf(k, all?.[k])]))
+
+// 分享图上放什么：两个开关，默认都开。只记过「不放费用」的，等价物也不放——从它能推出费用
+const shareShowOf = (x) => ({ cost: x?.cost !== false, goods: x?.goods === undefined ? x?.cost !== false : x.goods !== false })
 
 // ---- src/shared/i18n.js
 // ============================================================================
@@ -446,7 +570,6 @@ const GOODS_EN = [
 //
 //  语言 = 用户在设置里选的 zh / en；选 auto 时跟随 Orca 的界面语言，中文以外都用英文
 // ============================================================================
-
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const pad = (n) => String(n).padStart(2, '0')
@@ -463,6 +586,13 @@ const subjectZh = (p) => spanZh(p) + (p.who === 'day' ? ' ' : '') // 日期和�
 const refZh = (p) => ({ today: '平时这个时候', day: '平时' })[p.who] || '上一段'
 const refEn = (p) => ({ today: 'your average by this time', day: 'your daily average' })[p.who] || `the ${p.n} days before`
 const beEn = (p) => ({ today: 'is', day: 'was' })[p.who] || 'are'
+
+// 汉字后面跟英文或数字，中间空一格；反过来也一样
+const spZh = (x, after = 0) => (after ? (/[\x21-\x7e]$/.test(x) ? `${x} ` : x) : /^[\x21-\x7e]/.test(x) ? ` ${x}` : x)
+const ofZh = (one) => `${spZh(one, 1)}的`
+// 分享文案里提费用和等价物的那半句：两个开关各管各的，都关就整段没有
+const moreZh = (p, usd) => [p.usd && usd, p.worth].filter(Boolean).map((x) => `，${x}`).join('')
+const moreEn = (p, usd) => [p.usd && usd, p.worth].filter(Boolean).map((x) => `, ${x}`).join('')
 
 const zh = {
   // ---- 日期 ----
@@ -638,10 +768,27 @@ const zh = {
   unpricedNote: (n) => `${n} 个模型没有价格，没算进费用`,
   noUse: '没有用量',
   worthCap: '这些费用相当于',
-  shelf: () => [CNY_PER_USD, GOODS_ZH], // 等价物：[1 美元换多少当地钱, 商品]
-  goods: (n, i) => `${n} ${GOODS_ZH[i][2]}`,
-  about: (x) => `约 ${x}`,
-  underGoods: '还不到一个月 B站大会员',
+
+  // ---- 等价物 ----
+  goods: {
+    shelf: 'zh', coin: '¥', // 用哪一套商品、什么钱
+    one: (g) => `一${g.raw}`, many: (n, g) => `${n} ${g.raw}`,
+    part: (one, p) => `${ofZh(one)} ${p}`, tiny: (one) => `还不到${ofZh(one)} 1%`,
+    title: '等价物', sub: '按 API 标价折算，不是真实花费', arrange: '整理', done: '完成',
+    auto: '自动', pick: '自己选', pinned: '已固定', cap: (span) => `${spZh(span, 1)}的费用相当于`,
+    how: '用什么衡量', hint: '点下面任意一样，就换成用它衡量。概览和分享一起变。', using: '在用', fresh: '新',
+    total: '累计', from: (day, v, usd) => `从 ${day} 记到现在，约 ${v}（${usd}）`, next: '下一件', yours: '你选的', nth: (n, one) => `第 ${n} ${one.slice(1)}`, left: (v) => `还差 ${v}`,
+    got: (n, all) => `已拿下 ${n} / ${all}`, ahead: (n) => `还没到 ${n}`, zero: '还没有拿下的。用着用着就有了。', own: '自定义', add: '加一样',
+    by: (day) => `${day} 前`, inYear: (y, day) => `${y}/${day}`,
+    rules: (day) => `勋章只看累计，跟上面选的时间没有关系，拿到了就不收回。日期带「前」的，是按现有记录推算的：记录从 ${day} 开始，再早的用量不知道，实际可能更早。`,
+    hidden: (n) => `藏起来 ${n} 件，点「整理」可以放回来`, hide: '隐藏', show: '放回来', edit: '修改', arrangeSub: '点一下隐藏，再点放回来。隐藏的不参与「自动」，已经拿到的勋章不会丢。',
+    addTitle: '加一样自己的', editTitle: '改一改', formSub: '只存在你的 Orca 里。会标上「自定义」，「自动」不会选到它。', repriced: '改了价格，这一件会重新算。',
+    field: { name: '名字', price: '价格（元）', unit: '单位' }, unit: '件', icon: '图标', remove: '删除', preview: '看起来是', bad: { name: '写个名字', price: '填一个大于 0 的数字' }, full: (n) => `最多加 ${n} 件`,
+    icons: { coffee: '咖啡', keyboard: '键盘', gpu: '显卡', camera: '相机', book: '书', bag: '背包', gift: '礼物', star: '星星', phone: '手机', laptop: '电脑', handheld: '掌机', earbuds: '耳机', sneaker: '球鞋', car: '汽车', motorcycle: '摩托车', plane: '飞机' },
+    won: (one) => `拿下${one}`, wonSub: (n) => `累计费用已经相当于这么多了，这是第 ${n} 件`, look: '去看看', ok: '知道了',
+    intro: '等价物可以自己选了', introSub: (n) => (n ? `按现有记录，你已经拿下 ${n} 件。想一直用哪一样衡量，也可以自己定。` : '想一直用哪一样衡量，可以自己定；用得多了，还会一件件拿下来。'),
+    failed: '没存上，已经回到原来的样子。再试一次。', unavailable: '等价物的设置这次没读出来，先按「自动」显示，改不了。刷新后再试。'
+  },
 
   // ---- 关怀：标题和正文的键一样，正文每条按日子轮着用 ----
   careTitle: {
@@ -751,21 +898,26 @@ const zh = {
     link: 'https://cherrylover.github.io/orca-usage-panel/zh/', // 官网会按浏览器语言自己换，但 X 抓预览时不会，所以直接给中文页
     plugin: 'Orca 插件', busiest: (h) => `最忙 ${h} 点`, week: (span) => `这一周 · ${span}`, rest: '休息',
     worked: (n) => `${n} 天在干活`, lived: (n) => (n ? `${n} 天在生活` : '下个月留几天空圈'), mine: (y) => `我的 ${y}`, best: (day) => `最忙的一天 ${day}`,
-    money: (usd, worth) => `${usd}，${worth}`, worth: (goods) => `相当于 ${goods}`,
+    // 图上：费用和等价物都有、只有等价物、只有费用
+    both: (usd) => `按标价约 ${usd}，相当于`, goodsOnly: (whole) => '按标价折算，相当于', costOnly: '按标价估算约', soFar: (p) => `已经攒了 ${p}`, notYet: '还不到 1%',
+    // 文案里的等价物；alone = 没有提费用
+    worth: (d, alone) => `${alone && d.kind !== 'tiny' ? '按标价算' : ''}${d.kind === 'tiny' ? d.text : `相当于${spZh(d.text)}`}`, went: (d) => spZh(d.text),
+    like: '等价物', follow: '跟随概览', once: '只在这次分享里用', change: '换一个', fold: '收起', undo: '改回跟随概览', hint: '从等价物能大致推出费用。',
+    far: (span, one) => `${spZh(span, 1)}的用量还不到${ofZh(one)} 1%。`, swap: (name) => `换成${spZh(name)}`,
     // 文案：每个周期 6 句，点「换一句」轮着来。返回空字符串 = 这一句现在不合适，跳过
     // p = { day, tok, usd, worth, goods, peak, hot, calm, work, rest, best, year }
-    //   day 空 = 今天；usd、worth 空 = 不提费用；goods 空 = 不提费用或不到第一档；hot / calm 是星期几（0 = 周日），-1 = 分不出来
+    //   day 空 = 今天；usd 空 = 不提费用；worth 空 = 不提等价物；goods 空 = 不提等价物或不到 1%；hot / calm 是星期几（0 = 周日），-1 = 分不出来
     lines: {
       1: [
-        (p) => `${dayZh(p)}和 Orca 一起干了 ${p.tok} Token 的活${p.usd && `，按标价算约 ${p.usd}，${p.worth}`}。\n忙完了，去好好吃顿饭。`,
+        (p) => `${dayZh(p)}和 Orca 一起干了 ${p.tok} Token 的活${moreZh(p, `按标价算约 ${p.usd}`)}。\n忙完了，去好好吃顿饭。`,
         (p) => `最忙的是 ${p.peak} 点。${dayZh(p)}一共 ${p.tok} Token${p.usd && `，约 ${p.usd}`}。\n剩下的交给明天。`,
         (p) => `${p.day || '今天'} Orca 替我跑了 ${p.tok} Token。\n我负责想，它负责跑，配合得还行。`,
         (p) => `Orca ${dayZh(p)}吃掉了 ${p.tok} Token${p.usd && `，约 ${p.usd}`}。\n它吃饱了，该我吃饭了。`,
-        (p) => p.goods && `${p.day ? `${p.day} ` : '今日'}收工：按标价算，在 Orca 里用掉了 ${p.goods}。\n东西没见着，活是真干完了。`,
+        (p) => p.goods && `${p.day ? `${p.day} ` : '今日'}收工：按标价算，在 Orca 里用掉了${p.goods}。\n东西没见着，活是真干完了。`,
         (p) => `把${p.day ? ` ${p.day} ` : '今天'}画成了一个钟：和 Orca 一起用了 ${p.tok} Token，每根柱子是一个小时。\n空着的地方，是我在过日子。`
       ],
       7: [
-        (p) => `这一周和 Orca 一起用了 ${p.tok} Token${p.usd && `，约 ${p.usd}，${p.worth}`}。\n${p.rest ? `歇了 ${p.rest} 天，不亏。` : '一天没歇，周末得补上。'}`,
+        (p) => `这一周和 Orca 一起用了 ${p.tok} Token${moreZh(p, `约 ${p.usd}`)}。\n${p.rest ? `歇了 ${p.rest} 天，不亏。` : '一天没歇，周末得补上。'}`,
         (p) => `七个杯子，每天倒一点。这周 Orca 帮我倒了 ${p.tok} Token。\n你们这周倒了多少？`,
         (p) => `Orca 的周报：${p.tok} Token${p.usd && `，约 ${p.usd}`}。\n我的周报：还活着。`,
         (p) => (p.calm < 0 ? '' : `周${zh.week[p.hot]}最忙，周${zh.week[p.calm]}最闲。这周和 Orca 一起用了 ${p.tok} Token。\n下周想多几天像周${zh.week[p.calm]}那样的。`),
@@ -774,7 +926,7 @@ const zh = {
       ],
       30: [
         (p) => `过去 30 天，${p.work} 天在干活，${p.rest ? `${p.rest} 天在生活。` : '一天没歇。下个月留几天给自己。'}\n和 Orca 一共用了 ${p.tok} Token${p.usd && `，约 ${p.usd}`}。`,
-        (p) => `这个月和 Orca 一起用了 ${p.tok} Token${p.usd && `，${p.worth}`}。\n圆圈越大那天越忙，下个月想多几个空心的。`,
+        (p) => `这个月和 Orca 一起用了 ${p.tok} Token${p.worth && `，${p.worth}`}。\n圆圈越大那天越忙，下个月想多几个空心的。`,
         (p) => `Orca 这个月跑了 ${p.tok} Token${p.usd && `，按标价约 ${p.usd}`}。\n省下来的时间，记得花在自己身上。`,
         (p) => `最大的那个圆是 ${p.best}，那天我和 Orca 都挺拼。\n${p.rest ? `最好看的，是空心的那${p.rest === 1 ? '个' : '几个'}。` : '这个月一个空心的都没有，下个月补上。'}`,
         (p) => `这个月把重活交给了 Orca：${p.tok} Token。\n自己留了件轻的：想清楚要做什么。`,
@@ -785,7 +937,7 @@ const zh = {
         (p) => `把这一年用 Orca 的日子画成了一张图：${p.tok} Token。\n最忙的一天是 ${p.best}。`,
         (p) => `${p.year} 年，亮着的格子是我和 Orca 在干活，一共 ${p.work} 天。\n暗着的格子，是生活。`,
         (p) => `年终总结，一句话版：${p.work} 天，${p.tok} Token，一个 Orca。\n剩下的日子，都是自己的。`,
-        (p) => p.goods && `按标价算，今年在 Orca 里用掉了 ${p.goods}。\n最值的，是那些按时下班的晚上。`,
+        (p) => p.goods && `按标价算，今年在 Orca 里用掉了${p.goods}。\n最值的，是那些按时下班的晚上。`,
         (p) => `如果 Token 是星星，我和 Orca 今年攒了 ${p.tok} 颗。\n明年少熬夜，多看真的星星。`
       ]
     }
@@ -1006,10 +1158,26 @@ const en = {
   unpricedNote: (n) => `${s(n, 'model')} without a price, not in the cost`,
   noUse: 'No usage',
   worthCap: 'That would buy',
-  shelf: () => [1, GOODS_EN],
-  goods: (n, i) => `${n} ${GOODS_EN[i][n === '1' ? 2 : 3]}`,
-  about: (x) => `about ${x}`,
-  underGoods: 'not quite a Costco hot dog',
+
+  goods: {
+    shelf: 'en', coin: '$',
+    one: (g) => `${/^[aeio]/i.test(g.raw) ? 'an' : 'a'} ${g.raw}`, many: (n, g) => (g.custom ? `${n} × ${g.raw}` : `${n} ${n === '1' ? g.raw : g.many}`),
+    part: (one, p) => `${p} of ${one}`, tiny: (one) => `less than 1% of ${one}`,
+    title: 'Equivalents', sub: 'From API list prices, not what you paid', arrange: 'Arrange', done: 'Done',
+    auto: 'Auto', pick: 'My pick', pinned: 'Pinned', cap: (span) => `${span}, that would buy`,
+    how: 'Measure with', hint: 'Pick anything below to measure with it. The overview and sharing follow.', using: 'In use', fresh: 'New',
+    total: 'All time', from: (day, v, usd) => `About ${v} since ${day}`, next: 'Next up', yours: 'Your pick', nth: (n, one) => `${one.replace(/^an? /, '')} no. ${n}`, left: (v) => `${v} to go`,
+    got: (n, all) => `Earned ${n} of ${all}`, ahead: (n) => `${n} to go`, zero: 'Nothing yet. Keep going and they’ll come.', own: 'Custom', add: 'Add your own',
+    by: (day) => `by ${day}`, inYear: (y, day) => `${day}, ${y}`,
+    rules: (day) => `Badges count all-time use, not the period above, and you never lose one. “By” dates are worked out from the records we have. They start on ${day}, so the real date may be earlier.`,
+    hidden: (n) => `${n} hidden. Choose Arrange to bring them back`, hide: 'Hide', show: 'Show', edit: 'Edit', arrangeSub: 'Click to hide, click again to bring back. Auto skips hidden ones. Badges you earned are kept.',
+    addTitle: 'Add your own', editTitle: 'Edit', formSub: 'Stays in your Orca. It’s marked Custom, and Auto never picks it.', repriced: 'A new price means this one is worked out again.',
+    field: { name: 'Name', price: 'Price ($)', unit: 'Unit' }, unit: '', icon: 'Icon', remove: 'Delete', preview: 'It will read', bad: { name: 'Give it a name', price: 'Enter a number above 0' }, full: (n) => `You can add up to ${n}`,
+    icons: { coffee: 'Coffee', keyboard: 'Keyboard', gpu: 'Graphics card', camera: 'Camera', book: 'Book', bag: 'Backpack', gift: 'Gift', star: 'Star', phone: 'Phone', laptop: 'Laptop', handheld: 'Handheld console', earbuds: 'Earbuds', sneaker: 'Sneaker', car: 'Car', motorcycle: 'Motorcycle', plane: 'Plane' },
+    won: (one) => `You reached ${one}`, wonSub: (n) => `Your all-time use is now worth one. That’s badge ${n}`, look: 'Take a look', ok: 'Got it',
+    intro: 'You can now pick the equivalent', introSub: (n) => (n ? `Your records already earn ${s(n, 'badge')}. You can also pin the one you want to measure with.` : 'Pin the one you want to measure with. You’ll earn more of them as you go.'),
+    failed: 'Couldn’t save that, so it’s back to how it was. Try again.', unavailable: 'Your equivalents couldn’t be read this time, so this shows Auto and can’t be changed. Refresh and try again.'
+  },
 
   careTitle: {
     restToday: () => 'No usage yet today', restDay: (p) => `Nothing on ${p.day}`, restSpan: () => 'No usage in this period',
@@ -1113,10 +1281,13 @@ const en = {
     link: 'https://cherrylover.github.io/orca-usage-panel/',
     plugin: 'Orca plugin', busiest: (h) => `Busiest at ${h}:00`, week: (span) => `This week · ${span}`, rest: 'rest',
     worked: (n) => `${s(n, 'day')} at work`, lived: (n) => (n ? `${s(n, 'day')} off` : 'Leave some open circles'), mine: (y) => `My ${y}`, best: (day) => `Busiest day ${day}`,
-    money: (usd, worth) => `${usd}, ${worth}`, worth: (goods) => `or ${goods}`,
+    both: (usd) => `About ${usd} at list prices, or`, goodsOnly: (whole) => (whole ? 'At list prices, that’s worth' : 'At list prices, saving up for'), costOnly: 'Estimated at list prices', soFar: (p) => `${p} of the way there`, notYet: 'less than 1% so far',
+    worth: (d, alone) => `${d.kind === 'tiny' ? '' : alone ? 'worth ' : 'or '}${d.text}${alone ? ' at list prices' : ''}`, went: (d) => d.text,
+    like: 'Equivalent', follow: 'Same as overview', once: 'For this share only', change: 'Change', fold: 'Close', undo: 'Use the overview’s', hint: 'The equivalent still gives a rough idea of the cost.',
+    far: (span, one) => `That’s less than 1% of ${one}.`, swap: (name) => `Use ${name}`,
     lines: {
       1: [
-        (p) => `${p.tok} tokens of work with Orca ${dayEn(p)}${p.usd && `, about ${p.usd} at list prices, ${p.worth}`}.\nDone. Time for a proper dinner.`,
+        (p) => `${p.tok} tokens of work with Orca ${dayEn(p)}${moreEn(p, `about ${p.usd} at list prices`)}.\nDone. Time for a proper dinner.`,
         (p) => `Busiest at ${p.peak}:00. ${p.tok} tokens ${dayEn(p)}${p.usd && `, about ${p.usd}`}.\nThe rest can wait until tomorrow.`,
         (p) => `Orca ran ${p.tok} tokens for me ${dayEn(p)}.\nI did the thinking, it did the running. Not a bad team.`,
         (p) => `Orca ate ${p.tok} tokens ${dayEn(p)}${p.usd && `, about ${p.usd}`}.\nIt’s full. My turn for dinner.`,
@@ -1124,7 +1295,7 @@ const en = {
         (p) => `My ${p.day || 'day'} with Orca as a clock: ${p.tok} tokens, one bar per hour.\nThe gaps are me having a life.`
       ],
       7: [
-        (p) => `This week with Orca: ${p.tok} tokens${p.usd && `, about ${p.usd}, ${p.worth}`}.\n${p.rest ? `Took ${s(p.rest, 'day')} off. Worth it.` : 'No days off. I owe myself a weekend.'}`,
+        (p) => `This week with Orca: ${p.tok} tokens${moreEn(p, `about ${p.usd}`)}.\n${p.rest ? `Took ${s(p.rest, 'day')} off. Worth it.` : 'No days off. I owe myself a weekend.'}`,
         (p) => `Seven cups, a little poured in each day. Orca and I got to ${p.tok} tokens this week.\nHow full were yours?`,
         (p) => `Orca’s weekly report: ${p.tok} tokens${p.usd && `, about ${p.usd}`}.\nMine: still alive.`,
         (p) => (p.calm < 0 ? '' : `Busiest on ${WEEKDAY[p.hot]}, quietest on ${WEEKDAY[p.calm]}. ${p.tok} tokens with Orca this week.\nNext week I’d like more ${WEEKDAY[p.calm]}s.`),
@@ -1133,7 +1304,7 @@ const en = {
       ],
       30: [
         (p) => `The last 30 days: ${p.work} at work, ${p.rest ? `${p.rest} off.` : 'none off. Next month I’m keeping a few for myself.'}\n${p.tok} tokens with Orca${p.usd && `, about ${p.usd}`}.`,
-        (p) => `My month with Orca: ${p.tok} tokens${p.usd && `, ${p.worth}`}.\nBigger circles are busier days. I’d like more open ones next month.`,
+        (p) => `My month with Orca: ${p.tok} tokens${p.worth && `, ${p.worth}`}.\nBigger circles are busier days. I’d like more open ones next month.`,
         (p) => `Orca ran ${p.tok} tokens this month${p.usd && `, about ${p.usd} at list prices`}.\nNote to self: spend the saved time on yourself.`,
         (p) => `The biggest circle is ${p.best}. Orca and I both went hard that day.\n${p.rest ? `The best-looking ${p.rest === 1 ? 'one is the open one' : 'ones are the open ones'}.` : 'Not one open circle this month. I’ll fix that next month.'}`,
         (p) => `I gave Orca the heavy work this month: ${p.tok} tokens.\nI kept the light part: figuring out what to do.`,
@@ -1673,22 +1844,56 @@ function watchTips(root) {
   addEventListener('resize', () => { for (const el of root.querySelectorAll('.seg-slide')) slideSeg(el, true) })
 }
 
-// ---- src/panel/core/insight.js
+// ---- src/panel/core/goods.js
 // ============================================================================
-//  读数背后的一句话：结论、相当于什么、关怀。纯函数，只决定说哪一句，字都在 i18n.js
+//  等价物：费用相当于什么、累计拿下了哪些。纯函数，字在 i18n.js，商品和价格在 shared/goods.js
+//    measure  跟着选的那段时间走，用哪一样由用户定，没定就自动
+//    tally    只看累计，拿没拿到以 worker 存下的勋章为准，不在这里判断
 // ============================================================================
 
-// 费用换成当地的钱，落在哪一档就用哪一样；不到第一档只说「还不到」。商品和价格在 shared/goods.js
-function worth(usd) {
-  const [rate, shelf] = L.shelf()
-  const paid = usd * rate
-  const i = Math.max(0, shelf.findLastIndex(([price]) => paid >= price))
-  const [price, art] = shelf[i]
-  const n = paid / price
-  const count = n < 10 ? n.toFixed(1).replace('.0', '') : Math.round(n).toLocaleString('en-US')
-  const under = paid < price
-  return { i, art, under, count, text: under ? L.underGoods : L.about(L.goods(count, i)) }
+const NOTHING = { pin: null, hide: {}, own: [] }
+const choice = (S) => S.goods?.set?.[L.goods.shelf] || NOTHING
+const goodsList = (S) => itemsOf(L.goods.shelf, choice(S))
+const moneyRate = () => SHELVES[L.goods.shelf].rate
+const cash = (v) => L.goods.coin + (v >= 100 || Number.isInteger(v) ? Math.round(v).toLocaleString('en-US') : v.toFixed(2))
+const count = (n) => (n < 9.95 ? n.toFixed(1).replace('.0', '') : Math.round(n).toLocaleString('en-US'))
+const partOf = (r) => `${Math.min(99, Math.floor(r * 100 + 1e-9))}%` // 往下取整：没到就不写 100%
+
+// 自动 = 买得起的里面最贵的，自己加的和藏起来的不挑；一样都买不起，就说离最便宜的还差多少
+function measure(usd, S, key = choice(S).pin) {
+  const all = goodsList(S), paid = usd * moneyRate()
+  const mine = key && all.find((g) => g.key === key && !g.hidden)
+  const built = all.filter((g) => !g.custom), seen = built.filter((g) => !g.hidden)
+  const auto = seen.length ? seen : built
+  const g = mine || auto.findLast((x) => paid >= x.price) || auto[0]
+  const r = paid / g.price
+  const kind = r >= 1 ? 'many' : r >= 0.01 ? 'part' : 'tiny'
+  const one = L.goods.one(g)
+  return { ...g, r, kind, one, pinned: !!mine, text: kind === 'many' ? L.goods.many(count(r), g) : kind === 'part' ? L.goods.part(one, partOf(r)) : L.goods.tiny(one) }
 }
+
+// 累计：已经拿下的、还没到的、下一件。最贵的也拿下了，就数它的第 2 件、第 3 件
+function tally(S) {
+  const { got = {}, sum = 0, from = '', ready = false } = S.goods || {}
+  const mine = got[L.goods.shelf] || {}
+  const paid = sum * moneyRate()
+  const badge = (key) => mine[key] && { day: mine[key][0], sure: mine[key][1] }
+  const list = goodsList(S).map((g) => ({ ...g, one: L.goods.one(g), badge: badge(g.key), r: paid / g.price }))
+  const known = new Set(list.map((g) => g.key))
+  // 清单上已经没有的商品：勋章照留，名字和图用当时存的
+  const gone = Object.entries(mine).filter(([key]) => !known.has(key)).map(([key, [, , name, art, price]]) => ({ key, name, art, price, badge: badge(key), gone: true, hidden: false }))
+  const open = list.filter((g) => !g.hidden)
+  const top = open.at(-1)
+  const goal = open.find((g) => !g.badge)
+  const nth = top ? Math.max(2, Math.floor(top.r) + 1) : 0
+  const next = goal ? { ...goal, left: goal.price - paid } : top && { ...top, nth, r: Math.max(0, top.r - nth + 1), left: top.price * nth - paid }
+  return { ready, from, paid, list, open, gone, next, top: top?.key, got: open.filter((g) => g.badge).concat(gone) }
+}
+
+// ---- src/panel/core/insight.js
+// ============================================================================
+//  读数背后的一句话：结论、关怀。纯函数，只决定说哪一句，字都在 i18n.js
+// ============================================================================
 
 // 对比的基准：今天看前 7 天到同一时刻的平均，过去某一天看前 7 日日均，一段时间看上一段；「全部」没有可比的
 // 记录还没有那么长时不比：拿半截的数据当基准，只会说出「多了 300%」这种假话
@@ -2157,6 +2362,22 @@ const RIDES = {
   ]]
 }
 
+// ---- src/panel/share/generic.js
+// ============================================================================
+//  自己加的东西可以选的通用图标：和等价物插画同一套画法，[底色, 画法]
+// ============================================================================
+
+const GENERIC = {
+  coffee: ['#f3dcc3', () => [ground(94, 34), ink('M50 30q-5-6 0-12M64 30q-5-6 0-12', '#ffffff', 4), ink('M80 52h6q10 0 10 11t-12 11h-6', '#fffaf2', 6), area('M32 42h50v30q0 20-20 20H52q-20 0-20-20z', '#fffaf2'), area('M68 42h14v30q0 20-20 20h-6q14-4 12-24z', '#eadfce'), area(oval(57, 43, 25, 5.5), '#e2d4c0'), area(oval(57, 43.6, 21, 3.8), '#7a4a2b')]],
+  keyboard: ['#d9d6f5', () => [ground(86, 46), area(slab(16, 44, 88, 38, 6), '#3b3f52'), area(slab(16, 44, 88, 33, 6), '#51566e'), ...[0, 1, 2].flatMap((r) => Array.from({ length: 8 }, (_, i) => area(slab(21 + i * 10, 49 + r * 9, 8, 7, 1.8), r === 0 && i === 0 ? '#e2574c' : r === 2 && i > 1 && i < 6 ? '#ffffff' : r === 1 && i === 7 ? '#f0a04b' : '#e6e8f2'))), ink('M60 44q0-14 14-14h10', '#3b3f52', 3.4)]],
+  gpu: ['#cfe9dc', () => [ground(88, 44), area(slab(14, 38, 5, 46, 1.5), '#aab2c1'), area(slab(18, 42, 88, 36, 5), '#2f3342'), area(slab(18, 42, 88, 5, 2.5), '#4a5068'), area(slab(34, 78, 40, 5, 1), '#e8b339'), ...[43, 81].flatMap((x) => [area(disc(x, 62, 14), '#1c1f29'), ...[0, 1, 2, 3, 4, 5].map((i) => { const a = i * Math.PI / 3; return ink(`M${x} 62q${(6 * Math.cos(a + .7)).toFixed(1)} ${(6 * Math.sin(a + .7)).toFixed(1)} ${(11 * Math.cos(a)).toFixed(1)} ${(11 * Math.sin(a)).toFixed(1)}`, '#7c86a5', 3.4) }), area(disc(x, 62, 3.6), '#5ec4b6')])]],
+  camera: ['#ffdcd2', () => [ground(90, 40), area('M44 40l5-9h22l5 9z', '#3b3f52'), area(slab(20, 38, 80, 50, 8), '#3b3f52'), area('M20 54h80v20H20z', '#c9742c'), area(disc(60, 64, 20), '#23252c'), area(disc(60, 64, 15), '#4a6fa5'), area(disc(60, 64, 8), '#1c2f4d'), area(disc(54, 57, 3.6), '#ffffff', .85), area(slab(84, 43, 10, 6, 2), '#ffe27a'), area(slab(26, 34, 12, 5, 2), '#e2574c')]],
+  book: ['#d3e3fb', () => [ground(92, 38), area('M30 34q0-6 6-6h50v52H36q-6 0-6 6z', '#3f6fb5'), area('M30 86q0-6 6-6h50v12H36q-6 0-6-6z', '#fffaf0'), ink('M38 86h46', '#d8d0be', 2), ink('M86 92H36q-6 0-6-6', '#2d538c', 3), area(slab(46, 40, 30, 14, 2), '#fff6e6'), ink('M51 47h20', '#3f6fb5', 2.6), area('M68 80h9v18l-4.5-4l-4.5 4z', '#e2574c')]],
+  bag: ['#fbe3b4', () => [ground(97, 34), ink('M47 38V28q0-9 13-9t13 9v10', '#6b4a2f', 5), area('M32 52q0-20 28-20t28 20v36q0 8-8 8H40q-8 0-8-8z', '#c9742c'), area('M76 37q12 4 12 15v36q0 8-8 8h-8q6-3 6-12z', '#a85d20'), area('M32 54q28 16 56 0v7q-28 16-56 0z', '#8c4c1a'), area(slab(42, 70, 36, 20, 5), '#dd8c3d'), ink('M42 77h36', '#8c4c1a', 2), area(slab(55, 60, 10, 11, 2), '#ffe27a')]],
+  gift: ['#ffd9e2', () => [ground(94, 38), ink('M60 42q-18-2-18-12q2-10 12-4q6 5 6 16q0-11 6-16q10-6 12 4q0 10-18 12', '#e8b339', 5), area(slab(26, 42, 68, 16, 3), '#e2574c'), area('M31 58h58v32q0 4-4 4H35q-4 0-4-4z', '#d0483e'), area('M54 42h12v52H54z', '#ffe27a'), area('M31 58h58v5H31z', '#17181b', .15)]],
+  star: ['#d5cff7', () => { const at = (R) => 'M' + Array.from({ length: 10 }, (_, i) => { const q = -Math.PI / 2 + i * Math.PI / 5, k = i % 2 ? R * .48 : R; return `${(60 + k * Math.cos(q)).toFixed(1)} ${(61 + k * Math.sin(q)).toFixed(1)}` }).join('L') + 'z'; return [ground(98, 28), ink(at(32), '#e8a92f', 9), area(at(33), '#ffcf4a'), ink('M50 48q4-6 9-8', '#fff3c4', 4), area(disc(24, 34, 3), '#ffffff'), area(disc(98, 44, 2.4), '#ffffff')] }]
+}
+
 // ---- src/panel/share/goods.js
 // ============================================================================
 //  等价物插画：日常物件（车船飞机在 rides.js）。120×120，圆底 + 一样东西
@@ -2270,10 +2491,10 @@ const THINGS = {
   ]]
 }
 
-const GOOD_ART = { ...THINGS, ...RIDES }
+const GOOD_ART = { ...THINGS, ...RIDES, ...GENERIC }
 // [底色, 画法, 缩放]：长的东西缩一点，不伸出圆外
 function goodArt(key) {
-  const [paper, draw, k = 1] = GOOD_ART[key]
+  const [paper, draw, k = 1] = GOOD_ART[key] || GOOD_ART.gift // 勋章里存着的旧图可能已经没有了
   return area(disc(60, 60, 56), paper) + (k === 1 ? draw().join('') : shrink(k, 60, 64, draw()))
 }
 
@@ -2338,7 +2559,7 @@ const careArt = (id) => CARE_ART[id].draw().join('')
 //  分享图：540×675 的 SVG，预览和导出是同一张，导出时才写上名字
 //    1     24 小时表盘       7     七个杯子
 //    30    月历气泡          year  夜空年历
-//  图上只有用量、费用和自己写的名字，没有网址、设备、项目、会话
+//  图上只有用量、费用、等价物（各有开关）和自己写的名字，没有网址、设备、项目、会话
 // ============================================================================
 
 const CARD = { w: 540, h: 675 }
@@ -2347,7 +2568,7 @@ const HOT = '#e2574c'
 const FONT = "Inter, -apple-system, 'PingFang SC', 'Segoe UI', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif"
 const SKIN = {
   1: { bg: '#c9cffb', fg: '#17181b', line: 'rgba(23,24,27,.22)' }, 7: { bg: '#ffe0c2', fg: '#17181b', line: 'rgba(23,24,27,.22)' },
-  30: { bg: '#cdeedd', fg: '#17181b', line: 'rgba(23,24,27,.22)' }, year: { bg: '#1d1b42', fg: '#ffffff', line: '#4a4784' }
+  30: { bg: '#cdeedd', fg: '#17181b', line: 'rgba(23,24,27,.22)' }, year: { bg: '#1d1b42', fg: '#ffffff', line: '#4a4784', hot: '#ffb978' }
 }
 
 function text(x, y, size, weight, body, { anchor = 'start', fill = '', spacing = 0 } = {}) {
@@ -2356,7 +2577,31 @@ function text(x, y, size, weight, body, { anchor = 'start', fill = '', spacing =
 
 // 放不下就缩小字号（英文的等价物名字、自己写的名字都可能很长）。导出时量不到字宽，按字宽略往宽里估
 const fit = (size, room, em) => Math.min(size, Math.floor((room / em) * 10) / 10)
-const costLine = (y, body) => text(LEFT, y, fit(22.5, RIGHT - LEFT, [...body].reduce((n, c) => n + (c > '\u2e7f' ? 1.04 : 0.56), 0)), 600, body)
+const em = (s) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 1.04 : 0.56), 0)
+
+// ---- 底部那一条：左边等价物的图，右边话；不到一件时图外面画一圈进度。两样都不放就没有这一条，上面的图画大些 ----
+const [PIC, BAND] = [108, 464]
+function band(like, usd, skin) {
+  const x = LEFT + PIC + 20, room = RIGHT - x, w = L.share
+  const name = like.one[0].toUpperCase() + like.one.slice(1)
+  const [say, more] = like.kind === 'many' ? [like.text, ''] : [name, like.kind === 'part' ? w.soFar(partOf(like.r)) : w.notYet]
+  const top = usd ? w.both(fmtUsd(usd)) : w.goodsOnly(like.kind === 'many')
+  const pill = like.custom ? em(L.goods.own) * 12.5 + 14 : 0
+  const small = fit(16, room - (pill ? pill + 10 : 0), em(top))
+  const [y1, y2] = more ? [488, 522] : [500, 540]
+  return `<svg x="${LEFT - 4}" y="${BAND}" width="${PIC}" height="${PIC}" viewBox="0 0 120 120">${ringed(like, skin)}</svg>`
+    + text(x, y1, small, 400, top) + (pill ? tag(x + em(top) * small * (L.goods.shelf === 'en' ? 0.88 : 0.97) + 8, y1, pill, skin) : '')
+    + text(x, y2, fit(more ? 28 : 31, room, em(say)), 700, say) + (more ? text(x, 553, 22, 600, more) : '')
+}
+const tag = (x, y, w, skin) => `<rect x="${r2(x)}" y="${y - 16}" width="${r2(w)}" height="20" rx="10" fill="none" stroke="${skin.fg}" stroke-opacity=".45"/>` + text(r2(x + w / 2), y - 1.5, 12.5, 500, L.goods.own, { anchor: 'middle' })
+function ringed(like, skin) {
+  if (like.kind === 'many') return goodArt(like.art)
+  const len = 2 * Math.PI * 56
+  const circle = (color, more) => `<circle cx="60" cy="60" r="56" fill="none" stroke="${color}" stroke-width="6" ${more}/>`
+  return circle(skin.fg, 'stroke-opacity=".16"') + circle(skin.hot || HOT, `stroke-linecap="round" stroke-dasharray="${r2(len * Math.max(0.01, like.r))} ${r2(len)}" transform="rotate(-90 60 60)"`) + `<g transform="translate(9.6 9.6) scale(.84)">${goodArt(like.art)}</g>`
+}
+// 只放费用：同一条的位置，一行小字、一行数
+const costOnly = (usd) => text(LEFT, 500, 16, 400, L.share.costOnly) + text(LEFT, 543, 38, 700, fmtUsd(usd), { spacing: -1.2 })
 
 // 名字在右下角，左边是插件名，不能碰到它。名字可能全是大写，所以宽字母单独算
 const NAME_ROOM = 270
@@ -2364,7 +2609,7 @@ const wide = (c) => (c > '\u2e7f' ? 1.04 : /[WM@%mw]/.test(c) ? 1 : /[A-Z&]/.tes
 const nameSize = (name) => fit(21, NAME_ROOM, Math.max(1, [...name].reduce((n, c) => n + wide(c), 0)))
 
 // ---- 这个周期的数字 ----
-function shareData(R, keys, P, kind) {
+function shareData(R, keys, P, kind, S = {}) {
   const last = R.days.length - 1
   const to = kind === '1' && P.single ? P.to : last
   const year = Number(R.today.slice(0, 4))
@@ -2380,78 +2625,81 @@ function shareData(R, keys, P, kind) {
   const calm = list.slice(0, -1).reduce((a, i) => (at(i) < at(a) ? i : a), from) // 最后一天可能还没过完，不算最闲
   const work = list.filter((i) => at(i) > 0).length
   const first = tok.findIndex((x, i) => i >= span.from && x > 0)
-  return { kind, from, to, year, tok, at, list, hours, usd, best, calm, work, first, total: total(R, keys, span.from, to, 'tok'), rest: list.length - work, peak: hours.indexOf(Math.max(...hours)), like: worth(usd), today: to === last }
+  return { kind, from, to, year, tok, at, list, hours, usd, best, calm, work, first, total: total(R, keys, span.from, to, 'tok'), rest: list.length - work, peak: hours.indexOf(Math.max(...hours)), like: measure(usd, S, S.share?.like), today: to === last }
 }
 
 const dateAt = (R, i) => new Date(Date.parse(R.days[R.days.length - 1] + 'T00:00:00Z') + (i - R.days.length + 1) * 86400000).toISOString().slice(0, 10)
 
 // ---- 四种画法 ----
-function dial(d) {
-  const [cx, cy, k] = [270, 262, 1.5]
+// foot 是底部那一条；空的就把图往下铺满
+function dial(d, foot) {
+  const [cx, cy, k] = foot ? [270, 306, 1.22] : [270, 368, 1.6]
   const at = (r, deg) => { const a = (deg * Math.PI) / 180; return `${r2(cx + r * k * Math.sin(a))} ${r2(cy - r * k * Math.cos(a))}` }
   const max = Math.max(1, ...d.hours)
   const wedge = (v, h) => {
     if (!v) return ''
     const R = 46 + 66 * Math.sqrt(v / max), [a, b] = [h * 15 + 1.6, h * 15 + 13.4]
-    return area(`M${at(46, a)}L${at(R, a)}A${r2(R * k)} ${r2(R * k)} 0 0 1 ${at(R, b)}L${at(46, b)}A${46 * k} ${46 * k} 0 0 0 ${at(46, a)}z`, h === d.peak ? HOT : '#28306e')
+    return area(`M${at(46, a)}L${at(R, a)}A${r2(R * k)} ${r2(R * k)} 0 0 1 ${at(R, b)}L${at(46, b)}A${r2(46 * k)} ${r2(46 * k)} 0 0 0 ${at(46, a)}z`, h === d.peak ? HOT : '#28306e')
   }
-  const mark = (h, x, y) => text(x, y, 13.5, 400, String(h), { anchor: 'middle', fill: '#3a4180' })
-  return area(disc(cx, cy, 112 * k), '#dfe3ff') + area(disc(cx, cy, 46 * k), SKIN[1].bg) + d.hours.map(wedge).join('') + mark(0, cx, 213) + mark(6, 324, 267) + mark(12, cx, 322) + mark(18, 217, 267)
+  const mark = (h, x, y) => text(r2(cx + x * k), r2(cy + y * k + 5), 13.5, 400, String(h), { anchor: 'middle', fill: '#3a4180' })
+  return area(disc(cx, cy, r2(112 * k)), '#dfe3ff') + area(disc(cx, cy, r2(46 * k)), SKIN[1].bg) + d.hours.map(wedge).join('') + mark(0, 0, -35.5) + mark(6, 35.5, 0) + mark(12, 0, 35.5) + mark(18, -35.5, 0)
 }
 
-function drawDay(R, d, money) {
-  return text(LEFT, 52, 18.5, 500, dayWeek(R.days[d.to])) + (d.total ? text(RIGHT, 52, 18.5, 500, L.share.busiest(d.peak), { anchor: 'end' }) : '') + dial(d)
-    + text(LEFT - 2, 489, 58, 700, fmtTok(d.total), { spacing: -2.3 }) + text(LEFT, 514, 17, 400, L.token) + costLine(547, money)
+function drawDay(R, d, foot) {
+  return text(LEFT, 52, 18.5, 500, dayWeek(R.days[d.to])) + (d.total ? text(RIGHT, 52, 18.5, 500, L.share.busiest(d.peak), { anchor: 'end' }) : '') + dial(d, foot)
+    + text(LEFT - 3, 118, 60, 700, fmtTok(d.total), { spacing: -2.4 }) + text(LEFT, 146, 17, 400, L.token) + foot
 }
 
-function drawWeek(R, d, money) {
+function drawWeek(R, d, foot) {
   const max = Math.max(1, ...d.list.map(d.at))
-  const [w, step, top, h] = [60, 69.3, 218, 150]
+  const [w, step, top, h] = [60, 69.3, 218, foot ? 150 : 268]
   const cup = (i, j) => {
     const x = r2(LEFT + j * step), v = d.at(i), full = r2((h - 7) * (v / max))
     const fill = v ? `<clipPath id="cup${j}">${area(slab(x + 5, top - 2, w - 10, h - 3, 11), '#000')}</clipPath><g clip-path="url(#cup${j})">${area(slab(x + 5, r2(top + h - 5 - full), w - 10, full + 4, Math.min(3, full / 2)), v === max ? HOT : '#f0a04b')}</g>` : ''
     return fill + ink(`M${x + 1} ${top}v${h - 17}a16 16 0 0 0 16 16h${w - 34}a16 16 0 0 0 16 -16v${17 - h}`, '#6b3d22', 2.6)
-      + text(r2(x + w / 2), 394, 17, 600, L.week[weekday(dateAt(R, i))], { anchor: 'middle' }) + text(r2(x + w / 2), 420, 13, 400, v ? fmtTok(v) : L.share.rest, { anchor: 'middle' })
+      + text(r2(x + w / 2), top + h + 26, 17, 600, L.week[weekday(dateAt(R, i))], { anchor: 'middle' }) + text(r2(x + w / 2), top + h + 52, 13, 400, v ? fmtTok(v) : L.share.rest, { anchor: 'middle' })
   }
   return text(LEFT, 52, 18.5, 500, L.share.week(`${dayLabel(dateAt(R, d.from))} – ${dayLabel(dateAt(R, d.to))}`)) + text(LEFT - 3, 122, 69, 700, fmtTok(d.total), { spacing: -2.8 }) + text(LEFT, 154, 17, 400, L.token)
-    + d.list.map(cup).join('') + costLine(505, money)
+    + d.list.map(cup).join('') + foot
 }
 
-function drawMonth(R, d, money) {
+function drawMonth(R, d, foot) {
   const max = Math.max(1, ...d.list.map(d.at))
   const lead = (weekday(dateAt(R, d.from)) + 6) % 7
-  const row = lead + d.list.length > 35 ? 52 : 61 // 有时要排六行
+  const six = lead + d.list.length > 35 // 有时要排六行
+  const row = foot ? (six ? 52 : 61) : six ? 69 : 82, most = Math.min(row, 64) / 2 - 9.5
   const bubble = (i, j) => {
-    const n = j + lead, x = r2(LEFT + 47 + (n % 7) * 63.6), y = 184 + Math.floor(n / 7) * row, size = Math.sqrt(d.at(i) / max)
-    return d.at(i) ? area(disc(x, y, r2(7.4 + (row / 2 - 9.5) * size)), size === 1 ? HOT : '#2d7a5c') : `<circle cx="${x}" cy="${y}" r="7.4" fill="none" stroke="#2d7a5c" stroke-width="2"/>`
+    const n = j + lead, x = r2(LEFT + 47 + (n % 7) * 63.6), y = (foot ? 174 : 188) + Math.floor(n / 7) * row, size = Math.sqrt(d.at(i) / max)
+    return d.at(i) ? area(disc(x, y, r2(7.4 + most * size)), size === 1 ? HOT : '#2d7a5c') : `<circle cx="${x}" cy="${y}" r="7.4" fill="none" stroke="#2d7a5c" stroke-width="2"/>`
   }
   return text(LEFT, 64, 31.5, 700, L.share.worked(d.work)) + text(LEFT, 106, 31.5, 700, L.share.lived(d.rest), { fill: '#1f6b4e' })
-    + text(RIGHT, 80, 27, 700, fmtTok(d.total), { anchor: 'end' }) + text(RIGHT, 108, 17, 400, L.token, { anchor: 'end' }) + d.list.map(bubble).join('') + costLine(521, money)
+    + text(RIGHT, 80, 27, 700, fmtTok(d.total), { anchor: 'end' }) + text(RIGHT, 108, 17, 400, L.token, { anchor: 'end' }) + d.list.map(bubble).join('') + foot
 }
 
 // 记录从年中才开始时，只画有记录的这一段，格子大一些；至少画 MIN_WEEKS 周，再少格子就会盖住上下的字
 const MIN_WEEKS = 16
 const NIGHT = ['#2f2c60', '#4a4a92', '#7a6fd0', '#ffb978', '#ffe5a3']
-function drawYear(R, d, money) {
+function drawYear(R, d, foot) {
   const weeks = yearWeeks(R, d.year)
   const start = weeks.findIndex((w) => w.some((c) => c && c.i === d.first))
   const shown = weeks.slice(start > 20 ? Math.min(start, weeks.length - MIN_WEEKS) : 0)
   const step = (RIGHT - LEFT) / shown.length, gap = Math.min(4, step * 0.18), size = step - gap
-  const max = Math.max(1, ...d.list.map(d.at))
-  const cell = (c, x, y) => (c ? area(slab(r2(LEFT + x * step), r2(300 - 3.5 * step + y * step), r2(size), r2(size), r2(Math.min(2.5, size / 4))), c.i < 0 ? '#262350' : NIGHT[level(d.at(c.i), max)]) : '')
+  const max = Math.max(1, ...d.list.map(d.at)), mid = foot ? 300 : 360
+  const cell = (c, x, y) => (c ? area(slab(r2(LEFT + x * step), r2(mid - 3.5 * step + y * step), r2(size), r2(size), r2(Math.min(2.5, size / 4))), c.i < 0 ? '#262350' : NIGHT[level(d.at(c.i), max)]) : '')
   const facts = d.total ? `${L.share.worked(d.work)} · ${L.share.best(dayLabel(R.days[d.best]))}` : ''
   return text(LEFT, 52, 18.5, 500, L.share.mine(d.year)) + text(LEFT - 3, 133, 79, 700, fmtTok(d.total), { spacing: -3.2 }) + text(LEFT, 165, 17, 400, L.token)
-    + shown.map((w, x) => w.map((c, y) => cell(c, x, y)).join('')).join('') + text(LEFT, 452, 18.5, 600, facts) + costLine(490, money)
+    + shown.map((w, x) => w.map((c, y) => cell(c, x, y)).join('')).join('') + text(LEFT, foot ? 436 : 548, 18.5, 600, facts) + foot
 }
 
 const DRAW = { 1: drawDay, 7: drawWeek, 30: drawMonth, year: drawYear }
 
-function cardSvg(R, d, { cost, name = '' }) {
+function cardSvg(R, d, { cost, goods, name = '' }) {
   const skin = SKIN[d.kind]
-  const money = cost && d.usd ? L.share.money(fmtUsd(d.usd), d.like.text) : ''
+  const usd = cost ? d.usd : 0
+  const strip = goods && d.usd ? band(d.like, usd, skin) : usd ? costOnly(usd) : ''
   const foot = `<path d="M${LEFT} 586H${RIGHT}" stroke="${skin.line}" stroke-width="1.3"/>` + text(LEFT, 616, 16, 600, 'Multi-Machine Usage') + text(LEFT, 638, 14, 400, L.share.plugin)
     + (name ? text(RIGHT, 630, nameSize(name), 600, name, { anchor: 'end' }) : '')
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${CARD.w} ${CARD.h}" width="${CARD.w}" height="${CARD.h}" font-family="${FONT}" fill="${skin.fg}"><rect width="${CARD.w}" height="${CARD.h}" fill="${skin.bg}"/>${DRAW[d.kind](R, d, money)}${foot}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${CARD.w} ${CARD.h}" width="${CARD.w}" height="${CARD.h}" font-family="${FONT}" fill="${skin.fg}"><rect width="${CARD.w}" height="${CARD.h}" fill="${skin.bg}"/>${DRAW[d.kind](R, d, strip)}${foot}</svg>`
 }
 
 // ---- src/panel/views/frame.js
@@ -2521,7 +2769,7 @@ const errorText = (e) => esc(L.errors[e] || e || '')
 
 // ---- src/panel/share/dialog.js
 // ============================================================================
-//  分享弹层：周期 → 图 → 费用开关 → 发到 X 的文字 → 分享 / 保存
+//  分享弹层：周期 → 图 → 费用、等价物两个开关 → 换等价物 → 发到 X 的文字 → 分享 / 保存
 //  文字按 X 的算法数长度：中文算 2，链接固定 23，上限 280
 // ============================================================================
 
@@ -2540,21 +2788,20 @@ const xLeft = (text) => X_MAX - xLen(text)
 
 // 打开时按当前看的范围选周期：看着「全部」就给今年
 const kindFor = (S) => ({ 7: '7', 30: '30', all: 'year' })[S.range] || '1'
-// 每次打开、每次换周期，都随机从一句开始
+// 每次打开、每次换周期，都随机从一句开始。两个开关是记住的；like 是这次单独换的等价物，关掉就忘
 const LINES = 6
-const newShare = (S, kind = kindFor(S)) => ({ cost: true, ...S.share, kind, line: Math.floor(Math.random() * LINES), text: null, sent: null, busy: false })
+const newShare = (S, kind = kindFor(S)) => ({ cost: true, goods: true, ...S.shareShow, ...S.share, kind, line: Math.floor(Math.random() * LINES), text: null, sent: null, busy: false })
 
 // ---- 挑哪一句 ----
 // 一个 Token 都没用的时候，只有这几句还说得通
 const QUIET = { 1: 5, 7: 2, 30: 0, year: 3 }
 
 // 这个周期的 6 句，现在不合适的那几句是空字符串；位置不变，开关费用时不会跳到别的句子
-function linesOf(R, d, { cost }) {
-  const priced = cost && d.usd > 0
-  const goods = priced && !d.like.under ? L.goods(d.like.count, d.like.i) : ''
+function linesOf(R, d, { cost, goods }) {
+  const usd = cost && d.usd > 0 ? fmtUsd(d.usd) : '', like = goods && d.usd > 0 ? d.like : null
   const week = (i) => weekday(dateAt(R, i))
   const p = {
-    day: d.today ? '' : dayLabel(R.days[d.to]), tok: fmtTok(d.total), usd: priced ? fmtUsd(d.usd) : '', worth: goods ? L.share.worth(goods) : L.underGoods, goods,
+    day: d.today ? '' : dayLabel(R.days[d.to]), tok: fmtTok(d.total), usd, worth: like ? L.share.worth(like, !usd) : '', goods: like && like.kind !== 'tiny' ? L.share.went(like) : '',
     peak: d.peak, hot: week(d.best), calm: d.at(d.calm) < d.at(d.best) ? week(d.calm) : -1, work: d.work, rest: d.rest, best: dayLabel(R.days[d.best]), year: d.year
   }
   return L.share.lines[d.kind].map((say, i) => (d.total || i === QUIET[d.kind] ? say(p) : ''))
@@ -2576,16 +2823,29 @@ const nextLine = (R, d, share) => ({ ...share, line: lineAt(linesOf(R, d, share)
 
 const leftText = (text) => L.share.left(xLeft(text))
 
+// ---- 这张图用哪个等价物：默认跟概览，单独换只管这一次；不到 1% 时提一句，点了才换 ----
+function likeRow(d, S, span) {
+  const h = S.share, w = L.share, own = h.like !== undefined
+  const art = (key) => picture('0 0 120 120', goodArt(key))
+  const best = measure(d.usd, S, null)
+  const cell = (key, x, name, on) => `<button data-act="shareLike" data-v="${esc(key)}" aria-pressed="${on}" class="${on ? 'on' : ''}">${art(x)}<span>${esc(name)}</span></button>`
+  const grid = () => `<div class="like-grid">${cell('', measure(d.usd, S).art, w.follow, !own)}${goodsList(S).filter((g) => !g.hidden).map((g) => cell(g.key, g.art, g.name, own && h.like === g.key)).join('')}</div>`
+  return `<div class="like" data-key="like"><div class="like-row">${art(d.like.art)}<div><span class="mut">${w.like} · ${own ? w.once : w.follow}</span><b>${esc(d.like.text)}</b></div><button class="more" data-act="shareLikeOpen" aria-expanded="${!!h.likeOpen}">${h.likeOpen ? w.fold : w.change}</button></div>
+    ${d.like.kind === 'tiny' && best.key !== d.like.key ? `<div class="like-far"><span>${esc(w.far(span, d.like.one))}</span><button class="btn" data-act="shareLike" data-v="${esc(best.key)}">${esc(w.swap(best.name))}</button></div>` : ''}
+    ${h.likeOpen ? grid() : own ? `<button class="more" data-act="shareLike" data-v="">${w.undo}</button>` : ''}${h.cost ? '' : `<div class="mut small">${w.hint}</div>`}</div>`
+}
+
 function shareDialog(R, S, keys, P) {
   const h = S.share
-  const d = shareData(R, keys, P, h.kind)
+  const d = shareData(R, keys, P, h.kind, S)
   const text = h.text ?? shareText(R, d, h)
   const names = KINDS.map((k) => [k, k === '1' && !d.today && h.kind === '1' ? dayLabel(R.days[d.to]) : L.share.kinds[k]])
   return `<div class="veil" data-key="share" data-act="shareVeil"><div class="sheet rise" role="dialog" aria-modal="true" aria-label="${L.share.title}">
     <div class="row-b"><span class="title">${L.share.title}</span><button class="icon" data-act="shareClose" aria-label="${L.close}">${CROSS}</button></div>
     ${seg(names, h.kind, 'shareKind')}
-    <div class="card${h.kind === 'year' ? ' night' : ''}" data-key="card-${h.kind}">${cardSvg(R, d, { cost: h.cost })}<input id="sharename" style="font-size:${nameFont(S.shareName)}" data-input="shareName" value="${esc(S.shareName)}" maxlength="${NAME_MAX}" placeholder="${L.share.namePlaceholder}" aria-label="${L.share.name}" title="${L.share.name}" spellcheck="false" autocomplete="off"></div>
-    <div class="show"><span class="mut">${L.share.show}</span><label><input type="checkbox" data-act="shareCost" ${h.cost ? 'checked' : ''}> ${L.cost}</label></div>
+    <div class="card${h.kind === 'year' ? ' night' : ''}" data-key="card-${h.kind}">${cardSvg(R, d, { cost: h.cost, goods: h.goods })}<input id="sharename" style="font-size:${nameFont(S.shareName)}" data-input="shareName" value="${esc(S.shareName)}" maxlength="${NAME_MAX}" placeholder="${L.share.namePlaceholder}" aria-label="${L.share.name}" title="${L.share.name}" spellcheck="false" autocomplete="off"></div>
+    <div class="show"><span class="mut">${L.share.show}</span><label><input type="checkbox" data-act="shareCost" ${h.cost ? 'checked' : ''}> ${L.cost}</label><label><input type="checkbox" data-act="shareGoods" ${h.goods ? 'checked' : ''}> ${L.share.like}</label></div>
+    ${h.goods && d.usd > 0 ? likeRow(d, S, names.find(([k]) => k === h.kind)[1]) : ''}
     <div class="group"><div class="row-b"><label class="mut" for="xtext">${L.share.text}</label>${d.total ? `<button class="more" data-act="shareLine">${L.share.another}</button>` : ''}</div>
       <textarea id="xtext" data-input="shareText" rows="7">${esc(text)}</textarea><span id="xleft" class="num mut${xLeft(text) < 0 ? ' warn' : ''}">${leftText(text)}</span></div>
     <div class="send"><button class="x" data-act="shareX" ${h.busy || xLeft(text) < 0 ? 'disabled' : ''}>${h.busy ? L.share.busy : L.share.toX}</button><button class="save" data-act="shareSave" ${h.busy ? 'disabled' : ''}>${L.share.save}</button></div>
@@ -2632,11 +2892,11 @@ async function copy(request, buffer) {
   return res.copied === true
 }
 
-const imageOf = (R, S, keys, P) => png(cardSvg(R, shareData(R, keys, P, S.share.kind), { cost: S.share.cost, name: S.shareName.trim() }))
+const imageOf = (R, S, keys, P) => png(cardSvg(R, shareData(R, keys, P, S.share.kind, S), { cost: S.share.cost, goods: S.share.goods, name: S.shareName.trim() }))
 const pasteKey = () => (/Mac/.test(navigator.platform) ? '⌘V' : 'Ctrl+V')
 
 async function sendToX({ R, S, keys, P, host, request }) {
-  const text = S.share.text ?? shareText(R, shareData(R, keys, P, S.share.kind), S.share)
+  const text = S.share.text ?? shareText(R, shareData(R, keys, P, S.share.kind, S), S.share)
   const copied = await imageOf(R, S, keys, P).then((b) => copy(request, b)).catch(() => false)
   const opened = await Promise.resolve().then(() => host.shell.openExternal(INTENT + encodeURIComponent(text))).then((r) => r.opened === true, () => false)
   const say = copied ? (opened ? L.share.copied(pasteKey()) : L.share.copiedOnly) : opened ? L.share.openedOnly : L.share.failed
@@ -2721,6 +2981,89 @@ function calendar(R, S, P, keys) {
     <div class="cal-grid">${cells.join('')}</div><div class="foot">${L.calFoot}</div></div>`
 }
 
+// ---- src/panel/views/goods.js
+// ============================================================================
+//  等价物：概览里的入口、概览顶上的消息、等价物页
+//  上半页说「用什么衡量」（跟着选的时间走），下半页是勋章（只看累计）；加东西的表单夹在中间
+// ============================================================================
+
+const art = (key) => picture('0 0 120 120', goodArt(key))
+const stroke = (size, w, body) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
+const PIN = stroke(11, 2.4, '<path d="M9 3h6l-1 7 4 4H6l4-4zM12 14v7"/>')
+const TICK = stroke(10, 4, '<path d="M5 13l5 5L20 7"/>')
+const GO = stroke(9, 3, '<path d="M9 5l7 7-7 7"/>')
+const RAYS = `<svg class="rays" viewBox="0 0 120 120" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<path d="M60 3v9" stroke="${['#f0a04b', '#e2574c', '#8fb8ff'][i % 3]}" stroke-width="4" stroke-linecap="round" transform="rotate(${i * 30} 60 60)"/>`).join('')}</svg>`
+
+// ---- 概览里的那一块：整块能点 ----
+function goodsEntry(S, usd) {
+  const m = measure(usd, S)
+  return `<button class="worth goods-go" data-act="goodsOpen">${art(m.art)}<div><span class="mut">${L.worthCap}</span><b>${esc(m.text)}</b></div><span class="goods-tag${m.pinned ? ' on' : ''}">${m.pinned ? PIN + L.goods.pinned : L.goods.auto}${GO}</span></button>`
+}
+
+// ---- 概览顶上的消息：新拿下的只说最贵的那件；更新后第一次只说总数 ----
+const NEWS_ACTIONS = () => `<div class="actions"><button class="btn primary" data-act="goodsOpen">${L.goods.look}</button><button class="btn" data-act="goodsSeen">${L.goods.ok}</button></div>`
+function goodsNews(S) {
+  if (!S.goods?.set) return ''
+  const t = tally(S)
+  if (S.goods.intro) {
+    return `<div class="news" data-key="goods-intro"><b>${L.goods.intro}</b><span>${L.goods.introSub(t.got.length)}</span>${t.got.length ? `<div class="goods-row">${t.got.map((g) => art(g.art)).join('')}</div>` : ''}${NEWS_ACTIONS()}</div>`
+  }
+  const fresh = new Set(S.goods.fresh?.[L.goods.shelf])
+  const g = t.got.findLast((x) => fresh.has(x.key) && x.one)
+  if (!g) return ''
+  return `<div class="news goods-won" data-key="goods-${esc(g.key)}"><div class="medal">${RAYS}${art(g.art)}</div><div><b>${esc(L.goods.won(g.one))}</b><span>${L.goods.wonSub(t.got.length)}</span>${NEWS_ACTIONS()}</div></div>`
+}
+
+// ---- 等价物页 ----
+const dayText = (day, R) => (day.slice(0, 4) === R.today.slice(0, 4) ? dayLabel(day) : L.goods.inYear(day.slice(0, 4), dayLabel(day)))
+
+function tile(g, R, S, top) {
+  const w = L.goods, cur = choice(S).pin === g.key, edit = S.arrange
+  const when = g.badge && (g.badge.sure ? dayText(g.badge.day, R) : w.by(dayText(g.badge.day, R)))
+  const sub = edit && !g.gone ? (g.custom ? `✎ ${w.edit}` : g.hidden ? w.show : w.hide) : when || cash(g.price)
+  const tag = edit ? (g.custom ? w.own : '') : cur ? w.using : (S.goodsFresh || []).includes(g.key) ? w.fresh : g.custom ? w.own : ''
+  const tone = edit ? '' : cur ? 'use' : tag === w.fresh ? 'fresh' : ''
+  const times = !edit && g.badge && g.key === top && g.r >= 2 ? `<em class="times">×${Math.floor(g.r).toLocaleString('en-US')}</em>` : ''
+  const act = g.gone ? 'disabled' : `data-act="${!edit ? 'goodsPick' : g.custom ? 'goodsEdit' : 'goodsHide'}" data-v="${esc(g.key)}" aria-pressed="${edit ? g.hidden : cur}"`
+  return `<button class="ware${g.badge ? ' got' : ''}${cur ? ' cur' : ''}${g.hidden ? ' off' : ''}" data-key="good:${esc(g.key)}" ${act}><span class="art">${art(g.art)}${g.badge ? `<i class="tick">${TICK}</i>` : ''}${times}</span>${tag ? `<em class="${tone}">${tag}</em>` : ''}<b>${esc(g.name)}</b><span class="mut num">${sub}</span></button>`
+}
+
+const goal = (g, name, note) => `<div class="goal">${art(g.art)}<div><div class="row-b"><b class="cut">${esc(name)}</b><b class="num">${partOf(g.r)}</b></div><div class="track"><div class="fill" style="width:${Math.min(100, Math.max(1, g.r * 100)).toFixed(1)}%"></div></div><div class="row-b mut num"><span>${note}</span><span>${L.goods.left(cash(Math.max(0, g.left)))}</span></div></div></div>`
+
+function form(S, usd, cap) {
+  const w = L.goods, f = S.goodsForm
+  if (!f) return ''
+  const { item, bad } = cleanItem(f)
+  const field = (k, more) => `<label class="f-${k}"><span>${w.field[k]}</span><input id="good-${k}" data-field="${k}" data-input="goodsField" value="${esc(f[k])}" autocomplete="off" spellcheck="false"${f.tried && bad.includes(k) ? ' aria-invalid="true"' : ''} ${more}></label>`
+  const show = measure(usd, { goods: { set: { [w.shelf]: { own: [{ ...item, id: 'own-x', name: item.name || '…', price: item.price || 1 }], hide: {} } } } }, 'own-x')
+  return `<section class="goods-form" data-key="form"><h2>${f.id ? w.editTitle : w.addTitle}</h2><div class="mut">${f.id ? w.repriced : w.formSub}</div>
+    <div class="fields">${field('name', `maxlength="${LIMIT.name}"`)}${field('price', 'inputmode="decimal" maxlength="14"')}${w.unit ? field('unit', `maxlength="${LIMIT.unit}"`) : ''}</div>
+    ${f.tried && bad.length ? `<div class="warn small" role="alert">${bad.map((k) => w.bad[k]).join(L.goods.shelf === 'zh' ? '，' : ', ')}</div>` : ''}
+    <div class="group"><span class="mut">${w.icon}</span><div class="goods-icons">${ICONS.map((k) => `<button data-act="goodsIcon" data-v="${k}" aria-pressed="${f.art === k}" class="${f.art === k ? 'on' : ''}" aria-label="${w.icons[k]}" title="${w.icons[k]}">${art(k)}</button>`).join('')}</div></div>
+    <div class="group"><span class="mut">${w.preview}</span><div class="worth">${art(f.art)}<div><span class="mut">${cap}</span><b>${item.price ? esc(show.text) : '…'}</b></div></div></div>
+    <div class="actions"><button class="btn primary" data-act="goodsSave">${L.save}</button><button class="btn" data-act="goodsCancel">${L.cancel}</button>${f.id ? `<button class="btn" data-act="goodsRemove">${w.remove}</button>` : ''}</div></section>`
+}
+
+function goodsView(R, S, span) {
+  const w = L.goods, P = period(R, S), usd = total(R, comboKeys(R, S), P.from, P.to, 'usd')
+  const m = measure(usd, S), t = tally(S), set = choice(S), cap = w.cap(span)
+  const list = (S.arrange ? t.list : t.open).filter((g) => !g.badge), got = S.arrange ? t.list.filter((g) => g.badge) : t.got
+  const built = t.open.filter((g) => !g.custom), hidden = t.list.length - t.open.length
+  const mine = t.open.find((g) => g.key === set.pin && !g.badge && g.key !== t.next?.key)
+  const tiles = (gs) => gs.map((g) => tile(g, R, S, t.top)).join('')
+  const add = S.goodsForm ? '' : set.own.length >= LIMIT.own ? `<div class="mut">${w.full(LIMIT.own)}</div>` : `<button class="ware add" data-key="add" data-act="goodsAdd"><span class="art"><i>+</i></span><b>${w.add}</b><span class="mut">${w.own}</span></button>`
+  const lock = !S.goods?.set
+  return `<header class="top"><div class="back"><button class="icon" data-act="goodsBack" aria-label="${L.back}">‹</button><div><div class="title">${w.title}</div><div class="sub">${w.sub}</div></div></div><div class="tools"><button class="btn" data-act="goodsArrange" aria-pressed="${!!S.arrange}"${lock ? ' disabled' : ''}>${S.arrange ? w.done : w.arrange}</button></div></header>${linkFailure(S)}
+    ${lock || S.goodsError ? `<div class="foot note warn" role="alert">${lock ? w.unavailable : w.failed}</div>` : ''}
+    <section><div class="row-b"><h2>${w.how}</h2>${seg([['auto', w.auto], ['pick', w.pick]], m.pinned ? 'pick' : 'auto', 'goodsMode', { slide: true })}</div>
+      <div class="worth goods-big">${art(m.art)}<div><span class="mut">${cap}</span><b>${esc(m.text)}</b></div></div><div class="mut">${S.arrange ? w.arrangeSub : w.hint}</div></section>
+    <section><div><h2>${w.total}</h2>${t.from ? `<div class="mut num">${w.from(dayText(t.from, R), cash(t.paid), fmtUsd(t.paid / moneyRate()))}</div>` : ''}</div>
+      ${t.next ? goal(t.next, t.next.nth ? w.nth(t.next.nth, t.next.one) : t.next.name, w.next) : ''}${mine ? goal({ ...mine, left: mine.price - t.paid }, mine.name, w.yours) : ''}</section>
+    ${form(S, usd, cap)}<section class="goods-list">${t.ready ? `<h2>${w.got(built.filter((g) => g.badge).length, built.length)}</h2>${got.length ? `<div class="goods-grid">${tiles(got)}</div>` : `<div class="mut">${w.zero}</div>`}` : `<div class="mut">${L.loading}</div>`}
+      ${list.length ? `<h2>${w.ahead(list.length)}</h2>` : ''}<div class="goods-grid">${tiles(list)}${lock ? '' : add}</div>
+      <div class="foot">${t.from ? w.rules(dayText(t.from, R)) : ''}${hidden && !S.arrange ? `<div>${w.hidden(hidden)}</div>` : ''}</div></section>`
+}
+
 // ---- src/panel/views/overview.js
 // ============================================================================
 //  概览：结论 + 两个数 + 设备 + 相当于什么 + 关怀 → Token 构成 → 趋势 → 模型
@@ -2755,13 +3098,12 @@ function summary(R, S, keys, P, note) {
   const usd = total(R, keys, P.from, P.to, 'usd')
   const rows = ms.map((m) => ({ m, tok: byMachine(R, keys, m.id, P.from, P.to, 'tok'), usd: byMachine(R, keys, m.id, P.from, P.to, 'usd') }))
   const base = baseline(R, keys, P)
-  const like = worth(usd)
   const top = topProject(R, keys, P)
   return `<section class="roomy-gap"><div class="lead"><div class="mut">${periodTitle(R, P)}</div><div class="say">${headline(R, keys, P)}</div>${top ? `<div class="soft">${esc(top)}</div>` : ''}</div>
     <div class="two"><div>${big(tok, fmtTok, 'tok')}<span class="mut">${L.token}</span></div><div>${big(usd, fmtUsd, 'usd')}<span class="mut">${L.listPrice}</span></div></div>
     ${base ? `<div class="mut num">${L.base({ who: P.who, n: P.len, time: hm(R.generatedAt) }, fmtTok(base))}</div>` : ''}
     <div class="list" data-key="machines"><div class="split">${rows.filter((r) => r.tok).map((r) => `<div style="flex-grow:${r.tok};background:${r.m.color}"></div>`).join('')}</div>${rows.map((r) => machineRow(r.m, r.tok, r.usd, tok, S.reading)).join('')}</div>
-    ${usd ? `<div class="worth">${picture('0 0 120 120', goodArt(like.art))}<div><span class="mut">${L.worthCap}</span><b>${like.text}</b></div></div>` : ''}
+    ${usd ? goodsEntry(S, usd) : ''}
     ${note ? careCard(note) : ''}</section>`
 }
 
@@ -3354,7 +3696,8 @@ function lostNote(R, S) {
     .map(([id, x]) => `<div class="warn">${esc(m.name)} · ${L[LOST[x.lost.why] || 'lostBroken'](esc(known.get(id)), x.lost.n)}</div>`)).join('')
 }
 
-const newsBlock = (S) => (S.alerts && S.alerts.news ? `<div class="news" data-key="news"><b>${L.news.title}</b><span>${L.news.body(quotaModeOf(S.quotaMode))}</span><div class="actions"><button class="btn primary" data-act="newsOk">${L.news.ok}</button><button class="btn" data-act="newsSettings">${L.news.settings}</button></div></div>` : '')
+const newsBlock = (S) => (S.alerts && S.alerts.news ? `<div class="news" data-key="news"><b>${L.news.title}</b><span>${L.news.body(quotaModeOf(S.quotaMode))}</span><div class="actions"><button class="btn primary" data-act="newsOk">${L.news.ok}</button><button class="btn" data-act="newsSettings">${L.news.settings}</button></div></div>` : goodsNews(S))
+const goodsPage = (R, S) => goodsView(R, S, spanName(R, period(R, S)))
 const topBar = (R, S) => header(R, S) + tabBar(S) + linkFailure(S)
 
 function mainView(R, S) {
@@ -3385,7 +3728,8 @@ const S = {
   editing: null, priceDiff: null, priceStatus: null,
   reading: false, about: {}, update: null, linkFailed: '', // reading：插件刚启动，这一轮还没读完
   alerts: { ...alertOf(), news: false }, alertTest: null, alertError: false,
-  care: true, share: null, shareName: '', // share 不为空就是分享弹层开着
+  care: true, share: null, shareName: '', shareShow: shareShowOf(), // share 不为空就是分享弹层开着；shareShow 是记住的两个开关
+  goods: null, goodsError: false, goodsFresh: [], goodsForm: null, arrange: false, // 等价物：worker 给的那份，和等价物页自己的状态
   lang: 'auto' // auto 跟随 Orca；worker 存着正本（状态栏也要用），本地记一份免得打开时闪一下
 }
 let R = null
@@ -3394,6 +3738,7 @@ let loadSeq = 0
 let modeSeq = 0
 let modeWrite = null
 let slider = null
+let focusOn = '' // 画完以后光标放到哪：原来按的那个按钮已经不在了
 // 没存上就回到确实存下的那个；滑块自己滑回去
 const alertSaver = createSaver((v) => request('alerts.set', v), (saved) => {
   S.alerts = { ...S.alerts, ...saved }
@@ -3405,6 +3750,22 @@ function setAlert(change, wait) {
   S.alertError = false
   alertSaver.push(alertOf(S.alerts.at, S.alerts.last), wait)
 }
+
+// 等价物的设置：选哪一样、藏哪些、自己加的。整份存，没存上就回到确实存下的那份
+const goodsSaver = createSaver(async (set) => {
+  const res = await request('goods.set', { set })
+  if (!res.ok) throw new Error('not saved')
+  S.goods = { ...S.goods, ready: res.ready, got: res.got, fresh: res.fresh }
+  render()
+}, (set) => { S.goods = { ...S.goods, set }; S.goodsError = true; render() })
+function setGoods(change) {
+  if (!S.goods?.set) return
+  const shelf = L.goods.shelf
+  S.goods = { ...S.goods, set: { ...S.goods.set, [shelf]: { ...choice(S), ...change } } }
+  S.goodsError = false
+  goodsSaver.push(S.goods.set)
+}
+const blankItem = () => ({ name: '', price: '', unit: L.goods.unit, art: 'gift' })
 
 async function rawRequest(name, input) {
   if (host && host.plugin && host.plugin.request) return host.plugin.request(name, input || {}, { timeoutMs: 120000 })
@@ -3436,9 +3797,10 @@ function render() {
   useLang(lang)
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'
   resetTips()
-  paint(app, !R || !R.days.length ? `<div class="empty pad">${R ? L.nothing : L.loading}</div>` : S.view === 'settings' ? settingsView(R, S) : mainView(R, S))
+  paint(app, !R || !R.days.length ? `<div class="empty pad">${R ? L.nothing : L.loading}</div>` : S.view === 'settings' ? settingsView(R, S) : S.view === 'goods' ? goodsPage(R, S) : mainView(R, S))
   settle(app)
   tendSlider()
+  if (focusOn) { const el = app.querySelector?.(focusOn); focusOn = ''; if (el) el.focus() }
 }
 
 // 设置页的提醒滑块：新出现就接手，还在就把现在的设置告诉它，不在了就放手
@@ -3463,7 +3825,7 @@ function renderSync() {
 }
 
 async function load() {
-  const seq = syncSeq, id = ++loadSeq, mode = modeSeq, alertVersion = alertSaver.pending ? -1 : alertSaver.version
+  const seq = syncSeq, id = ++loadSeq, mode = modeSeq, alertVersion = alertSaver.pending ? -1 : alertSaver.version, goodsVersion = goodsSaver.pending ? -1 : goodsSaver.version
   const pendingMode = modeWrite
   try {
     const res = await request('usage.get', { locale: orcaLocale() })
@@ -3484,7 +3846,8 @@ async function load() {
       if (alertVersion === alertSaver.version && !alertSaver.pending) { const saved = alertOf(at, last); Object.assign(S.alerts, saved); alertSaver.confirm(saved) }
     }
     S.historyError = !!res.historyError
-    if (!S.share) S.shareName = res.shareName || ''
+    if (res.goods && goodsVersion === goodsSaver.version && !goodsSaver.pending) { S.goods = res.goods; goodsSaver.confirm(res.goods.set) }
+    if (!S.share) { S.shareName = res.shareName || ''; S.shareShow = shareShowOf(res.shareShow) }
     // 往返期间若已有更新的同步进度或手动刷新，别用旧快照把 syncing 覆写回去
     if (seq === syncSeq) {
       S.sync.syncing = res.syncing
@@ -3552,13 +3915,52 @@ const ACTIONS = {
   srcOpen: () => { S.srcOpen = !S.srcOpen },
   more: () => { S.more = !S.more },
   view: (v) => { S.view = v; S.editing = null; S.alertTest = null; S.alertError = false; if (v === 'settings') loadPriceStatus(); window.scrollTo(0, 0) },
+  // ---- 等价物 ----
+  goodsOpen: () => { S.goodsFresh = S.goods?.fresh?.[L.goods.shelf] || []; ACTIONS.goodsSeen(); ACTIONS.view('goods') },
+  goodsSeen: () => {
+    if (!S.goods || (!S.goods.intro && !Object.values(S.goods.fresh || {}).some((x) => x.length))) return
+    S.goods = { ...S.goods, intro: false, fresh: {} }
+    request('goods.seen').catch(() => {}) // 没记下的话，下次打开再说一遍，不要紧
+  },
+  goodsBack: () => { Object.assign(S, { arrange: false, goodsForm: null, goodsFresh: [], goodsError: false }); ACTIONS.view('main') },
+  // 点一样就固定，再点一下回到自动
+  goodsPick: (v) => setGoods({ pin: choice(S).pin === v ? null : v }),
+  goodsMode: (v) => {
+    const P = period(R, S)
+    setGoods({ pin: v === 'auto' ? null : choice(S).pin || measure(total(R, comboKeys(R, S), P.from, P.to, 'usd'), S).key })
+  },
+  goodsArrange: () => { S.arrange = !S.arrange; S.goodsForm = null },
+  goodsHide: (v) => {
+    const { hide: { [v]: was, ...rest }, pin } = choice(S)
+    setGoods({ hide: was ? rest : { ...rest, [v]: true }, pin: pin === v ? null : pin })
+  },
+  goodsAdd: () => { S.goodsForm = blankItem(); focusOn = '#good-name' },
+  goodsEdit: (v) => { S.goodsForm = { ...choice(S).own.find((x) => x.id === v) }; focusOn = '#good-name' },
+  goodsIcon: (v) => { S.goodsForm = { ...S.goodsForm, art: v } },
+  goodsCancel: () => { S.goodsForm = null },
+  goodsSave: () => {
+    const { item, bad } = cleanItem(S.goodsForm)
+    if (bad.length) { S.goodsForm = { ...S.goodsForm, tried: true }; focusOn = `#good-${bad[0]}`; return }
+    const own = choice(S).own
+    if (item.id) setGoods({ own: own.map((x) => (x.id === item.id ? item : x)) })
+    else setGoods({ own: [...own, { ...item, id: `own-${Date.now().toString(36)}` }] })
+    S.goodsForm = null
+  },
+  goodsRemove: () => {
+    const { id } = S.goodsForm, { own, pin } = choice(S)
+    setGoods({ own: own.filter((x) => x.id !== id), pin: pin === id ? null : pin })
+    S.goodsForm = null
+  },
   // ---- 分享 ----
   share: () => { S.share = newShare(S) },
   shareClose: () => { S.share = null },
   shareVeil: (v, el, ev) => { if (ev.target === el) S.share = null }, // 点到弹层外面
   shareKind: (v) => { S.share = newShare(S, v) },
-  shareCost: () => { S.share = { ...S.share, cost: !S.share.cost, text: null, sent: null } },
-  shareLine: () => { S.share = nextLine(R, shareData(R, comboKeys(R, S), period(R, S), S.share.kind), S.share) },
+  shareCost: () => showOnCard({ cost: !S.share.cost }),
+  shareGoods: () => showOnCard({ goods: !S.share.goods }),
+  shareLikeOpen: () => { S.share = { ...S.share, likeOpen: !S.share.likeOpen } },
+  shareLike: (v) => { S.share = { ...S.share, like: v || undefined, likeOpen: false, text: null, sent: null }; focusOn = '[data-act=shareLikeOpen]' },
+  shareLine: () => { S.share = nextLine(R, shareData(R, comboKeys(R, S), period(R, S), S.share.kind, S), S.share) },
   shareX: () => deliver(sendToX),
   shareSave: () => deliver(saveImage),
   refresh: () => {
@@ -3602,6 +4004,13 @@ const ACTIONS = {
   priceDiscard: () => { request('prices.discard'); S.priceDiff = null }
 }
 
+// 图上放什么，记住，下次打开还是这样
+function showOnCard(change) {
+  S.share = { ...S.share, ...change, text: null, sent: null }
+  S.shareShow = { cost: S.share.cost, goods: S.share.goods }
+  request('shareShow.set', S.shareShow).catch(() => {})
+}
+
 async function visit(url, shown = url) { S.linkFailed = (await openLink(host, url)) ? '' : shown }
 
 async function deliver(send) {
@@ -3615,6 +4024,7 @@ async function deliver(send) {
 let nameTimer = null
 const INPUTS = {
   shareName: (v, el) => { S.shareName = v; el.style.fontSize = nameFont(v); clearTimeout(nameTimer); nameTimer = setTimeout(() => request('shareName.set', { name: v }), 400) },
+  goodsField: (v, el) => { S.goodsForm = { ...S.goodsForm, [el.dataset.field]: v }; render() },
   shareText: (v) => {
     S.share.text = v
     const left = document.getElementById('xleft')
@@ -3624,7 +4034,10 @@ const INPUTS = {
   }
 }
 app.addEventListener('input', (ev) => { const fn = INPUTS[ev.target.dataset.input]; if (fn) fn(ev.target.value, ev.target) })
-app.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && S.share) { S.share = null; render() } })
+app.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && (S.share || S.goodsForm)) { if (S.share) S.share = null; else S.goodsForm = null; render() }
+  if (ev.key === 'Enter' && !ev.isComposing && ev.target.dataset?.input === 'goodsField') { ACTIONS.goodsSave(); render() } // 输入法选字的回车不算
+})
 
 app.addEventListener('click', async (ev) => {
   const el = ev.target.closest('[data-act]')

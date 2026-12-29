@@ -83,6 +83,7 @@ export function createHistory(store) {
 
   return {
     load,
+    get whole() { return ready && !broken.size }, // 每个月都读出来了
     // 合并一台设备的新摘要并落盘；写失败会抛出来，内存里仍是上一份
     async save(mid, summary) {
       await load()

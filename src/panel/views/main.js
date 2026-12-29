@@ -9,8 +9,9 @@ import { comboKeys, period } from '../core/model.js'
 import { shareDialog } from '../share/dialog.js'
 import { activityTab } from './activity.js'
 import { filterBar } from './filters.js'
+import { goodsNews, goodsView } from './goods.js'
 import { feedbackLink, header, linkFailure, tabBar, updateRow } from './frame.js'
-import { overviewTab } from './overview.js'
+import { overviewTab, spanName } from './overview.js'
 import { quotaTab } from './quota.js'
 
 // 有会话记录、但还不会读的工具：一台设备一行。设置里取消勾选的不再提
@@ -35,7 +36,8 @@ function lostNote(R, S) {
     .map(([id, x]) => `<div class="warn">${esc(m.name)} · ${L[LOST[x.lost.why] || 'lostBroken'](esc(known.get(id)), x.lost.n)}</div>`)).join('')
 }
 
-const newsBlock = (S) => (S.alerts && S.alerts.news ? `<div class="news" data-key="news"><b>${L.news.title}</b><span>${L.news.body(quotaModeOf(S.quotaMode))}</span><div class="actions"><button class="btn primary" data-act="newsOk">${L.news.ok}</button><button class="btn" data-act="newsSettings">${L.news.settings}</button></div></div>` : '')
+const newsBlock = (S) => (S.alerts && S.alerts.news ? `<div class="news" data-key="news"><b>${L.news.title}</b><span>${L.news.body(quotaModeOf(S.quotaMode))}</span><div class="actions"><button class="btn primary" data-act="newsOk">${L.news.ok}</button><button class="btn" data-act="newsSettings">${L.news.settings}</button></div></div>` : goodsNews(S))
+export const goodsPage = (R, S) => goodsView(R, S, spanName(R, period(R, S)))
 export const topBar = (R, S) => header(R, S) + tabBar(S) + linkFailure(S)
 
 export function mainView(R, S) {

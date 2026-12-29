@@ -5,12 +5,12 @@
 import { L } from '../../shared/i18n.js'
 import { dayLabel, dayWeek, esc, exactTok, exactUsd, fmtTok, fmtUsd, hm, pct, shortTok } from '../core/format.js'
 import { tip } from '../core/dom.js'
-import { baseline, care, headline, lastUse, topProject, worth } from '../core/insight.js'
+import { baseline, care, headline, lastUse, topProject } from '../core/insight.js'
 import { bucketSplit, buckets, byMachine, kindTotals, modelLabel, modelRows, rangeText, shownMachines, total, unpricedModels } from '../core/model.js'
 import { CARE_ART, careArt } from '../share/care.js'
-import { goodArt } from '../share/goods.js'
 import { picture } from '../share/shapes.js'
 import { deviceBar, deviceTips, errorText, headRow, REFRESH, seg } from './frame.js'
+import { goodsEntry } from './goods.js'
 
 const TOP_MODELS = 8
 const PLOT_H = 120
@@ -40,13 +40,12 @@ function summary(R, S, keys, P, note) {
   const usd = total(R, keys, P.from, P.to, 'usd')
   const rows = ms.map((m) => ({ m, tok: byMachine(R, keys, m.id, P.from, P.to, 'tok'), usd: byMachine(R, keys, m.id, P.from, P.to, 'usd') }))
   const base = baseline(R, keys, P)
-  const like = worth(usd)
   const top = topProject(R, keys, P)
   return `<section class="roomy-gap"><div class="lead"><div class="mut">${periodTitle(R, P)}</div><div class="say">${headline(R, keys, P)}</div>${top ? `<div class="soft">${esc(top)}</div>` : ''}</div>
     <div class="two"><div>${big(tok, fmtTok, 'tok')}<span class="mut">${L.token}</span></div><div>${big(usd, fmtUsd, 'usd')}<span class="mut">${L.listPrice}</span></div></div>
     ${base ? `<div class="mut num">${L.base({ who: P.who, n: P.len, time: hm(R.generatedAt) }, fmtTok(base))}</div>` : ''}
     <div class="list" data-key="machines"><div class="split">${rows.filter((r) => r.tok).map((r) => `<div style="flex-grow:${r.tok};background:${r.m.color}"></div>`).join('')}</div>${rows.map((r) => machineRow(r.m, r.tok, r.usd, tok, S.reading)).join('')}</div>
-    ${usd ? `<div class="worth">${picture('0 0 120 120', goodArt(like.art))}<div><span class="mut">${L.worthCap}</span><b>${like.text}</b></div></div>` : ''}
+    ${usd ? goodsEntry(S, usd) : ''}
     ${note ? careCard(note) : ''}</section>`
 }
 
