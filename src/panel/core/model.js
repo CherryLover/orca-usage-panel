@@ -26,10 +26,12 @@ export function comboKeys(R, S) {
   })
 }
 
-export const shownMachines = (R, S) => R.machines.filter((m) => m.included && !S.offDev[m.id])
+// 计入的设备；并到别的编号里的那个不单独算一台
+export const countedMachines = (R) => R.machines.filter((m) => m.included && !m.twin)
+export const shownMachines = (R, S) => countedMachines(R).filter((m) => !S.offDev[m.id])
 
 export function isFiltered(R, S) {
-  return R.machines.some((m) => m.included && S.offDev[m.id]) || R.providers.some((p) => p.included && S.offSrc[p.id])
+  return countedMachines(R).some((m) => S.offDev[m.id]) || R.providers.some((p) => p.included && S.offSrc[p.id])
 }
 
 export function period(R, S) {

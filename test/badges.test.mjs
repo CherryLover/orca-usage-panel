@@ -1,7 +1,7 @@
 // 等价物和勋章：拿到不收回、日期什么时候算准、两套清单各记各的、换编号不算两遍、自己加的东西要校验、存储读不出来不盖掉
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { choice, measure, tally } from '../src/panel/core/goods.js'
+import { measure, tally } from '../src/panel/core/goods.js'
 import { goodsNews, goodsView } from '../src/panel/views/goods.js'
 import { cleanGoods, cleanItem, CNY_PER_USD, GOODS_EN, GOODS_ZH, itemsOf, LIMIT, shareShowOf } from '../src/shared/goods.js'
 import { L, useLang } from '../src/shared/i18n.js'
@@ -65,8 +65,8 @@ test('拿到就不收回：设备没了、模型降价、累计变小、商品�
   assert.ok(t.got.some((g) => g.key === 'old-thing' && g.gone) && t.got.some((g) => g.key === 'sh-disney'))
 })
 
-test('两套清单各记各的：选择、隐藏、勋章互不影响', () => {
-  const set = cleanGoods({ zh: { pin: 'su7', hide: { bili: true } }, en: { pin: 'macbook-pro', hide: {} } })
+test('两套清单各记各的：选择、勋章互不影响', () => {
+  const set = cleanGoods({ zh: { pin: 'su7' }, en: { pin: 'macbook-pro' } })
   const S = { goods: { set, ready: true, sum: 100, from: D(1), got: { zh: { ipad: [D(3), true, 'iPad', 'tablet', 3799] }, en: {} } } }
   useLang('zh')
   assert.equal(measure(1e5, S).key, 'su7')
@@ -74,19 +74,15 @@ test('两套清单各记各的：选择、隐藏、勋章互不影响', () => {
   useLang('en')
   assert.equal(measure(1e5, S).key, 'macbook-pro')
   assert.deepEqual(tally(S).got, [])
-  assert.equal(choice(S).hide.bili, undefined)
   useLang('zh')
 })
 
-test('选的那件没了、藏起来了，回到自动；全藏了也有得显示', () => {
-  assert.equal(cleanGoods({ zh: { pin: 'su7', hide: { su7: true } } }).zh.pin, null)
+test('选的那件没了，回到自动；试用版存过的「隐藏」清掉，全部恢复显示', () => {
   assert.equal(cleanGoods({ zh: { pin: 'gone-product' } }).zh.pin, null)
   assert.equal(cleanGoods({ zh: { pin: 'own-1', own: [] } }).zh.pin, null)
+  assert.deepEqual(cleanGoods({ zh: { pin: 'su7', hide: { su7: true, bili: true } } }).zh, { pin: 'su7', own: [] })
   useLang('zh')
-  const hide = Object.fromEntries(GOODS_ZH.map(([key]) => [key, true]))
-  const S = { goods: { set: cleanGoods({ zh: { hide } }), ready: true, sum: 5, from: D(1), got: { zh: {}, en: {} } } }
-  assert.ok(measure(5, S).text)
-  assert.equal(tally(S).next, undefined)
+  assert.equal(tally({ goods: { set: cleanGoods({ zh: { hide: { bili: true } } }), ready: true, sum: 0, got: {} } }).list.length, GOODS_ZH.length)
 })
 
 test('自己加的：名字、价格都校验；坏的不存；不会被自动选中；用户写的字不当成 HTML', () => {
@@ -103,7 +99,7 @@ test('自己加的：名字、价格都校验；坏的不存；不会被自动�
   const S = { range: 'today', offDev: {}, offSrc: {}, goods: { set, ready: true, sum: 100, from: D(1), got: { zh: { 'own-a': [D(2), true, 'x', 'coffee', 10] }, en: {} }, fresh: { zh: ['own-a'] } } }
   const now = Date.parse(D(10) + 'T12:00:00Z')
   const R = buildReport({ machines: [{ id: 'local', kind: 'local', status: 'ok', summary: { machine: {}, orca: { catalog: {} }, providers: { claude: { status: 'ok' } }, sessions: [], cells: [cell(D(10), 50)] } }], price, tz: 'UTC', now })
-  for (const html of [goodsView(R, S, '今天'), goodsView(R, { ...S, arrange: true, goodsForm: { ...own[0], tried: true } }, '今天'), goodsNews(S)]) {
+  for (const html of [goodsView(R, S, '今天'), goodsView(R, { ...S, goodsForm: { ...own[0], tried: true } }, '今天'), goodsNews(S)]) {
     assert.doesNotMatch(html, /<img|<b><|undefined|NaN/)
     assert.match(html, /&lt;img src=x/)
   }
@@ -121,14 +117,11 @@ test('自己加的改了价格就重新算，删了就一起走；改名不影�
   assert.equal(round(book, D(11), m, NONE).got.zh['own-k'], undefined)
 })
 
-test('同一台机器配对了两次：同一批记录只算一份，哪怕一边旧记录少了、最后一小时还在涨', () => {
-  const full = [cell(D(1), 5, { h: 9 }), cell(D(1), 6, { h: 10 }), cell(D(1), 2, { h: 11 }), cell(D(2), 7)]
-  const later = [cell(D(1), 5, { h: 9 }), cell(D(1), 6, { h: 10 }), cell(D(1), 4, { h: 11 }), cell(D(2), 7)]
-  assert.equal(sumOf(ledger([dev('env:old', full), dev('env:new', later)], price)), 22)
-  assert.equal(sumOf(ledger([dev('env:old', full), dev('env:new', [cell(D(2), 7)])], price)), 20)
-  assert.equal(sumOf(ledger([dev('local', [cell(D(1), 5)]), dev('env:a', [cell(D(1), 6)])], price)), 11, '两台不同的机器照加')
-  assert.equal(sumOf(ledger([dev('local', full), dev('env:a', [cell(D(2), 3, { p: 'codex' })])], price, { 'm:local': true })), 3)
-  assert.equal(sumOf(ledger([dev('local', [...full, cell(D(2), 3, { p: 'codex' })])], price, { 'p:claude': true })), 3)
+test('累计：设备相加，没计入的设备和来源不算', () => {
+  assert.equal(sumOf(ledger([dev('local', [cell(D(1), 5)]), dev('env:a', [cell(D(1), 6)])], price)), 11)
+  const mixed = dev('local', [cell(D(1), 5), cell(D(2), 3, { p: 'codex' })])
+  assert.equal(sumOf(ledger([mixed, dev('env:a', [cell(D(2), 1)])], price, { 'm:local': true })), 1)
+  assert.equal(sumOf(ledger([mixed], price, { 'p:claude': true })), 3)
 })
 
 test('写法：不到一件写百分之几、往下取整；不到 1% 照实说；最贵的拿下后数第 2 件', () => {
@@ -194,11 +187,6 @@ test('移除设备再重新配对、换了编号：累计不算两遍；移除�
   w = boot(kv, { local: [cell(ago(5), 1)], envs: { b: mine.slice(1) } })
   await until(async () => Math.round((await w.get())?.sum) === 51)
   assert.deepEqual((await w.get()).got.zh['sh-disney'], first.got.zh['sh-disney'])
-  await w.stop()
-  // 两个编号同时都在（旧的已经连不上）：还是只算一份
-  w = boot(kv, { local: [cell(ago(5), 1)], envs: { a: null, b: mine } })
-  await until(() => kv.badges.devs.includes('env:b'))
-  await until(async () => Math.round((await w.get())?.sum) === 111)
   await w.stop()
 })
 

@@ -3,7 +3,7 @@
 // ============================================================================
 import { L } from '../../shared/i18n.js'
 import { dayLabel, dayWeek, esc, fmtTok, fmtUsd } from '../core/format.js'
-import { daily, level, total } from '../core/model.js'
+import { countedMachines, daily, level, total } from '../core/model.js'
 import { CAL, CROSS, seg } from './frame.js'
 
 function dayPicker(R, S, P) {
@@ -13,7 +13,7 @@ function dayPicker(R, S, P) {
 }
 
 function machineChips(R, S) {
-  return R.machines.filter((m) => m.included).map((m) => {
+  return countedMachines(R).map((m) => {
     const off = !!S.offDev[m.id]
     return `<button class="chip${off ? ' off' : ''}" data-act="dev" data-v="${esc(m.id)}" aria-pressed="${!off}" title="${L.chipTip}"><i style="background:${off ? 'var(--off)' : m.color}"></i>${esc(m.name)}</button>`
   }).join('')

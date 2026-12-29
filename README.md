@@ -28,7 +28,7 @@ And around them:
 
 - **Time and machine filters**: today (default), 7 days, 30 days, all time, or any single day. Click a machine or provider to exclude it. Overview and Activity both follow.
 - **Kind words**: a short note when you rested, stayed up late or worked a lot, one a day at most. Turn it off in settings.
-- **Equivalents**: click "That would buy" on the overview. Pin the thing you want to measure with, add your own with a price, and hide the ones you don't care about. When your all-time cost reaches the price of something, it lights up, and you never lose it. The amounts come from API list prices, not what you paid.
+- **Equivalents**: click "That would buy" on the overview. Pin the thing you want to measure with, or add your own with a price. When your all-time cost reaches the price of something, it lights up, and you never lose it. The amounts come from API list prices, not what you paid.
 - **Share**: a picture of today, 7 days, 30 days or the year. It shows usage, the cost and what it would buy (each has its own switch, and you can change the item just for that picture), and a name you can edit or clear. It never shows machines, projects or sessions. **Share on X** copies the picture and opens X with the text filled in, ending with `#VibeCoding` and a link to [the website](https://cherrylover.github.io/orca-usage-panel/); you paste the picture and post it yourself. You can also save the picture.
 - **Costs** are estimates from API list prices, not a bill.
 - **English and Chinese**: the panel follows Orca's language (Chinese in Chinese, English for everything else), or pick one in settings. The plugin name, sidebar tab and command name live in the plugin manifest, which holds one language, so they stay in English.
@@ -115,6 +115,8 @@ Providers and models are not hard-coded; the lists follow whatever your Orca use
 ### History
 
 Claude Code and others clean up old transcripts. After each read the plugin saves the daily numbers (by machine, hour, model and project) in its own storage, so they stay after the originals are gone. Reading the same day again never counts it twice, and a smaller reading never replaces a larger saved one. A year takes roughly 150 KB per machine at one real machine's pace, and about 1.2 MB in a deliberately extreme test. Orca gives each plugin 5 MB.
+
+If the same machine is in Orca twice (say, paired again while the old entry is still on), both entries read identical records. They are counted once, with a note under the machine. When the plugin can't be sure, it doesn't merge them.
 
 Files are cached by size and modification time, and append-only logs are read from where the last read stopped, so later refreshes are fast. The plugin reads when Orca opens and every 15 minutes, reads this computer again when a local agent finishes, and refreshes on demand from the panel. The refresh icon spins while the last report stays visible. See settings for individual machines.
 
@@ -218,7 +220,7 @@ The computer's user name is read as the default name on share pictures. It stays
 | `quota` | The last 12 periods of each limit: reset time, highest percentage seen, time of the reading |
 | `quotaMode` | Limit display, `remaining` or `used` |
 | `alerts` | Which limits you were told about in the current period, on which machines, and when |
-| `goods` | Equivalents: what you measure with, what you hid, and your own items (name, price, unit, icon), one set for each language |
+| `goods` | Equivalents: what you measure with and your own items (name, price, unit, icon), one set for each language |
 | `badges` | What you've reached, on which day, its name and price at the time, and the ids of the machines counted |
 | `remotes`, `excluded`, `unit`, `lang`, `locale`, `care`, `shareName`, `shareShow`, `alertAt`, `alertLast`, `news` | Your choices, and whether you closed the note about a new feature |
 | `prices.*` | Price lists and your own prices |

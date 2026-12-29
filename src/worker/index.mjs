@@ -28,6 +28,7 @@ import { mergeQuota } from './quota-history.mjs'
 import { buildReport, dayKey, providerName } from './report.mjs'
 import { createPacker } from './rpc.mjs'
 import { storage } from './storage.mjs'
+import { foldTwins } from './twins.mjs'
 import { createUpdates, latestTag } from './updates.mjs'
 
 const SYNC_MS = 15 * 60 * 1000
@@ -134,8 +135,8 @@ export function start(orca, deps = DEFAULTS) {
     if (state.machines.some((m) => m.summary && m.summary.cells.length)) await persist()
   }
 
-  // 每台设备：历史 ∪ 这次读到的
-  const withRows = () => state.machines.map((m) => (m.summary ? { ...m, rows: history.rows(m.id, m.summary) } : m))
+  // 每台设备：历史 ∪ 这次读到的；同一台机器的两个编号只算一遍
+  const withRows = async () => foldTwins(state.machines.map((m) => (m.summary ? { ...m, rows: history.rows(m.id, m.summary) } : m)), await excludedNow())
 
   async function syncOne(m) {
     m.status = 'syncing'
@@ -216,12 +217,12 @@ export function start(orca, deps = DEFAULTS) {
   }
 
   async function autoPrices() {
-    try { if (await prices.autoRefresh(modelsInUse())) orca.log('Prices updated') } catch (e) { orca.log(`Price update failed: ${e.message}`) }
+    try { if (await prices.autoRefresh(await modelsInUse())) orca.log('Prices updated') } catch (e) { orca.log(`Price update failed: ${e.message}`) }
   }
 
-  function modelsInUse() {
+  async function modelsInUse() {
     const set = new Set()
-    for (const m of withRows()) if (m.rows) for (const c of m.rows.cells) set.add(c[3])
+    for (const m of await withRows()) if (m.rows) for (const c of m.rows.cells) set.add(c[3])
     return [...set]
   }
 
@@ -231,7 +232,9 @@ export function start(orca, deps = DEFAULTS) {
     if (state.goods) return state.goods
     const saved = await store.get('goods')
     if (!saved && (await store.keys()).includes('goods')) throw new Error('goods unreadable')
-    return (state.goods ||= cleanGoods(saved))
+    const clean = cleanGoods(saved)
+    if (saved && JSON.stringify(saved) !== JSON.stringify(clean)) await store.set('goods', clean) // 已经不用的字段、下架的商品，顺手清掉
+    return (state.goods ||= clean)
   }
 
   // 各设备都读过一轮、历史每个月都读得出来，才评判谁拿到了；少算一份会把日期记错
@@ -239,7 +242,7 @@ export function start(orca, deps = DEFAULTS) {
     if (!state.fresh || !history.whole) return
     try {
       const [price, excluded, sets] = [await prices.resolver(), await excludedNow(), await goodsNow()]
-      const machines = withRows().filter((m) => !excluded[`m:${m.id}`])
+      const machines = (await withRows()).filter((m) => !excluded[`m:${m.id}`])
       await badges.judge({ days: ledger(machines, price, excluded), machines, sets, today: dayKey(now(), tz) })
     } catch (e) { orca.log(`Couldn't work out badges: ${e.message}`) }
   }
@@ -255,8 +258,8 @@ export function start(orca, deps = DEFAULTS) {
   }
 
   // ---------------------------------------------------------------- 报表 ----
-  async function report(machines = withRows()) {
-    return buildReport({ machines, price: await prices.resolver(), tz, excluded: await excludedNow(), quotaPast: (await store.get('quota')) || {} })
+  async function report(machines) {
+    return buildReport({ machines: machines || (await withRows()), price: await prices.resolver(), tz, excluded: await excludedNow(), quotaPast: (await store.get('quota')) || {} })
   }
 
   // 界面语言：worker 自己问不到 Orca 的语言，由面板打开时报上来；还没打开过就先用系统的
@@ -288,7 +291,7 @@ export function start(orca, deps = DEFAULTS) {
   orca.panels.handle('usage.get', async (input) => {
     const { locale } = input || {} // 命令行调用时是 null
     if (typeof locale === 'string' && locale !== (await store.get('locale'))) { await store.set('locale', locale); statusBar() }
-    const machines = withRows()
+    const machines = await withRows()
     return pack({
       report: state.ready ? await report(machines) : null, goods: state.ready ? await goodsView(machines) : null, shareShow: shareShowOf(await store.get('shareShow')), fresh: state.fresh, about: { ...ABOUT, orca: state.orcaVersion }, update: await updates.found(), syncing: state.syncing, syncedAt: state.syncedAt, historyError: state.historyError,
       quotaMode: quotaModeOf(await store.get('quotaMode')), unit: (await store.get('unit')) || 'tok', lang: (await store.get('lang')) || 'auto', care: (await store.get('care')) !== false,
@@ -340,7 +343,7 @@ export function start(orca, deps = DEFAULTS) {
     return { ok: true }
   })
   orca.panels.handle('prices.status', async () => pack({ ...(await prices.status()), rows: (await report()).prices }))
-  orca.panels.handle('prices.refresh', async () => prices.refresh(modelsInUse()))
+  orca.panels.handle('prices.refresh', async () => prices.refresh(await modelsInUse()))
   orca.panels.handle('prices.apply', async () => { await prices.apply(); statusBar(); orca.panels.post('usage.changed', { at: Date.now() }); return { ok: true } })
   orca.panels.handle('prices.discard', async () => { prices.discard(); return { ok: true } })
   orca.panels.handle('prices.set', async ({ model, price }) => { await prices.setManual(model, price || null); statusBar(); orca.panels.post('usage.changed', { at: Date.now() }); return { ok: true } })

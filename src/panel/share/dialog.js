@@ -66,7 +66,7 @@ function likeRow(d, S, span) {
   const art = (key) => picture('0 0 120 120', goodArt(key))
   const best = measure(d.usd, S, null)
   const cell = (key, x, name, on) => `<button data-act="shareLike" data-v="${esc(key)}" aria-pressed="${on}" class="${on ? 'on' : ''}">${art(x)}<span>${esc(name)}</span></button>`
-  const grid = () => `<div class="like-grid">${cell('', measure(d.usd, S).art, w.follow, !own)}${goodsList(S).filter((g) => !g.hidden).map((g) => cell(g.key, g.art, g.name, own && h.like === g.key)).join('')}</div>`
+  const grid = () => `<div class="like-grid">${cell('', measure(d.usd, S).art, w.follow, !own)}${goodsList(S).map((g) => cell(g.key, g.art, g.name, own && h.like === g.key)).join('')}</div>`
   return `<div class="like" data-key="like"><div class="like-row">${art(d.like.art)}<div><span class="mut">${w.like} · ${own ? w.once : w.follow}</span><b>${esc(d.like.text)}</b></div><button class="more" data-act="shareLikeOpen" aria-expanded="${!!h.likeOpen}">${h.likeOpen ? w.fold : w.change}</button></div>
     ${d.like.kind === 'tiny' && best.key !== d.like.key ? `<div class="like-far"><span>${esc(w.far(span, d.like.one))}</span><button class="btn" data-act="shareLike" data-v="${esc(best.key)}">${esc(w.swap(best.name))}</button></div>` : ''}
     ${h.likeOpen ? grid() : own ? `<button class="more" data-act="shareLike" data-v="">${w.undo}</button>` : ''}${h.cost ? '' : `<div class="mut small">${w.hint}</div>`}</div>`

@@ -32,6 +32,9 @@ function machineRow(m, tok, usd, all, reading) {
   return `<div class="drow" data-key="${esc(m.id)}"><i class="dot" style="background:${m.color}"></i><span class="cut">${esc(m.name)} <em>${note}</em></span><span class="num strong">${text}</span><span class="num soft">${tok ? fmtUsd(usd) : ''}</span><span class="num mut">${tok ? pct(tok, all) : ''}</span></div>`
 }
 
+// 同一台机器的另一个编号：跟在后面说一句，不列数字
+const twinRows = (R, m) => R.machines.filter((x) => x.included && x.twin === m.id).map((x) => `<div class="drow twin mut" data-key="${esc(x.id)}"><i></i><span>${L.twin(esc(x.name))}</span></div>`).join('')
+
 const careCard = (c) => `<div class="care" data-key="care"><div class="care-art">${picture(CARE_ART[c.art].crop, careArt(c.art), 'preserveAspectRatio="xMidYMid slice"')}</div><div class="care-text"><b>${c.title}</b><span>${c.text}</span></div></div>`
 
 function summary(R, S, keys, P, note) {
@@ -44,7 +47,7 @@ function summary(R, S, keys, P, note) {
   return `<section class="roomy-gap"><div class="lead"><div class="mut">${periodTitle(R, P)}</div><div class="say">${headline(R, keys, P)}</div>${top ? `<div class="soft">${esc(top)}</div>` : ''}</div>
     <div class="two"><div>${big(tok, fmtTok, 'tok')}<span class="mut">${L.token}</span></div><div>${big(usd, fmtUsd, 'usd')}<span class="mut">${L.listPrice}</span></div></div>
     ${base ? `<div class="mut num">${L.base({ who: P.who, n: P.len, time: hm(R.generatedAt) }, fmtTok(base))}</div>` : ''}
-    <div class="list" data-key="machines"><div class="split">${rows.filter((r) => r.tok).map((r) => `<div style="flex-grow:${r.tok};background:${r.m.color}"></div>`).join('')}</div>${rows.map((r) => machineRow(r.m, r.tok, r.usd, tok, S.reading)).join('')}</div>
+    <div class="list" data-key="machines"><div class="split">${rows.filter((r) => r.tok).map((r) => `<div style="flex-grow:${r.tok};background:${r.m.color}"></div>`).join('')}</div>${rows.map((r) => machineRow(r.m, r.tok, r.usd, tok, S.reading) + twinRows(R, r.m)).join('')}</div>
     ${usd ? goodsEntry(S, usd) : ''}
     ${note ? careCard(note) : ''}</section>`
 }

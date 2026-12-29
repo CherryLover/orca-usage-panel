@@ -22,8 +22,6 @@
 .ware:not(.got, .add) .art > svg { filter: grayscale(1); opacity: .42; }
 .ware:not(.got, .add) b { color: var(--muted); }
 .ware.cur { border-color: var(--link); }
-.ware.off { border: 1.5px dashed var(--line2); background: transparent; }
-.ware.off .art, .ware.off b { opacity: .45; }
 .ware > em { position: absolute; top: 5px; left: 5px; padding: 1px 5px; border-radius: 6px; background: var(--on); color: var(--fg); font-size: 10px; font-weight: 500; line-height: 1.4; z-index: 1; }
 .ware > em.use { background: var(--link); color: var(--bg); font-weight: 600; }
 .ware > em.fresh { background: #e2574c; color: #ffffff; font-weight: 600; }
@@ -74,3 +72,8 @@
 .ware:disabled { cursor: default; }
 .goods-form [aria-invalid] { border-color: var(--warn); }
 .top:has(.back) .back, .back > div { min-width: 0; }
+.own { position: relative; display: flex; min-width: 0; }
+.own .ware { flex: 1; }
+.pencil { position: absolute; top: 2px; right: 2px; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); }
+.pencil:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 12%, transparent); }
+.drow.twin { grid-template-columns: 8px minmax(0, 1fr); font-size: 11px; }

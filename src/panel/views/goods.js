@@ -15,6 +15,7 @@ const art = (key) => picture('0 0 120 120', goodArt(key))
 const stroke = (size, w, body) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
 const PIN = stroke(11, 2.4, '<path d="M9 3h6l-1 7 4 4H6l4-4zM12 14v7"/>')
 const TICK = stroke(10, 4, '<path d="M5 13l5 5L20 7"/>')
+const PENCIL = stroke(13, 2, '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>')
 const GO = stroke(9, 3, '<path d="M9 5l7 7-7 7"/>')
 const RAYS = `<svg class="rays" viewBox="0 0 120 120" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<path d="M60 3v9" stroke="${['#f0a04b', '#e2574c', '#8fb8ff'][i % 3]}" stroke-width="4" stroke-linecap="round" transform="rotate(${i * 30} 60 60)"/>`).join('')}</svg>`
 
@@ -42,14 +43,14 @@ export function goodsNews(S) {
 const dayText = (day, R) => (day.slice(0, 4) === R.today.slice(0, 4) ? dayLabel(day) : L.goods.inYear(day.slice(0, 4), dayLabel(day)))
 
 function tile(g, R, S, top) {
-  const w = L.goods, cur = choice(S).pin === g.key, edit = S.arrange
-  const when = g.badge && (g.badge.sure ? dayText(g.badge.day, R) : w.by(dayText(g.badge.day, R)))
-  const sub = edit && !g.gone ? (g.custom ? `✎ ${w.edit}` : g.hidden ? w.show : w.hide) : when || cash(g.price)
-  const tag = edit ? (g.custom ? w.own : '') : cur ? w.using : (S.goodsFresh || []).includes(g.key) ? w.fresh : g.custom ? w.own : ''
-  const tone = edit ? '' : cur ? 'use' : tag === w.fresh ? 'fresh' : ''
-  const times = !edit && g.badge && g.key === top && g.r >= 2 ? `<em class="times">×${Math.floor(g.r).toLocaleString('en-US')}</em>` : ''
-  const act = g.gone ? 'disabled' : `data-act="${!edit ? 'goodsPick' : g.custom ? 'goodsEdit' : 'goodsHide'}" data-v="${esc(g.key)}" aria-pressed="${edit ? g.hidden : cur}"`
-  return `<button class="ware${g.badge ? ' got' : ''}${cur ? ' cur' : ''}${g.hidden ? ' off' : ''}" data-key="good:${esc(g.key)}" ${act}><span class="art">${art(g.art)}${g.badge ? `<i class="tick">${TICK}</i>` : ''}${times}</span>${tag ? `<em class="${tone}">${tag}</em>` : ''}<b>${esc(g.name)}</b><span class="mut num">${sub}</span></button>`
+  const w = L.goods, cur = choice(S).pin === g.key
+  const sub = g.badge ? (g.badge.sure ? dayText(g.badge.day, R) : w.by(dayText(g.badge.day, R))) : cash(g.price)
+  const [tone, tag] = cur ? ['use', w.using] : (S.goodsFresh || []).includes(g.key) ? ['fresh', w.fresh] : ['', g.custom ? w.own : '']
+  const times = g.badge && g.key === top && g.r >= 2 ? `<em class="times">×${Math.floor(g.r).toLocaleString('en-US')}</em>` : ''
+  const act = g.gone ? 'disabled' : `data-act="goodsPick" data-v="${esc(g.key)}" aria-pressed="${cur}"`
+  const body = `<button class="ware${g.badge ? ' got' : ''}${cur ? ' cur' : ''}" data-key="good:${esc(g.key)}" ${act}><span class="art">${art(g.art)}${g.badge ? `<i class="tick">${TICK}</i>` : ''}${times}</span>${tag ? `<em class="${tone}">${tag}</em>` : ''}<b>${esc(g.name)}</b><span class="mut num">${sub}</span></button>`
+  // 自己加的多一个编辑按钮，和格子并排放（按钮里不能再套按钮）
+  return g.custom ? `<div class="own" data-key="own:${esc(g.key)}">${body}<button class="pencil" data-act="goodsEdit" data-v="${esc(g.key)}" title="${esc(w.edit(g.name))}" aria-label="${esc(w.edit(g.name))}">${PENCIL}</button></div>` : body
 }
 
 const goal = (g, name, note) => `<div class="goal">${art(g.art)}<div><div class="row-b"><b class="cut">${esc(name)}</b><b class="num">${partOf(g.r)}</b></div><div class="track"><div class="fill" style="width:${Math.min(100, Math.max(1, g.r * 100)).toFixed(1)}%"></div></div><div class="row-b mut num"><span>${note}</span><span>${L.goods.left(cash(Math.max(0, g.left)))}</span></div></div></div>`
@@ -59,7 +60,7 @@ function form(S, usd, cap) {
   if (!f) return ''
   const { item, bad } = cleanItem(f)
   const field = (k, more) => `<label class="f-${k}"><span>${w.field[k]}</span><input id="good-${k}" data-field="${k}" data-input="goodsField" value="${esc(f[k])}" autocomplete="off" spellcheck="false"${f.tried && bad.includes(k) ? ' aria-invalid="true"' : ''} ${more}></label>`
-  const show = measure(usd, { goods: { set: { [w.shelf]: { own: [{ ...item, id: 'own-x', name: item.name || '…', price: item.price || 1 }], hide: {} } } } }, 'own-x')
+  const show = measure(usd, { goods: { set: { [w.shelf]: { own: [{ ...item, id: 'own-x', name: item.name || '…', price: item.price || 1 }] } } } }, 'own-x')
   return `<section class="goods-form" data-key="form"><h2>${f.id ? w.editTitle : w.addTitle}</h2><div class="mut">${f.id ? w.repriced : w.formSub}</div>
     <div class="fields">${field('name', `maxlength="${LIMIT.name}"`)}${field('price', 'inputmode="decimal" maxlength="14"')}${w.unit ? field('unit', `maxlength="${LIMIT.unit}"`) : ''}</div>
     ${f.tried && bad.length ? `<div class="warn small" role="alert">${bad.map((k) => w.bad[k]).join(L.goods.shelf === 'zh' ? '，' : ', ')}</div>` : ''}
@@ -71,19 +72,18 @@ function form(S, usd, cap) {
 export function goodsView(R, S, span) {
   const w = L.goods, P = period(R, S), usd = total(R, comboKeys(R, S), P.from, P.to, 'usd')
   const m = measure(usd, S), t = tally(S), set = choice(S), cap = w.cap(span)
-  const list = (S.arrange ? t.list : t.open).filter((g) => !g.badge), got = S.arrange ? t.list.filter((g) => g.badge) : t.got
-  const built = t.open.filter((g) => !g.custom), hidden = t.list.length - t.open.length
-  const mine = t.open.find((g) => g.key === set.pin && !g.badge && g.key !== t.next?.key)
+  const list = t.list.filter((g) => !g.badge), built = t.list.filter((g) => !g.custom)
+  const mine = t.list.find((g) => g.key === set.pin && !g.badge && g.key !== t.next.key)
   const tiles = (gs) => gs.map((g) => tile(g, R, S, t.top)).join('')
   const add = S.goodsForm ? '' : set.own.length >= LIMIT.own ? `<div class="mut">${w.full(LIMIT.own)}</div>` : `<button class="ware add" data-key="add" data-act="goodsAdd"><span class="art"><i>+</i></span><b>${w.add}</b><span class="mut">${w.own}</span></button>`
   const lock = !S.goods?.set
-  return `<header class="top"><div class="back"><button class="icon" data-act="goodsBack" aria-label="${L.back}">‹</button><div><div class="title">${w.title}</div><div class="sub">${w.sub}</div></div></div><div class="tools"><button class="btn" data-act="goodsArrange" aria-pressed="${!!S.arrange}"${lock ? ' disabled' : ''}>${S.arrange ? w.done : w.arrange}</button></div></header>${linkFailure(S)}
+  return `<header class="top"><div class="back"><button class="icon" data-act="goodsBack" aria-label="${L.back}">‹</button><div><div class="title">${w.title}</div><div class="sub">${w.sub}</div></div></div></header>${linkFailure(S)}
     ${lock || S.goodsError ? `<div class="foot note warn" role="alert">${lock ? w.unavailable : w.failed}</div>` : ''}
     <section><div class="row-b"><h2>${w.how}</h2>${seg([['auto', w.auto], ['pick', w.pick]], m.pinned ? 'pick' : 'auto', 'goodsMode', { slide: true })}</div>
-      <div class="worth goods-big">${art(m.art)}<div><span class="mut">${cap}</span><b>${esc(m.text)}</b></div></div><div class="mut">${S.arrange ? w.arrangeSub : w.hint}</div></section>
+      <div class="worth goods-big">${art(m.art)}<div><span class="mut">${cap}</span><b>${esc(m.text)}</b></div></div><div class="mut">${w.hint}</div></section>
     <section><div><h2>${w.total}</h2>${t.from ? `<div class="mut num">${w.from(dayText(t.from, R), cash(t.paid), fmtUsd(t.paid / moneyRate()))}</div>` : ''}</div>
-      ${t.next ? goal(t.next, t.next.nth ? w.nth(t.next.nth, t.next.one) : t.next.name, w.next) : ''}${mine ? goal({ ...mine, left: mine.price - t.paid }, mine.name, w.yours) : ''}</section>
-    ${form(S, usd, cap)}<section class="goods-list">${t.ready ? `<h2>${w.got(built.filter((g) => g.badge).length, built.length)}</h2>${got.length ? `<div class="goods-grid">${tiles(got)}</div>` : `<div class="mut">${w.zero}</div>`}` : `<div class="mut">${L.loading}</div>`}
+      ${goal(t.next, t.next.nth ? w.nth(t.next.nth, t.next.one) : t.next.name, w.next)}${mine ? goal({ ...mine, left: mine.price - t.paid }, mine.name, w.yours) : ''}</section>
+    ${form(S, usd, cap)}<section class="goods-list">${t.ready ? `<h2>${w.got(built.filter((g) => g.badge).length, built.length)}</h2>${t.got.length ? `<div class="goods-grid">${tiles(t.got)}</div>` : `<div class="mut">${w.zero}</div>`}` : `<div class="mut">${L.loading}</div>`}
       ${list.length ? `<h2>${w.ahead(list.length)}</h2>` : ''}<div class="goods-grid">${tiles(list)}${lock ? '' : add}</div>
-      <div class="foot">${t.from ? w.rules(dayText(t.from, R)) : ''}${hidden && !S.arrange ? `<div>${w.hidden(hidden)}</div>` : ''}</div></section>`
+      <div class="foot">${t.from ? w.rules(dayText(t.from, R)) : ''}</div></section>`
 }

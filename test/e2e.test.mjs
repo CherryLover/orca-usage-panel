@@ -66,22 +66,30 @@ test('本机 + 经终端的「远程」都能采到，面板能画出来', { tim
   try {
   // 等第一次同步结束
   for (let i = 0; i < 240 && f.posts.filter(([e]) => e === 'usage.changed').length < 2; i++) await new Promise((r) => setTimeout(r, 500))
-  let rawGet = await f.handlers['usage.get']()
-  if (rawGet && typeof rawGet.__oup_json === 'string') rawGet = JSON.parse(rawGet.__oup_json)
-  else if (rawGet && rawGet.__oup_rpc_id) {
+  const get = async () => {
+    const res = await f.handlers['usage.get']()
+    if (typeof res.__oup_json === 'string') return JSON.parse(res.__oup_json)
+    if (!res.__oup_rpc_id) return res
     const parts = []
-    for (let i = 0; i < rawGet.__oup_rpc_n; i++) parts.push((await f.handlers['usage.chunk']({ id: rawGet.__oup_rpc_id, i })).part)
-    rawGet = JSON.parse(parts.join(''))
+    for (let i = 0; i < res.__oup_rpc_n; i++) parts.push((await f.handlers['usage.chunk']({ id: res.__oup_rpc_id, i })).part)
+    return JSON.parse(parts.join(''))
   }
-  const { report: R } = rawGet
+  const { report: R } = await get()
   const remote = R.machines.find((m) => m.id === 'env:fake')
   assert.equal(R.machines.find((m) => m.id === 'env:empty').status, 'no-workspace')
   assert.equal(remote.status, 'ok', `remote status ${remote.status} ${remote.error}`)
   const local = R.machines.find((m) => m.local)
   assert.equal(local.status, 'ok')
-  const sumOf = (mid) => Object.entries(R.combos).filter(([k]) => k.startsWith(mid + '|')).reduce((a, [, c]) => a + c.tok.reduce((x, y) => x + y, 0), 0)
+  const sumOf = (mid, r = R) => Object.entries(r.combos).filter(([k]) => k.startsWith(mid + '|')).reduce((a, [, c]) => a + c.tok.reduce((x, y) => x + y, 0), 0)
   assert.ok(sumOf(local.id) > 0)
-  assert.equal(sumOf(remote.id), sumOf(local.id), '同一台机器，两条路采到的应该一样')
+  // 两条路采的是同一台机器：真实记录认得出来，只算一份；关掉本机，从远程那条路采到的也是这么多
+  assert.deepEqual([remote.twin, sumOf(remote.id)], ['local', 0])
+  await f.handlers['filter.set']({ key: 'm:local', included: false })
+  const alone = (await get()).report
+  await f.handlers['filter.set']({ key: 'm:local', included: true })
+  assert.equal(alone.machines.find((m) => m.id === remote.id).twin, null)
+  const ratio = sumOf(remote.id, alone) / sumOf(local.id)
+  assert.ok(ratio > 0.99 && ratio <= 1, `两条路采到的应该一样：${ratio}`) // 这台机器正在用，两次之间可能多出一点
   assert.match(f.calls.last.text, /^今日 /)
 
   const S = { view: 'main', tab: 'overview', care: true, shareName: '', unit: 'tok', range: '7', offDev: {}, offSrc: {}, srcOpen: true, kind: 'all', sortBy: 'use', sortDir: -1, more: true, sync: { syncing: false, machines: R.machines }, editing: null, priceDiff: null }

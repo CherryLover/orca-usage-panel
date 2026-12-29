@@ -6,7 +6,7 @@
 import { itemsOf, SHELVES } from '../../shared/goods.js'
 import { L } from '../../shared/i18n.js'
 
-const NOTHING = { pin: null, hide: {}, own: [] }
+const NOTHING = { pin: null, own: [] }
 export const choice = (S) => S.goods?.set?.[L.goods.shelf] || NOTHING
 export const goodsList = (S) => itemsOf(L.goods.shelf, choice(S))
 export const moneyRate = () => SHELVES[L.goods.shelf].rate
@@ -14,12 +14,10 @@ export const cash = (v) => L.goods.coin + (v >= 100 || Number.isInteger(v) ? Mat
 const count = (n) => (n < 9.95 ? n.toFixed(1).replace('.0', '') : Math.round(n).toLocaleString('en-US'))
 export const partOf = (r) => `${Math.min(99, Math.floor(r * 100 + 1e-9))}%` // 往下取整：没到就不写 100%
 
-// 自动 = 买得起的里面最贵的，自己加的和藏起来的不挑；一样都买不起，就说离最便宜的还差多少
+// 自动 = 买得起的里面最贵的，自己加的不挑；一样都买不起，就说离最便宜的还差多少
 export function measure(usd, S, key = choice(S).pin) {
   const all = goodsList(S), paid = usd * moneyRate()
-  const mine = key && all.find((g) => g.key === key && !g.hidden)
-  const built = all.filter((g) => !g.custom), seen = built.filter((g) => !g.hidden)
-  const auto = seen.length ? seen : built
+  const mine = key && all.find((g) => g.key === key), auto = all.filter((g) => !g.custom)
   const g = mine || auto.findLast((x) => paid >= x.price) || auto[0]
   const r = paid / g.price
   const kind = r >= 1 ? 'many' : r >= 0.01 ? 'part' : 'tiny'
@@ -36,11 +34,10 @@ export function tally(S) {
   const list = goodsList(S).map((g) => ({ ...g, one: L.goods.one(g), badge: badge(g.key), r: paid / g.price }))
   const known = new Set(list.map((g) => g.key))
   // 清单上已经没有的商品：勋章照留，名字和图用当时存的
-  const gone = Object.entries(mine).filter(([key]) => !known.has(key)).map(([key, [, , name, art, price]]) => ({ key, name, art, price, badge: badge(key), gone: true, hidden: false }))
-  const open = list.filter((g) => !g.hidden)
-  const top = open.at(-1)
-  const goal = open.find((g) => !g.badge)
-  const nth = top ? Math.max(2, Math.floor(top.r) + 1) : 0
-  const next = goal ? { ...goal, left: goal.price - paid } : top && { ...top, nth, r: Math.max(0, top.r - nth + 1), left: top.price * nth - paid }
-  return { ready, from, paid, list, open, gone, next, top: top?.key, got: open.filter((g) => g.badge).concat(gone) }
+  const gone = Object.entries(mine).filter(([key]) => !known.has(key)).map(([key, [, , name, art, price]]) => ({ key, name, art, price, badge: badge(key), gone: true }))
+  const top = list.at(-1)
+  const goal = list.find((g) => !g.badge)
+  const nth = Math.max(2, Math.floor(top.r) + 1)
+  const next = goal ? { ...goal, left: goal.price - paid } : { ...top, nth, r: Math.max(0, top.r - nth + 1), left: top.price * nth - paid }
+  return { ready, from, paid, list, next, top: top.key, got: list.filter((g) => g.badge).concat(gone) }
 }

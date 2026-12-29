@@ -9,43 +9,19 @@
 //  日期只有一种情况算准：一直在看着，亲眼看到它够了。其余都是「某天前」——
 //    第一次评判（装插件以前的记录不全）、这次有设备没读到、有设备刚加入、够了的那天早于上次评判（多半是价格变了）
 // ============================================================================
-import { costOf, totalOf } from '../shared/cost.js'
+import { costOf } from '../shared/cost.js'
 import { itemsOf, SHELVES } from '../shared/goods.js'
 
 const KEY = 'badges'
 const each = (fn) => Object.fromEntries(Object.keys(SHELVES).map((k) => [k, fn(k)]))
 
-// 同一台机器配对了两次，两个编号下面是同一批记录：同一天、同一来源里一半以上的格子一模一样，就只算大的那份
-function dedupe(groups) {
-  const kept = []
-  for (const g of groups.sort((a, b) => b.tok - a.tok)) {
-    if (!kept.some((k) => [...g.cells].filter((c) => k.cells.has(c)).length * 2 >= g.cells.size)) kept.push(g)
-  }
-  return kept
-}
-
-// 计入的设备和来源，从有记录的第一天起每天的费用：[[哪天, 美元]]，不受面板 400 天的限制
+// 计入的来源，从有记录的第一天起每天的费用：[[哪天, 美元]]，不受面板 400 天的限制。machines 已经去过重（twins.mjs）
 export function ledger(machines, price, excluded = {}) {
-  const priced = new Map()
+  const priced = new Map(), days = new Map()
   const priceOf = (model) => { if (!priced.has(model)) priced.set(model, price(model)); return priced.get(model) }
-  const groups = new Map() // 'day|provider' → 设备 → 那天的一份
   for (const m of machines) {
     if (!m.rows || excluded[`m:${m.id}`]) continue
-    for (const [day, hour, p, model, ...v] of m.rows.cells) {
-      if (excluded[`p:${p}`]) continue
-      const k = `${day}|${p}`
-      const byDevice = groups.get(k) || new Map()
-      const g = byDevice.get(m.id) || { tok: 0, usd: 0, cells: new Set() }
-      g.tok += totalOf(v)
-      g.usd += costOf(v, priceOf(model))
-      g.cells.add(`${hour}|${model}|${v}`)
-      groups.set(k, byDevice.set(m.id, g))
-    }
-  }
-  const days = new Map()
-  for (const [k, byDevice] of groups) {
-    const day = k.slice(0, 10)
-    for (const g of dedupe([...byDevice.values()])) days.set(day, (days.get(day) || 0) + g.usd)
+    for (const [day, , p, model, ...v] of m.rows.cells) if (!excluded[`p:${p}`]) days.set(day, (days.get(day) || 0) + costOf(v, priceOf(model)))
   }
   return [...days].sort(([a], [b]) => (a < b ? -1 : 1))
 }
@@ -74,7 +50,7 @@ export function judge(book, { days, machines, sets, today }) {
       const day = dayFor(days, g.price / SHELVES[shelf].rate)
       if (!day) continue
       got[shelf][g.key] = [day, watching && day >= book.at, g.name, g.art, g.price]
-      if (book.at && !g.hidden) fresh[shelf].push(g.key)
+      if (book.at) fresh[shelf].push(g.key)
     }
     fresh[shelf] = [...new Set(fresh[shelf])].filter((key) => got[shelf][key])
   }

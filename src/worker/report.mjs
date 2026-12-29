@@ -91,7 +91,7 @@ export function buildReport({ machines: found, price, tz, now = Date.now(), excl
     machines: machines.map((m, i) => ({
       id: m.id, name: m.name || (m.summary && m.summary.machine.hostname) || m.id, local: m.kind === 'local', wsl: !!m.wsl,
       color: COLORS[i % COLORS.length], status: m.status, error: m.error || null, syncedAt: m.syncedAt || null,
-      included: !excluded[`m:${m.id}`], providers: m.summary ? m.summary.providers : {}
+      included: !excluded[`m:${m.id}`], twin: m.twin || null, providers: m.summary ? m.summary.providers : {}
     })),
     providers: providerList(withData, excluded),
     combos: Object.fromEntries(Object.entries(combos).map(([k, c]) => [k, { tok: c.tok.map(r6), usd: c.usd.map(r4), heat: Object.entries(c.heat).map(([ih, [t, u]]) => [...ih.split('|').map(Number), t, r4(u)]) }])),

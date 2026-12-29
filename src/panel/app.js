@@ -32,7 +32,7 @@ const S = {
   reading: false, about: {}, update: null, linkFailed: '', // reading：插件刚启动，这一轮还没读完
   alerts: { ...alertOf(), news: false }, alertTest: null, alertError: false,
   care: true, share: null, shareName: '', shareShow: shareShowOf(), // share 不为空就是分享弹层开着；shareShow 是记住的两个开关
-  goods: null, goodsError: false, goodsFresh: [], goodsForm: null, arrange: false, // 等价物：worker 给的那份，和等价物页自己的状态
+  goods: null, goodsError: false, goodsFresh: [], goodsForm: null, // 等价物：worker 给的那份，和等价物页自己的状态
   lang: 'auto' // auto 跟随 Orca；worker 存着正本（状态栏也要用），本地记一份免得打开时闪一下
 }
 let R = null
@@ -54,7 +54,7 @@ function setAlert(change, wait) {
   alertSaver.push(alertOf(S.alerts.at, S.alerts.last), wait)
 }
 
-// 等价物的设置：选哪一样、藏哪些、自己加的。整份存，没存上就回到确实存下的那份
+// 等价物的设置：选哪一样、自己加的。整份存，没存上就回到确实存下的那份
 const goodsSaver = createSaver(async (set) => {
   const res = await request('goods.set', { set })
   if (!res.ok) throw new Error('not saved')
@@ -225,17 +225,12 @@ const ACTIONS = {
     S.goods = { ...S.goods, intro: false, fresh: {} }
     request('goods.seen').catch(() => {}) // 没记下的话，下次打开再说一遍，不要紧
   },
-  goodsBack: () => { Object.assign(S, { arrange: false, goodsForm: null, goodsFresh: [], goodsError: false }); ACTIONS.view('main') },
+  goodsBack: () => { Object.assign(S, { goodsForm: null, goodsFresh: [], goodsError: false }); ACTIONS.view('main') },
   // 点一样就固定，再点一下回到自动
   goodsPick: (v) => setGoods({ pin: choice(S).pin === v ? null : v }),
   goodsMode: (v) => {
     const P = period(R, S)
     setGoods({ pin: v === 'auto' ? null : choice(S).pin || measure(total(R, comboKeys(R, S), P.from, P.to, 'usd'), S).key })
-  },
-  goodsArrange: () => { S.arrange = !S.arrange; S.goodsForm = null },
-  goodsHide: (v) => {
-    const { hide: { [v]: was, ...rest }, pin } = choice(S)
-    setGoods({ hide: was ? rest : { ...rest, [v]: true }, pin: pin === v ? null : pin })
   },
   goodsAdd: () => { S.goodsForm = blankItem(); focusOn = '#good-name' },
   goodsEdit: (v) => { S.goodsForm = { ...choice(S).own.find((x) => x.id === v) }; focusOn = '#good-name' },

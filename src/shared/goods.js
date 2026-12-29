@@ -3,9 +3,9 @@
 //    [编号, 当地售价, 图（panel/share/goods.js 的键）, 说法, 英文复数]
 //  编号记在用户的勋章和选择里：发布后不能改、不能挪给别的商品。换商品就用新编号，旧的勋章照样留着
 //  价格和汇率都写死，不联网。每次发版前逐条复查，来源和口径见 CLAUDE.md「等价物」
-//  2026-12-24 查证，12-26 复查；「起」= 起售价
+//  2026-12-24 查证，12-29 复查；「起」= 起售价
 // ============================================================================
-export const CNY_PER_USD = 6.7004 // 外汇交易中心中间价，2026-12-25
+export const CNY_PER_USD = 6.7002 // 外汇交易中心中间价，2026-12-29
 
 export const GOODS_ZH = [
   ['bili', 15, 'video', '个月 B站大会员'], // 连续包月
@@ -52,7 +52,7 @@ export const GOODS_EN = [
   ['vision-jet', 3600000, 'plane', 'Cirrus Vision Jet', 'Cirrus Vision Jets'] // 媒体口径
 ]
 
-// ---- 用户自己的设置：按清单各记各的 { pin: 用哪一样衡量（空 = 自动）, hide: { 编号: true }, own: [自己加的] } ----
+// ---- 用户自己的设置：按清单各记各的 { pin: 用哪一样衡量（空 = 自动）, own: [自己加的] } ----
 export const SHELVES = { zh: { rate: CNY_PER_USD, goods: GOODS_ZH }, en: { rate: 1, goods: GOODS_EN } }
 export const ICONS = ['coffee', 'keyboard', 'gpu', 'camera', 'book', 'bag', 'gift', 'star', 'phone', 'laptop', 'handheld', 'earbuds', 'sneaker', 'car', 'motorcycle', 'plane']
 export const LIMIT = { name: 20, unit: 3, price: 1e9, own: 30 }
@@ -77,10 +77,10 @@ const gap = (unit, name) => (/^[\x20-\x7e]/.test(name) ? `${unit} ${name}` : uni
 export function itemsOf(shelf, set = {}) {
   const base = SHELVES[shelf].goods.map(([key, price, art, raw, many]) => ({ key, price, art, raw, many, name: raw.replace(UNIT[shelf], '') }))
   const own = (set.own || []).map((x) => ({ key: x.id, price: x.price, art: x.art, name: x.name, raw: shelf === 'zh' ? gap(x.unit || '件', x.name) : x.name, custom: true }))
-  return [...base, ...own].map((g) => ({ ...g, hidden: !!(set.hide || {})[g.key] })).sort((a, b) => a.price - b.price)
+  return [...base, ...own].sort((a, b) => a.price - b.price)
 }
 
-// 存之前过一遍：坏的条目丢掉；选的那件没了或藏起来了，就回到自动
+// 存之前过一遍：坏的条目丢掉；选的那件没了，就回到自动
 function cleanShelf(shelf, set) {
   const own = [], seen = new Set()
   for (const x of Array.isArray(set?.own) ? set.own.slice(0, LIMIT.own) : []) {
@@ -90,9 +90,7 @@ function cleanShelf(shelf, set) {
     own.push(item)
   }
   const known = new Set(SHELVES[shelf].goods.map(([key]) => key))
-  const hide = Object.fromEntries(Object.keys(set?.hide || {}).filter((k) => known.has(k) && set.hide[k] === true).map((k) => [k, true]))
-  const pin = (known.has(set?.pin) && !hide[set.pin]) || seen.has(set?.pin) ? set.pin : null
-  return { pin, hide, own }
+  return { pin: known.has(set?.pin) || seen.has(set?.pin) ? set.pin : null, own }
 }
 export const cleanGoods = (all) => Object.fromEntries(Object.keys(SHELVES).map((k) => [k, cleanShelf(k, all?.[k])]))
 
