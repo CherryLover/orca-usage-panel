@@ -458,6 +458,12 @@ textarea { width: 100%; resize: vertical; padding: 10px 12px; border-radius: 8px
 .pencil { position: absolute; top: 2px; right: 2px; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); }
 .pencil:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 12%, transparent); }
 .drow.twin { grid-template-columns: 8px minmax(0, 1fr); font-size: 11px; }
+/* 图没有固有尺寸，写明大小：不靠浏览器自己猜 */
+.goods-big > svg { width: 76px; height: 76px; }
+.goal > svg { width: 44px; height: 44px; }
+.like-row > svg { width: 40px; height: 40px; }
+.goods-icons svg { display: block; width: 100%; aspect-ratio: 1; }
+@media (max-width: 379px) { .goods-big > svg { width: 60px; height: 60px; } }
 </style>
 </head>
 <body>

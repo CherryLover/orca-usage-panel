@@ -40,6 +40,7 @@
   <img src="images/panel.zh.png" alt="概览：今天的 Token 和费用、按设备拆分、费用相当于什么、Token 构成" width="380">
   <img src="images/activity.zh.png" alt="活动：一整年的日历、什么时候在用、项目和会话" width="380">
   <img src="images/share.zh.png" alt="分享：今天用量的图，名字和文字都能改" width="380">
+  <img src="images/goods.zh.png" alt="等价物：今天的费用相当于什么、下一件还差多少、累计拿下了哪些" width="380">
   <img src="images/settings.zh.png" alt="数据来源与价格：设备、provider、价格表" width="380">
 </p>
 

@@ -40,6 +40,7 @@ And around them:
   <img src="images/panel.png" alt="Overview: today's tokens and cost by machine, what the cost would buy, and the token mix" width="380">
   <img src="images/activity.png" alt="Activity: a calendar of the year, busiest hours, projects and sessions" width="380">
   <img src="images/share.png" alt="Share: a picture of today's usage with an editable name and post text" width="380">
+  <img src="images/goods.png" alt="Equivalents: what today's cost would buy, the next thing to reach, and what your all-time use has earned" width="380">
   <img src="images/settings.png" alt="Sources and prices: language, machines, providers and the price table" width="380">
 </p>
 
