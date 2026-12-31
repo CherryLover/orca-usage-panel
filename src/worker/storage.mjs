@@ -15,6 +15,7 @@ const chunksOf = (key, mark) => Array.from({ length: mark.n }, (_, i) => `${key}
 const isMark = (v) => !!v && typeof v === 'object' && v.__oup_chunked === 1 && Number.isInteger(v.n) && v.n > 0
 
 export function storage(orca) {
+  const lastRaw = new Map()
   const read = async (key) => { try { return (await orca.host.call('storage.get', { key })).value } catch { return null } }
   const write = (key, value) => orca.host.call('storage.set', { key, value })
   const drop = (key) => orca.host.call('storage.delete', { key }).catch(() => {})
@@ -27,13 +28,21 @@ export function storage(orca) {
     },
     async get(key) {
       const v = await read(key)
-      if (!isMark(v)) return v
+      if (!isMark(v)) {
+        if (v !== null && v !== undefined) lastRaw.set(key, JSON.stringify(v))
+        return v
+      }
       const parts = await Promise.all(chunksOf(key, v).map(read))
-      try { return JSON.parse(gunzipSync(Buffer.from(parts.join(''), 'base64')).toString('utf8')) } catch { return null }
+      try {
+        const parsed = JSON.parse(gunzipSync(Buffer.from(parts.join(''), 'base64')).toString('utf8'))
+        if (parsed !== null && parsed !== undefined) lastRaw.set(key, JSON.stringify(parsed))
+        return parsed
+      } catch { return null }
     },
     async set(key, value) {
-      const old = await read(key)
       const raw = JSON.stringify(value)
+      if (raw !== undefined && lastRaw.get(key) === raw) return
+      const old = await read(key)
       let next = value
       if (raw !== undefined && Buffer.byteLength(raw) > PACK_OVER) {
         const b64 = gzipSync(raw).toString('base64')
@@ -41,6 +50,7 @@ export function storage(orca) {
         for (const [i, k] of chunksOf(key, next).entries()) await write(k, b64.slice(i * CHUNK, (i + 1) * CHUNK))
       }
       await write(key, next)
+      if (raw !== undefined) lastRaw.set(key, raw)
       if (isMark(old)) await Promise.all(chunksOf(key, old).map(drop))
     }
   }

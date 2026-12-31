@@ -138,7 +138,7 @@ Claude Code 等工具会清理旧的会话记录。插件每次读完，都会�
 - **复制图片**用的是系统自带的命令（见下面），Linux 上需要有 `wl-copy` 或 `xclip`。没复制成会直接说，可以改用保存图片。
 - **Linux**：在 Ubuntu 24.04（arm64、X11）上用虚构记录试过统计、面板、通知、复制和保存图片。别的发行版、完整的 Wayland 桌面、真实额度和远程设备还没试过。那里调用的 Orca 命令是 `orca-ide`，绝不用裸的 `orca`，那通常是 GNOME 的读屏软件。
 - **Windows**：在 Windows Server 2022 上用虚构记录试过统计、面板、复制和保存图片。真实额度、通知，以及读取 Windows 远程设备和 WSL，我们还没有实机试过；遇到问题请[提 issue](https://github.com/CherryLover/orca-usage-panel/issues/new/choose)。
-- **数据去向**：远程设备的用量摘要（含会话标题、项目目录名、额度百分比）经 Orca 自己的连接传回 Orca 主机，存在插件自己的存储里，不发给任何第三方。插件自己发起的联网请求只有两种：每天拉一次上面列出的价格表；每 6 小时问一次 `https://api.github.com/repos/CherryLover/orca-usage-panel/releases/latest` 有没有新版本。查新版本的请求不带任何用量、设备或账号信息，插件也不会自己下载或安装更新。只有你点了「分享到 X」才会打开 X，链接里只带你看到的那段文字。文案末尾带了 `#VibeCoding`，可以删掉。GitHub 按钮和新版本那一行会在浏览器里打开本仓库。点「反馈」会在浏览器里打开 GitHub 的新 issue 页，只预填插件版本、Orca 版本和系统类型，你在网页上提交之前什么都不会发出去。
+- **数据去向**：远程设备的用量摘要（含会话标题、项目目录名、额度百分比）经 Orca 自己的连接传回 Orca 主机，存在插件自己的存储里，不发给任何第三方。插件自己发起的联网请求只有两种：每天拉一次上面列出的价格表；每 6 小时问一次 `https://github.com/CherryLover/orca-usage-panel/releases/latest` 有没有新版本（读跳转地址，拿不到时再回退到 `https://api.github.com/repos/CherryLover/orca-usage-panel/releases/latest`）。查新版本的请求不带任何用量、设备或账号信息，插件也不会自己下载或安装更新。只有你点了「分享到 X」才会打开 X，链接里只带你看到的那段文字。文案末尾带了 `#VibeCoding`，可以删掉。GitHub 按钮和新版本那一行会在浏览器里打开本仓库。点「反馈」会在浏览器里打开 GitHub 的新 issue 页，只预填插件版本、Orca 版本和系统类型，你在网页上提交之前什么都不会发出去。
 
 ## 读写哪些文件
 

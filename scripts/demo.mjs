@@ -4,6 +4,7 @@
 //    node scripts/demo.mjs && 用浏览器打开 .orca/demo/main.en.html
 // ============================================================================
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { cleanGoods } from '../src/shared/goods.js'
 import { judge, ledger, sumOf } from '../src/worker/badges.mjs'
@@ -90,7 +91,8 @@ function goods(all) {
 }
 
 const html = readFileSync(root + 'panel/index.html', 'utf8')
-mkdirSync(root + '.orca/demo', { recursive: true })
+const outDir = process.argv[2] || join(root, '.orca', 'demo')
+mkdirSync(outDir, { recursive: true })
 // 每一页：页面打开后替用户点一下
 const PAGES = { main: null, activity: '[data-v=activity]', quota: '[data-v=quota]', share: '[data-act=share]', settings: '[data-v=settings]', goods: '[data-act=goodsOpen]' }
 for (const lang of ['en', 'zh']) for (const [name, press] of Object.entries(PAGES)) {
@@ -99,6 +101,6 @@ for (const lang of ['en', 'zh']) for (const [name, press] of Object.entries(PAGE
   const res = JSON.stringify({ report: report(all), goods: goods(all), unit: 'tok', syncing: false, syncedAt: Date.now(), lang, care: true, alerts: { at: '80', news: false }, shareName: 'alex' })
   const inj = `<script>globalThis.__PREVIEW__=async(n)=>n==="usage.get"?${res}:n==="prices.status"?{fetchedAt:Date.now()}:{ok:true};</script>`
   const after = press ? `<script>setTimeout(()=>document.querySelector('${press}').click(),300)</script>` : ''
-  writeFileSync(root + `.orca/demo/${name}.${lang}.html`, html.replace('<main id="app">', () => inj + '<main id="app">').replace('</body>', after + '</body>').replace('<html lang="en">', '<html lang="en" class="dark">'))
+  writeFileSync(join(outDir, `${name}.${lang}.html`), html.replace('<main id="app">', () => inj + '<main id="app">').replace('</body>', after + '</body>').replace('<html lang="en">', '<html lang="en" class="dark">'))
 }
-console.log(`写好了 .orca/demo/{${Object.keys(PAGES).join(',')}}.{en,zh}.html`)
+console.log(`写好了 ${outDir}`)

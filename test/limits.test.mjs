@@ -173,6 +173,34 @@ test('存储：读得了 PR #2 原版写下的分片（没有 slot）', async ()
   assert.deepEqual(await storage(s.orca).get('k'), { a: 1 })
 })
 
+test('存储：值未变化时跳过重复写入；写入失败不污染缓存，下次仍会重试', async () => {
+  const kv = new Map()
+  let writes = 0, fail = false
+  const orca = { host: { call: async (m, { key, value }) => {
+    if (m === 'storage.get') return { value: kv.get(key) ?? null }
+    if (m === 'storage.delete') { kv.delete(key); return { ok: true } }
+    if (fail) throw new Error('boom')
+    writes++
+    kv.set(key, structuredClone(value))
+    return { ok: true }
+  } } }
+  const store = storage(orca)
+  await store.set('k', { a: 1 })
+  await store.set('k', { a: 1 })
+  assert.equal(writes, 1)
+  fail = true
+  await assert.rejects(() => store.set('k', { a: 2 }), /boom/)
+  fail = false
+  await store.set('k', { a: 2 })
+  await store.set('k', { a: 2 })
+  assert.equal(writes, 2)
+  // 重启后先 get 再 set 相同值，也不触发写入
+  const reopened = storage(orca)
+  assert.deepEqual(await reopened.get('k'), { a: 2 })
+  await reopened.set('k', { a: 2 })
+  assert.equal(writes, 2)
+})
+
 test('应答：小的原样，对象多的变一段 JSON，体积大的分片；取完或乱取都报 expired', () => {
   const { pack, chunk } = createPacker()
   const small = { a: [1] }

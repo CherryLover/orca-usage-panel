@@ -396,6 +396,22 @@ test('送出去以后说的话都是文字：没画成、没打开、取消、�
   useLang('zh')
 })
 
+test('分享到 X：立即触发 openExternal，不等剪贴板慢返回', async () => {
+  useLang('zh')
+  const R = report({ 0: 2e7 }), S = { ...base, share: newShare(base, '1') }
+  const order = []
+  let openCalled = false
+  const ctx = {
+    R, S, keys: comboKeys(R, S), P: period(R, S),
+    request: async () => { order.push('clip'); return { copied: true } },
+    host: { shell: { openExternal: async () => { openCalled = true; order.push('open'); return { opened: true } } }, files: { saveAs: async () => ({ status: 'saved' }) } }
+  }
+  const p = sendToX(ctx)
+  assert.equal(openCalled, true, 'openExternal 应在用户手势同步栈内触发')
+  await p
+  assert.equal(order[0], 'open')
+})
+
 test('分享图：没有网址；名字在右下角，清空就不留，再长也碰不到左边的插件名', () => {
   const em = (s) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 1 : c === 'W' ? 0.95 : 0.6), 0)
   for (const lang of ['zh', 'en']) for (const kind of KINDS) {
