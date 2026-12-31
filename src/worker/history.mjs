@@ -84,6 +84,21 @@ export function createHistory(store) {
   return {
     load,
     get whole() { return ready && !broken.size }, // 每个月都读出来了
+    machineIds() {
+      return Object.entries(months)
+        .filter(([, ms]) => Object.values(ms).some((m) => m && Object.keys(m).length > 0))
+        .map(([mid]) => mid)
+    },
+    async forget(mid) {
+      const prefix = `${PREFIX}${mid}.`
+      const keys = new Set(Object.keys(months[mid] || {}).map((month) => keyOf(mid, month)))
+      for (const k of broken) if (k.startsWith(prefix)) keys.add(k)
+      for (const k of keys) {
+        if (typeof store.delete === 'function') await store.delete(k)
+        broken.delete(k)
+      }
+      delete months[mid]
+    },
     // 合并一台设备的新摘要并落盘；写失败会抛出来，内存里仍是上一份
     async save(mid, summary) {
       await load()

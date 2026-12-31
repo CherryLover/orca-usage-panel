@@ -3,7 +3,7 @@
 // ============================================================================
 import { L } from '../../shared/i18n.js'
 import { esc, hm } from '../core/format.js'
-import { comboKeys, countedMachines, total } from '../core/model.js'
+import { comboKeys, countedMachines, period, total, visibleMachines } from '../core/model.js'
 
 const icon = (size, body, w = 2) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" aria-hidden="true">${body}</svg>`
 const GEAR = icon(15, '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>')
@@ -27,7 +27,9 @@ export const deviceTips = (machines, dev, of, fmt) => machines.filter((m) => dev
 
 export function header(R, S) {
   const syncing = !!S.sync.syncing
-  const included = countedMachines(R)
+  const included = S.tab === 'quota'
+    ? countedMachines(R).filter((m) => !m.archived)
+    : S.range ? visibleMachines(R, S, period(R, S)) : countedMachines(R)
   const live = new Map((S.sync.machines || []).map((m) => [m.id, m]))
   const bad = included.filter((m) => ['error', 'no-workspace'].includes((live.get(m.id) || m).status)).length
   const sub = S.modeError ? L.modeFailed : syncing ? L.refreshing : S.refreshError ? L.refreshFailed

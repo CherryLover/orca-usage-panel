@@ -37,7 +37,7 @@ function dayFor(days, usd) {
 // 评判一轮，返回新的一份。machines 是计入的设备，steady = 这一轮每台都读到了
 export function judge(book, { days, machines, sets, today }) {
   const read = machines.filter((m) => m.summary)
-  const ok = read.filter((m) => m.status === 'ok')
+  const ok = read.filter((m) => m.status === 'ok' || m.archived)
   const known = new Set(book.devs || [])
   const watching = !!book.at && ok.length === read.length && read.every((m) => known.has(m.id))
   const got = each((k) => ({ ...book.got?.[k] })), fresh = each((k) => [...(book.fresh?.[k] || [])])

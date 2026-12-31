@@ -28,6 +28,14 @@ export function deviceSettings(R, S) {
   const live = new Map((S.sync.machines || []).map((m) => [m.id, m]))
   const names = new Map(R.machines.map((m) => [m.id, m.name]))
   const rows = R.machines.map((m) => {
+    if (m.archived) {
+      const state = m.included ? L.historyOnly : L.notCounted
+      return `<div class="setrow setrow-arch"><i style="background:${m.included ? m.color : 'var(--off)'}"></i>
+        <span class="grow"><span>${esc(m.name)}</span><em>${L.archived}</em></span>
+        <span class="num muted">${state}</span>
+        <button type="button" class="link-btn" data-act="forgetMachine" data-v="${esc(m.id)}" title="${L.forgetMachineTip(esc(m.name))}">${L.forgetMachine}</button>
+        <input type="checkbox" data-act="include" data-v="m:${esc(m.id)}" ${m.included ? 'checked' : ''} aria-label="${L.include(esc(m.name))}"></div>`
+    }
     const x = live.get(m.id) || m, twin = m.included && m.twin && names.get(m.twin)
     const state = twin ? L.twinShort : !m.included ? (m.local ? L.notCounted : L.off) : x.status === 'syncing' ? L.reading : x.status === 'error' ? L.connectFailed : x.status === 'no-workspace' ? L.noWorkspaceShort : x.syncedAt ? L.syncedShort(hm(x.syncedAt)) : L.notRead
     const warn = m.included && !twin && (x.status === 'error' || x.status === 'no-workspace')

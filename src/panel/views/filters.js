@@ -3,7 +3,7 @@
 // ============================================================================
 import { L } from '../../shared/i18n.js'
 import { dayLabel, dayWeek, esc, fmtTok, fmtUsd } from '../core/format.js'
-import { countedMachines, daily, level, total } from '../core/model.js'
+import { daily, level, total, visibleMachines } from '../core/model.js'
 import { CAL, CROSS, seg } from './frame.js'
 
 function dayPicker(R, S, P) {
@@ -12,8 +12,8 @@ function dayPicker(R, S, P) {
   return `<div class="daychip${on ? ' on' : ''}"><button data-act="cal" aria-expanded="${!!S.calOpen}" aria-label="${L.pickDay}">${CAL}<span class="num${on ? '' : ' roomy'}">${on ? dayLabel(R.days[P.to]) : L.pickDay}</span></button>${clear}</div>`
 }
 
-function machineChips(R, S) {
-  return countedMachines(R).map((m) => {
+function machineChips(R, S, P) {
+  return visibleMachines(R, S, P).map((m) => {
     const off = !!S.offDev[m.id]
     return `<button class="chip${off ? ' off' : ''}" data-act="dev" data-v="${esc(m.id)}" aria-pressed="${!off}" title="${L.chipTip}"><i style="background:${off ? 'var(--off)' : m.color}"></i>${esc(m.name)}</button>`
   }).join('')
@@ -29,7 +29,7 @@ function sourceChips(R, S, P) {
 }
 
 function inviteText(R) {
-  const closed = R.machines.filter((m) => !m.local && !m.included)
+  const closed = R.machines.filter((m) => !m.local && !m.archived && !m.included)
   if (!closed.length) return ''
   const wsl = closed.filter((m) => m.wsl).length
   const kind = wsl === closed.length ? 'wsl' : wsl > 0 ? 'mixed' : 'remote'
@@ -42,7 +42,7 @@ export function filterBar(R, S, P, keys) {
   const cur = P.who === 'day' ? null : P.who === 'today' ? 'today' : S.range
   return `<div class="filters"><div class="row-b">${seg([['today', L.today], ['7', L.ranges[7]], ['30', L.ranges[30]], ['all', L.ranges.all]], cur, 'range')}${dayPicker(R, S, P)}</div>
     ${S.calOpen ? calendar(R, S, P, keys) : ''}
-    <div class="chips">${machineChips(R, S)}<button class="chip ghost" data-act="srcOpen" aria-expanded="${!!S.srcOpen}">${L.providersCap(offSrc)} <b class="turn">›</b></button></div>
+    <div class="chips">${machineChips(R, S, P)}<button class="chip ghost" data-act="srcOpen" aria-expanded="${!!S.srcOpen}">${L.providersCap(offSrc)} <b class="turn">›</b></button></div>
     ${S.srcOpen ? sourceChips(R, S, P) : ''}
     ${invite ? `<button class="invite" data-act="view" data-v="settings">${invite}</button>` : ''}</div>`
 }

@@ -130,3 +130,35 @@ test('worker：额度命令失败或跳过时保留上次有效额度，同时�
     assert.equal((await handlers['usage.get']()).report.quota[0].items.length, 4)
   } finally { await w.stop() }
 })
+
+test('prepaidBalance：严格白名单提取币种和金额；非法币种、负数、不可用和隐私字段全部丢弃', () => {
+  const items = pickQuota({
+    rateLimits: {
+      deepseek: {
+        provider: 'deepseek', status: 'ok', updatedAt: 10,
+        prepaidBalance: {
+          available: true,
+          email: MAIL,
+          entries: [
+            { currencyCode: 'CNY', total: 120.5, granted: 20.5, toppedUp: 100, accountId: ID },
+            { currencyCode: 'USD', total: 50, granted: 0, toppedUp: 50 },
+            { currencyCode: MAIL, total: 99 },
+            { currencyCode: 'eur', total: 10 },
+            { currencyCode: 'CNY', total: -1 },
+            { currencyCode: 'CNY', total: Number.NaN }
+          ]
+        }
+      },
+      off: {
+        provider: 'off', status: 'ok', updatedAt: 10,
+        prepaidBalance: { available: false, entries: [{ currencyCode: 'USD', total: 99 }] }
+      }
+    }
+  })
+  assert.deepEqual(items[0].balance, [
+    { currency: 'CNY', total: 120.5, granted: 20.5, toppedUp: 100 },
+    { currency: 'USD', total: 50, granted: 0, toppedUp: 50 }
+  ])
+  assert.doesNotMatch(JSON.stringify(items), /@|example|acct_/i)
+  assert.equal('balance' in items[1], false)
+})

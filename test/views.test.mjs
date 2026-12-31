@@ -10,6 +10,7 @@ import { saveImage, sendToX } from '../src/panel/share/deliver.js'
 import { goodArt } from '../src/panel/share/goods.js'
 import { feedbackLink } from '../src/panel/views/frame.js'
 import { mainView } from '../src/panel/views/main.js'
+import { settingsView } from '../src/panel/views/settings.js'
 import { CNY_PER_USD, GOODS_EN, GOODS_ZH } from '../src/shared/goods.js'
 import { L, useLang, WORDS } from '../src/shared/i18n.js'
 import { buildReport } from '../src/worker/report.mjs'
@@ -606,4 +607,71 @@ test('筛选区未开启设备提示：区分纯 WSL、混合、纯远程三种�
   assert.match(view(make([rem1], { 'm:env:a': true })), /class="invite"[^>]*>1 remote machine is off by default\. Turn it on in settings ›<\/button>/)
   assert.match(view(make([rem1, rem2], { 'm:env:a': true, 'm:env:b': true })), /class="invite"[^>]*>2 remote machines are off by default\. Turn them on in settings ›<\/button>/)
   useLang('zh')
+})
+
+test('额度：预付账户余额正常出卡、不落入无额度列表，并在充值与赠送同时存在时展示拆分', () => {
+  const ds = { provider: 'deepseek', status: 'ok', failure: null, updatedAt: now, windows: [], balance: [{ currency: 'CNY', total: 120.5, toppedUp: 100, granted: 20.5 }] }
+  const R = report(every(9, 1e6), { quota: { at: now, error: null, items: [ds] } })
+  R.combos['local|deepseek'] = { tok: R.days.map(() => 1e5), usd: R.days.map(() => 0.5), heat: [] }
+  R.providers.push({ id: 'deepseek', name: 'DeepSeek', machines: ['local'], orcaSessions: 1, last: now, status: 'ok', models: ['deepseek-flash'], included: true })
+  useLang('zh')
+  const zhHtml = view(R, { tab: 'quota' })
+  assert.match(zhHtml, /data-key="local\|deepseek"[\s\S]*账户余额[\s\S]*¥120\.50[\s\S]*充值 ¥100\.00 · 赠送 ¥20\.50/)
+  assert.doesNotMatch(zhHtml, /data-key="none"[\s\S]*local\|deepseek/)
+  useLang('en')
+  const enHtml = view(R, { tab: 'quota' })
+  assert.match(enHtml, /Prepaid balance[\s\S]*¥120\.50[\s\S]*Top-up ¥100\.00 · Granted ¥20\.50/)
+  useLang('zh')
+})
+
+test('归档设备：所选范围内无数据时自动隐藏，有数据时自动显示并标注仅历史，不影响今日基准与设置页', () => {
+  const days = Array.from({ length: 9 }, (_, i) => day(8 - i))
+  const localCells = days.map((d) => [d, 12, 'claude', 'm', 1e6, 0, 0, 0, 0])
+  const oldCells = [[day(3), 12, 'claude', 'm', 2e6, 0, 0, 0, 0]]
+  const R = buildReport({
+    machines: [
+      { id: 'local', name: 'desktop', kind: 'local', status: 'ok', syncedAt: now, summary: { machine: {}, orca: { catalog: {} }, providers: { claude: { status: 'ok', orcaSessions: 1 } }, bots: [], cells: localCells, projects: [], sessions: [] } },
+      { id: 'env:wsl:old', name: 'OldWSL', kind: 'archived', archived: true, wsl: true, status: 'archived', syncedAt: null, summary: { machine: {}, orca: { catalog: {} }, providers: {}, bots: [], cells: oldCells, projects: [], sessions: [] } }
+    ],
+    price: () => PRICE, tz: 'UTC', now, excluded: {}
+  })
+  // 归档设备 syncedAt 为空时，totalByNow 不应把历史日期拉高今日 7 日基准
+  const todayBase = ask(R, baseline, { range: 'today' })
+  assert.equal(todayBase, 1e6)
+
+  for (const [lang, oneDev, twoDevs] of [['zh', '1 台设备', '2 台设备'], ['en', '1 machine', '2 machines']]) {
+    useLang(lang)
+    // 今天无数据：筛选 chip、概览行均隐藏，顶栏仅计 1 台，但设置页仍可见
+    const htmlToday = view(R, { range: 'today' })
+    assert.doesNotMatch(htmlToday, /data-v="env:wsl:old"/)
+    assert.doesNotMatch(htmlToday, /data-key="env:wsl:old"/)
+    assert.ok(htmlToday.includes(oneDev), `${lang} today header`)
+    assert.match(settingsView(R, { view: 'settings', sync: { machines: [] } }), /data-act="forgetMachine" data-v="env:wsl:old"/)
+
+    // 7 天 / 全部 / 选中那天：有数据自动出现，标注已移除仅历史，顶栏计 2 台
+    for (const rangeOpt of [{ range: '7' }, { range: 'all' }, { range: 'day', day: day(3) }]) {
+      const html = view(R, rangeOpt)
+      assert.match(html, /data-act="dev" data-v="env:wsl:old"/)
+      assert.match(html, new RegExp(`data-key="env:wsl:old"[\\s\\S]*${WORDS[lang].archived}`))
+      assert.ok(html.includes(twoDevs), `${lang} ${rangeOpt.range} header`)
+    }
+
+    // 额度页不计归档设备
+    assert.ok(view(R, { tab: 'quota', range: '7' }).includes(oneDev))
+  }
+
+  useLang('zh')
+  // 在有数据的范围内手动剔除后，chip 仍保留划线状态便于点回
+  const toggledOff = view(R, { range: '7', offDev: { 'env:wsl:old': true } })
+  assert.match(toggledOff, /class="chip off" data-act="dev" data-v="env:wsl:old"/)
+
+  // 切回无数据的今天（即使 offDev 仍记着它），本机为 0 时仍应提示休息而非误报筛选
+  const zeroToday = buildReport({
+    machines: [
+      { id: 'local', name: 'desktop', kind: 'local', status: 'ok', syncedAt: now, summary: { machine: {}, orca: { catalog: {} }, providers: { claude: { status: 'ok', orcaSessions: 1 } }, bots: [], cells: [], projects: [], sessions: [] } },
+      { id: 'env:wsl:old', name: 'OldWSL', kind: 'archived', archived: true, wsl: true, status: 'archived', syncedAt: null, summary: { machine: {}, orca: { catalog: {} }, providers: {}, bots: [], cells: oldCells, projects: [], sessions: [] } }
+    ],
+    price: () => PRICE, tz: 'UTC', now, excluded: {}
+  })
+  assert.match(view(zeroToday, { range: 'today', offDev: { 'env:wsl:old': true } }), /class="rest"/)
 })

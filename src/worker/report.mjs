@@ -89,7 +89,7 @@ export function buildReport({ machines: found, price, tz, now = Date.now(), excl
   return {
     generatedAt: now, tz, today, days,
     machines: machines.map((m, i) => ({
-      id: m.id, name: m.name || (m.summary && m.summary.machine.hostname) || m.id, local: m.kind === 'local', wsl: !!m.wsl,
+      id: m.id, name: m.name || (m.summary && m.summary.machine.hostname) || m.id, local: m.kind === 'local', archived: !!m.archived, wsl: !!m.wsl,
       color: COLORS[i % COLORS.length], status: m.status, error: m.error || null, syncedAt: m.syncedAt || null,
       included: !excluded[`m:${m.id}`], twin: m.twin || null, providers: m.summary ? m.summary.providers : {}
     })),
@@ -101,7 +101,7 @@ export function buildReport({ machines: found, price, tz, now = Date.now(), excl
       return { mid, p, model, days: Object.entries(d).map(([i, [t, u, ...kinds]]) => [Number(i), t, r4(u), ...kinds]) }
     }),
     projects: projectsOf(withData, DI, priced),
-    quota: machines.filter((m) => m.summary && !excluded[`m:${m.id}`]).map((m) => ({ mid: m.id, ...(m.summary.quota || { at: null, error: 'not-read', items: [] }), past: quotaPast[m.id] || {} })),
+    quota: machines.filter((m) => m.summary && !m.archived && !excluded[`m:${m.id}`]).map((m) => ({ mid: m.id, ...(m.summary.quota || { at: null, error: 'not-read', items: [] }), past: quotaPast[m.id] || {} })),
     labels: Object.fromEntries([...used.keys()].map((id) => [id, labels[id] ? labels[id].label : null])),
     prices: [...used].sort((a, b) => b[1].tok - a[1].tok).map(([model, u]) => ({ model, provider: u.provider, label: labels[model] ? labels[model].label : null, tok: u.tok, price: priced(model) })),
     sessions: sessionsOf(withData, DI, priced),

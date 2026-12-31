@@ -52,6 +52,11 @@ export function storage(orca) {
       await write(key, next)
       if (raw !== undefined) lastRaw.set(key, raw)
       if (isMark(old)) await Promise.all(chunksOf(key, old).map(drop))
+    },
+    async delete(key) {
+      const old = await read(key)
+      await drop(key)
+      if (isMark(old)) await Promise.all(chunksOf(key, old).map(drop))
     }
   }
 }

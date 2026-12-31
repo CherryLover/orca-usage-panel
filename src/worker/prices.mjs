@@ -12,7 +12,9 @@ const ORDER = ['anthropic', 'openai', 'google', 'deepseek', 'xai', 'litellm', 'm
 const DAY = 24 * 3600 * 1000
 const ALIASES = {
   'gemini-flash-worker-agy': 'gemini-helium',
-  'gemini-4-helium': 'gemini-helium'
+  'gemini-4-helium': 'gemini-helium',
+  'gemini-pro-orchestrator-neon': 'gemini-4-neon',
+  'gemini-pro-orchestrator': 'gemini-4-carbon'
 }
 
 // 模型 id 规整：去掉 "anthropic/" 前缀、日期后缀、[1m] 之类的标记

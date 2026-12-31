@@ -27,7 +27,7 @@ function periodTitle(R, P) {
 const big = (v, fmt, id) => `<span class="num big" data-roll="${v}" data-fmt="${id}">${fmt(v)}</span>`
 
 function machineRow(m, tok, usd, all, reading) {
-  const note = `${m.local ? L.thisMachine : m.wsl ? L.wsl : L.remote}${m.status === 'error' ? ` · ${L.stale}` : ''}`
+  const note = `${m.archived ? L.archived : m.local ? L.thisMachine : m.wsl ? L.wsl : L.remote}${m.status === 'error' ? ` · ${L.stale}` : ''}`
   const text = tok ? fmtTok(tok) : reading ? L.reading : m.status === 'no-workspace' || !m.syncedAt ? L.unreadable : L.noUse
   return `<div class="drow" data-key="${esc(m.id)}"><i class="dot" style="background:${m.color}"></i><span class="cut">${esc(m.name)} <em>${note}</em></span><span class="num strong">${text}</span><span class="num soft">${tok ? fmtUsd(usd) : ''}</span><span class="num mut">${tok ? pct(tok, all) : ''}</span></div>`
 }
@@ -41,7 +41,7 @@ function summary(R, S, keys, P, note) {
   const ms = shownMachines(R, S)
   const tok = total(R, keys, P.from, P.to, 'tok')
   const usd = total(R, keys, P.from, P.to, 'usd')
-  const rows = ms.map((m) => ({ m, tok: byMachine(R, keys, m.id, P.from, P.to, 'tok'), usd: byMachine(R, keys, m.id, P.from, P.to, 'usd') }))
+  const rows = ms.map((m) => ({ m, tok: byMachine(R, keys, m.id, P.from, P.to, 'tok'), usd: byMachine(R, keys, m.id, P.from, P.to, 'usd') })).filter((r) => !r.m.archived || r.tok > 0)
   const base = baseline(R, keys, P)
   const top = topProject(R, keys, P)
   return `<section class="roomy-gap"><div class="lead"><div class="mut">${periodTitle(R, P)}</div><div class="say">${headline(R, keys, P)}</div>${top ? `<div class="soft">${esc(top)}</div>` : ''}</div>

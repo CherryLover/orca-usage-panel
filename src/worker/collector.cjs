@@ -378,6 +378,17 @@ var TIMEOUT_MS = 25e3;
 var code = (v) => typeof v === "string" && /^[a-z][a-z0-9-]{0,39}$/.test(v) ? v : null;
 var label = (v) => typeof v === "string" && /^[\p{L}\p{N} .·:+/()_-]{1,40}$/u.test(v) ? v : null;
 var finite = (v) => Number.isFinite(v) ? v : null;
+var currency = (v) => typeof v === "string" && /^[A-Z]{3}$/.test(v) ? v : null;
+function pickBalance(b) {
+  if (!b || typeof b !== "object" || b.available !== true || !Array.isArray(b.entries)) return [];
+  return b.entries.map((e) => {
+    if (!e || typeof e !== "object") return null;
+    const c = currency(e.currencyCode), total = finite(e.total);
+    if (!c || total === null || total < 0) return null;
+    const granted = finite(e.granted), toppedUp = finite(e.toppedUp);
+    return { currency: c, total, granted: granted !== null && granted >= 0 ? granted : null, toppedUp: toppedUp !== null && toppedUp >= 0 ? toppedUp : null };
+  }).filter(Boolean);
+}
 var slug = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}.]+/gu, "-");
 function poolOf(w) {
   const group = label(w.group);
@@ -396,12 +407,14 @@ var same = (a, b) => a.used === b.used && a.minutes === b.minutes && a.resetsAt 
 function pickProvider(e) {
   const buckets = (Array.isArray(e.buckets) ? e.buckets : []).map((w) => pickWindow("bucket", w)).filter(Boolean);
   const plain = buckets.some((b) => b.pool) ? [] : WINDOWS.map((k) => pickWindow(k, e[k])).filter((w) => w && !buckets.some((b) => same(b, w)));
+  const balance = pickBalance(e.prepaidBalance);
   return {
     provider: code(e.provider),
     status: code(e.status) || "unavailable",
     failure: code(e.usageMetadata && e.usageMetadata.failureKind),
     updatedAt: finite(e.updatedAt),
-    windows: [...plain, ...buckets]
+    windows: [...plain, ...buckets],
+    ...balance.length ? { balance } : {}
   };
 }
 function pickQuota(result) {

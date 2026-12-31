@@ -9,7 +9,7 @@ import { readOrca, titleOf } from '../src/collect/orca-db.mjs'
 import { decode, parsePage } from '../src/worker/channel.mjs'
 import { createOpener, pluginKey } from '../src/worker/open-panel.mjs'
 import { parseAnthropic, parseGoogle, parseOpenAI } from '../src/worker/price-sources.mjs'
-import { normalize } from '../src/worker/prices.mjs'
+import { createPriceBook, normalize } from '../src/worker/prices.mjs'
 import { costOf } from '../src/worker/report.mjs'
 import { gzipSync } from 'node:zlib'
 
@@ -93,4 +93,24 @@ test('orca-db 会话标题：providerConversationTitle 为对象或字符串都�
     const byId = Object.fromEntries(records.map((r) => [r.orcaId, r.name]))
     assert.deepEqual(byId, { s1: '手写会话名', s2: 'AGY 对象标题', s3: '纯字符串标题', s4: null })
   } finally { rmSync(home, { recursive: true, force: true }) }
+})
+
+test('价格别名：内部路由模型套用对应基础模型，手动改价仍优先', async () => {
+  const data = { 'prices.fetched': { at: Date.now(), tables: {} } }
+  const store = { get: async (k) => data[k] ?? null, set: async (k, v) => { data[k] = structuredClone(v) } }
+  const book = createPriceBook(store)
+  const price = await book.resolver()
+  const neon = price('gemini-pro-orchestrator-neon')
+  assert.equal(neon.exact, false)
+  assert.equal(neon.via, 'gemini-4-neon')
+  assert.equal(neon.in, 3)
+  const carbon = price('gemini-pro-orchestrator')
+  assert.equal(carbon.exact, false)
+  assert.equal(carbon.via, 'gemini-4-carbon')
+  assert.equal(carbon.in, 4)
+  await book.setManual('gemini-pro-orchestrator-neon', { in: 9, out: 18, cr: 1, cw5: null, cw1h: null })
+  const manual = (await book.resolver())('gemini-pro-orchestrator-neon')
+  assert.equal(manual.src, 'manual')
+  assert.equal(manual.exact, true)
+  assert.equal(manual.in, 9)
 })

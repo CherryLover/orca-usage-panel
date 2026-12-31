@@ -104,6 +104,9 @@ i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: no
 
 /* ---- 设置 ---- */
 .setrow { display: grid; grid-template-columns: 10px 1fr auto 20px; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid var(--accent); cursor: pointer; }
+.setrow-arch { grid-template-columns: 10px 1fr auto auto 20px; cursor: default; }
+.link-btn { border: 0; background: transparent; color: var(--muted); font-size: 11px; padding: 2px 4px; text-decoration: underline; text-underline-offset: 2px; }
+.link-btn:hover { color: var(--danger); }
 .setrow i { border-radius: 50%; }
 .grow { display: flex; flex-direction: column; min-width: 0; }
 .grow > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -283,6 +286,9 @@ i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: no
 .prow > span:first-child { text-align: left; white-space: nowrap; }
 .none { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .none > .mut { grid-column: 1 / -1; }
+.balance { display: flex; flex-direction: column; gap: 2px; }
+.quota + .balance { padding-top: 10px; border-top: 1px solid var(--line); }
+.balance-val { font-size: 22px; font-weight: 700; line-height: 1.2; }
 
 /* ---- 新功能说明 ---- */
 .try { align-self: flex-start; }
@@ -628,6 +634,10 @@ const zh = {
   thisMachine: '本机',
   remote: '远程环境',
   wsl: 'WSL',
+  archived: '已移除 · 仅历史',
+  historyOnly: '仅历史',
+  forgetMachine: '清除',
+  forgetMachineTip: (name) => `清除 ${name} 的历史记录`,
   syncDone: (ok, bad) => `${bad} 台读不了 · ${ok} 台已同步`,
   refreshFailed: '刷新失败，保留上次数据',
   modeFailed: '额度显示偏好保存失败',
@@ -883,6 +893,8 @@ const zh = {
     expired: (pct) => `上次读到时用了 ${pct}%，之后已经重置，等 Orca 下次更新`,
     past: '前几期', pastNote: '当期已用', full: '用满',
     partial: (day) => `最后一次读到是 ${day}，之后没有记录`,
+    balance: '账户余额',
+    balanceSplit: (toppedUp, granted) => `充值 ${toppedUp} · 赠送 ${granted}`,
     none: '没有额度的来源', noneNote: '近 7 天用量',
     empty: '最近 7 天没有用量，也没有读到额度。',
     why: {
@@ -1025,6 +1037,10 @@ const en = {
   thisMachine: 'This machine',
   remote: 'Remote',
   wsl: 'WSL',
+  archived: 'Removed · history only',
+  historyOnly: 'History only',
+  forgetMachine: 'Clear',
+  forgetMachineTip: (name) => `Clear saved history for ${name}`,
   syncDone: (ok, bad) => `${bad} can’t be read · ${ok} synced`,
   refreshFailed: 'Refresh failed. Showing the last reading.',
   modeFailed: 'Couldn’t save the limit display preference.',
@@ -1269,6 +1285,8 @@ const en = {
     expired: (pct) => `Was ${pct}% used at the last reading. It has reset since; waiting for Orca to update.`,
     past: 'Earlier periods', pastNote: 'How much was used', full: 'Full',
     partial: (day) => `Last read on ${day}, nothing after that`,
+    balance: 'Prepaid balance',
+    balanceSplit: (toppedUp, granted) => `Top-up ${toppedUp} · Granted ${granted}`,
     none: 'Providers without a limit', noneNote: 'Usage, last 7 days',
     empty: 'No usage in the last 7 days and no limits found.',
     why: {
@@ -1522,8 +1540,17 @@ function comboKeys(R, S) {
 const countedMachines = (R) => R.machines.filter((m) => m.included && !m.twin)
 const shownMachines = (R, S) => countedMachines(R).filter((m) => !S.offDev[m.id])
 
-function isFiltered(R, S) {
-  return countedMachines(R).some((m) => S.offDev[m.id]) || R.providers.some((p) => p.included && S.offSrc[p.id])
+// 计入的设备中，已移除的历史设备仅在当前时间范围内有数据时显示（不看 offDev，便于手动剔除后仍能点回）
+function visibleMachines(R, S, P) {
+  const offSrc = (S && S.offSrc) || {}
+  const providerOn = new Set(R.providers.filter((p) => p.included && !offSrc[p.id]).map((p) => p.id))
+  const keys = Object.keys(R.combos).filter((k) => providerOn.has(splitKey(k)[1]))
+  return countedMachines(R).filter((m) => !m.archived || byMachine(R, keys, m.id, P.from, P.to, 'tok') > 0)
+}
+
+function isFiltered(R, S, P) {
+  const ms = P ? visibleMachines(R, S, P) : countedMachines(R)
+  return ms.some((m) => S.offDev[m.id]) || R.providers.some((p) => p.included && S.offSrc[p.id])
 }
 
 function period(R, S) {
@@ -1601,7 +1628,7 @@ function clockAt(R, ms) {
 // 连不上的设备只读到上次同步为止，它的以前几天也只算到那个钟点；今天还没同步过的，两边都不算它
 function totalByNow(R, keys, n) {
   const last = R.days.length - 1
-  const till = new Map(R.machines.map((m) => [m.id, clockAt(R, Math.min(R.generatedAt, m.syncedAt || R.generatedAt)) - last * 24]))
+  const till = new Map(R.machines.map((m) => [m.id, m.archived && !m.syncedAt ? 0 : clockAt(R, Math.min(R.generatedAt, m.syncedAt || R.generatedAt)) - last * 24]))
   return keys.reduce((all, k) => {
     const end = till.get(splitKey(k)[0])
     return all + R.combos[k].heat.reduce((s, [i, h, t]) => (i < last && i >= last - n ? s + t * Math.min(1, Math.max(0, end - h)) : s), 0)
@@ -1960,7 +1987,7 @@ function phrase(R, P, rule, n) {
 function care(R, S, keys, P) {
   const tok = daily(R, keys, 'tok')
   const used = total(R, keys, P.from, P.to, 'tok')
-  if (!used) return isFiltered(R, S) ? null : phrase(R, P, 'rest', 0)
+  if (!used) return isFiltered(R, S, P) ? null : phrase(R, P, 'rest', 0)
   if (!P.single || S.reading) return null // 还没读完，不急着评价
   const before = tok.slice(0, P.to)
   const lastUsed = before.findLastIndex((x) => x > 0)
@@ -2737,7 +2764,9 @@ const deviceTips = (machines, dev, of, fmt) => machines.filter((m) => dev[m.id] 
 
 function header(R, S) {
   const syncing = !!S.sync.syncing
-  const included = countedMachines(R)
+  const included = S.tab === 'quota'
+    ? countedMachines(R).filter((m) => !m.archived)
+    : S.range ? visibleMachines(R, S, period(R, S)) : countedMachines(R)
   const live = new Map((S.sync.machines || []).map((m) => [m.id, m]))
   const bad = included.filter((m) => ['error', 'no-workspace'].includes((live.get(m.id) || m).status)).length
   const sub = S.modeError ? L.modeFailed : syncing ? L.refreshing : S.refreshError ? L.refreshFailed
@@ -2934,8 +2963,8 @@ function dayPicker(R, S, P) {
   return `<div class="daychip${on ? ' on' : ''}"><button data-act="cal" aria-expanded="${!!S.calOpen}" aria-label="${L.pickDay}">${CAL}<span class="num${on ? '' : ' roomy'}">${on ? dayLabel(R.days[P.to]) : L.pickDay}</span></button>${clear}</div>`
 }
 
-function machineChips(R, S) {
-  return countedMachines(R).map((m) => {
+function machineChips(R, S, P) {
+  return visibleMachines(R, S, P).map((m) => {
     const off = !!S.offDev[m.id]
     return `<button class="chip${off ? ' off' : ''}" data-act="dev" data-v="${esc(m.id)}" aria-pressed="${!off}" title="${L.chipTip}"><i style="background:${off ? 'var(--off)' : m.color}"></i>${esc(m.name)}</button>`
   }).join('')
@@ -2951,7 +2980,7 @@ function sourceChips(R, S, P) {
 }
 
 function inviteText(R) {
-  const closed = R.machines.filter((m) => !m.local && !m.included)
+  const closed = R.machines.filter((m) => !m.local && !m.archived && !m.included)
   if (!closed.length) return ''
   const wsl = closed.filter((m) => m.wsl).length
   const kind = wsl === closed.length ? 'wsl' : wsl > 0 ? 'mixed' : 'remote'
@@ -2964,7 +2993,7 @@ function filterBar(R, S, P, keys) {
   const cur = P.who === 'day' ? null : P.who === 'today' ? 'today' : S.range
   return `<div class="filters"><div class="row-b">${seg([['today', L.today], ['7', L.ranges[7]], ['30', L.ranges[30]], ['all', L.ranges.all]], cur, 'range')}${dayPicker(R, S, P)}</div>
     ${S.calOpen ? calendar(R, S, P, keys) : ''}
-    <div class="chips">${machineChips(R, S)}<button class="chip ghost" data-act="srcOpen" aria-expanded="${!!S.srcOpen}">${L.providersCap(offSrc)} <b class="turn">›</b></button></div>
+    <div class="chips">${machineChips(R, S, P)}<button class="chip ghost" data-act="srcOpen" aria-expanded="${!!S.srcOpen}">${L.providersCap(offSrc)} <b class="turn">›</b></button></div>
     ${S.srcOpen ? sourceChips(R, S, P) : ''}
     ${invite ? `<button class="invite" data-act="view" data-v="settings">${invite}</button>` : ''}</div>`
 }
@@ -3099,7 +3128,7 @@ function periodTitle(R, P) {
 const big = (v, fmt, id) => `<span class="num big" data-roll="${v}" data-fmt="${id}">${fmt(v)}</span>`
 
 function machineRow(m, tok, usd, all, reading) {
-  const note = `${m.local ? L.thisMachine : m.wsl ? L.wsl : L.remote}${m.status === 'error' ? ` · ${L.stale}` : ''}`
+  const note = `${m.archived ? L.archived : m.local ? L.thisMachine : m.wsl ? L.wsl : L.remote}${m.status === 'error' ? ` · ${L.stale}` : ''}`
   const text = tok ? fmtTok(tok) : reading ? L.reading : m.status === 'no-workspace' || !m.syncedAt ? L.unreadable : L.noUse
   return `<div class="drow" data-key="${esc(m.id)}"><i class="dot" style="background:${m.color}"></i><span class="cut">${esc(m.name)} <em>${note}</em></span><span class="num strong">${text}</span><span class="num soft">${tok ? fmtUsd(usd) : ''}</span><span class="num mut">${tok ? pct(tok, all) : ''}</span></div>`
 }
@@ -3113,7 +3142,7 @@ function summary(R, S, keys, P, note) {
   const ms = shownMachines(R, S)
   const tok = total(R, keys, P.from, P.to, 'tok')
   const usd = total(R, keys, P.from, P.to, 'usd')
-  const rows = ms.map((m) => ({ m, tok: byMachine(R, keys, m.id, P.from, P.to, 'tok'), usd: byMachine(R, keys, m.id, P.from, P.to, 'usd') }))
+  const rows = ms.map((m) => ({ m, tok: byMachine(R, keys, m.id, P.from, P.to, 'tok'), usd: byMachine(R, keys, m.id, P.from, P.to, 'usd') })).filter((r) => !r.m.archived || r.tok > 0)
   const base = baseline(R, keys, P)
   const top = topProject(R, keys, P)
   return `<section class="roomy-gap"><div class="lead"><div class="mut">${periodTitle(R, P)}</div><div class="say">${headline(R, keys, P)}</div>${top ? `<div class="soft">${esc(top)}</div>` : ''}</div>
@@ -3472,6 +3501,15 @@ function pastBlock(R, key, past, main, now) {
 const providerLabel = (R, id) => esc((R.providers.find((p) => p.id === id) || {}).name || id.replace(/(^|-)(\w)/g, (_, a, b) => (a ? ' ' : '') + b.toUpperCase()))
 const machineTag = (m) => `<span class="mut tag"><i class="dot" style="background:${m.color}"></i>${esc(m.name)}</span>`
 
+const CURRENCY_SYM = { CNY: '¥', USD: '$', EUR: '€' }
+const fmtBalance = (amount, curr) => `${CURRENCY_SYM[curr] || `${esc(curr)} `}${amount.toFixed(2)}`
+
+function balanceBlock(entries) {
+  return entries.map((e) => `<div class="balance" data-key="balance:${esc(e.currency)}">
+    <div class="row-b"><span class="mut">${L.quota.balance}</span><b class="num balance-val">${fmtBalance(e.total, e.currency)}</b></div>
+    ${e.toppedUp > 0 && e.granted > 0 ? `<div class="sub num">${L.quota.balanceSplit(fmtBalance(e.toppedUp, e.currency), fmtBalance(e.granted, e.currency))}</div>` : ''}</div>`).join('')
+}
+
 function card(R, m, item, past, now, usedMode) {
   const windows = [...item.windows].sort((a, b) => rank(a) - rank(b))
   const key = `${m.id}|${item.provider}`
@@ -3479,7 +3517,8 @@ function card(R, m, item, past, now, usedMode) {
   return `<section class="roomy-gap quota-card" data-key="${esc(key)}" style="--device:${m.color}"><div class="row-b"><h2 class="large">${providerLabel(R, item.provider)}</h2>${machineTag(m)}</div>
     ${old >= STALE_HOURS ? `<div class="warn small">${L.quota.old(old)}</div>` : ''}
     ${windows.map((w, i) => windowBlock(R, key, w, now, i === 0, usedMode, old >= STALE_HOURS)).join('')}
-    ${windows[0].minutes * 60_000 >= DAY ? pastBlock(R, key, past[item.provider], windows[0], now) : ''}</section>`
+    ${item.balance && item.balance.length ? balanceBlock(item.balance) : ''}
+    ${windows.length && windows[0].minutes * 60_000 >= DAY ? pastBlock(R, key, past[item.provider], windows[0], now) : ''}</section>`
 }
 
 // 为什么没有：先看命令有没有跑成，再看这一家给的说法
@@ -3501,7 +3540,7 @@ function quotaTab(R, S) {
   const last = R.days.length - 1
   const off = new Set(R.providers.filter((p) => !p.included).map((p) => p.id))
   const all = R.quota.map((q) => ({ q, m: R.machines.find((m) => m.id === q.mid) }))
-  const shown = all.flatMap(({ q, m }) => q.items.filter((x) => x.status === 'ok' && x.windows.length && !off.has(x.provider)).map((item) => ({ q, m, item })))
+  const shown = all.flatMap(({ q, m }) => q.items.filter((x) => x.status === 'ok' && (x.windows.length || (x.balance && x.balance.length)) && !off.has(x.provider)).map((item) => ({ q, m, item })))
   const has = new Set(shown.map(({ m, item }) => `${m.id}|${item.provider}`))
   const none = all.flatMap(({ q, m }) => Object.keys(R.combos).filter((k) => splitKey(k)[0] === m.id && !has.has(k) && !off.has(splitKey(k)[1])).map((k) => {
     const p = splitKey(k)[1]
@@ -3607,6 +3646,14 @@ function deviceSettings(R, S) {
   const live = new Map((S.sync.machines || []).map((m) => [m.id, m]))
   const names = new Map(R.machines.map((m) => [m.id, m.name]))
   const rows = R.machines.map((m) => {
+    if (m.archived) {
+      const state = m.included ? L.historyOnly : L.notCounted
+      return `<div class="setrow setrow-arch"><i style="background:${m.included ? m.color : 'var(--off)'}"></i>
+        <span class="grow"><span>${esc(m.name)}</span><em>${L.archived}</em></span>
+        <span class="num muted">${state}</span>
+        <button type="button" class="link-btn" data-act="forgetMachine" data-v="${esc(m.id)}" title="${L.forgetMachineTip(esc(m.name))}">${L.forgetMachine}</button>
+        <input type="checkbox" data-act="include" data-v="m:${esc(m.id)}" ${m.included ? 'checked' : ''} aria-label="${L.include(esc(m.name))}"></div>`
+    }
     const x = live.get(m.id) || m, twin = m.included && m.twin && names.get(m.twin)
     const state = twin ? L.twinShort : !m.included ? (m.local ? L.notCounted : L.off) : x.status === 'syncing' ? L.reading : x.status === 'error' ? L.connectFailed : x.status === 'no-workspace' ? L.noWorkspaceShort : x.syncedAt ? L.syncedShort(hm(x.syncedAt)) : L.notRead
     const warn = m.included && !twin && (x.status === 'error' || x.status === 'no-workspace')
@@ -3993,6 +4040,7 @@ const ACTIONS = {
   update: () => visit(S.update.url),
   feedback: () => visit(issueUrl(S.about), ISSUE_URL),
   include: async (v, el) => { await request('filter.set', { key: v, included: el.checked }); await load() },
+  forgetMachine: async (v) => { await request('machine.forget', { id: v }); await load() },
   edit: (v) => { S.editing = v },
   closeEdit: () => { S.editing = null },
   saveEdit: async () => {

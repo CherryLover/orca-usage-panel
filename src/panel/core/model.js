@@ -30,8 +30,17 @@ export function comboKeys(R, S) {
 export const countedMachines = (R) => R.machines.filter((m) => m.included && !m.twin)
 export const shownMachines = (R, S) => countedMachines(R).filter((m) => !S.offDev[m.id])
 
-export function isFiltered(R, S) {
-  return countedMachines(R).some((m) => S.offDev[m.id]) || R.providers.some((p) => p.included && S.offSrc[p.id])
+// 计入的设备中，已移除的历史设备仅在当前时间范围内有数据时显示（不看 offDev，便于手动剔除后仍能点回）
+export function visibleMachines(R, S, P) {
+  const offSrc = (S && S.offSrc) || {}
+  const providerOn = new Set(R.providers.filter((p) => p.included && !offSrc[p.id]).map((p) => p.id))
+  const keys = Object.keys(R.combos).filter((k) => providerOn.has(splitKey(k)[1]))
+  return countedMachines(R).filter((m) => !m.archived || byMachine(R, keys, m.id, P.from, P.to, 'tok') > 0)
+}
+
+export function isFiltered(R, S, P) {
+  const ms = P ? visibleMachines(R, S, P) : countedMachines(R)
+  return ms.some((m) => S.offDev[m.id]) || R.providers.some((p) => p.included && S.offSrc[p.id])
 }
 
 export function period(R, S) {
@@ -109,7 +118,7 @@ function clockAt(R, ms) {
 // 连不上的设备只读到上次同步为止，它的以前几天也只算到那个钟点；今天还没同步过的，两边都不算它
 export function totalByNow(R, keys, n) {
   const last = R.days.length - 1
-  const till = new Map(R.machines.map((m) => [m.id, clockAt(R, Math.min(R.generatedAt, m.syncedAt || R.generatedAt)) - last * 24]))
+  const till = new Map(R.machines.map((m) => [m.id, m.archived && !m.syncedAt ? 0 : clockAt(R, Math.min(R.generatedAt, m.syncedAt || R.generatedAt)) - last * 24]))
   return keys.reduce((all, k) => {
     const end = till.get(splitKey(k)[0])
     return all + R.combos[k].heat.reduce((s, [i, h, t]) => (i < last && i >= last - n ? s + t * Math.min(1, Math.max(0, end - h)) : s), 0)

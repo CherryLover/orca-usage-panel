@@ -205,7 +205,7 @@ Orca 会话记录里登记的其他账号目录，也按同样的结构读取。
 | `orca terminal create/send/read/close --environment` | 本机 | 在已开启的远程设备后台终端里运行采集脚本（Windows 上使用 `--shell powershell.exe` 并通过 `terminal send` 分片上传）并读回 gzip+base64 结果 |
 | `orca status --json` | 本机 | Orca 的版本号，点「反馈」时预填 |
 | `orca plugin open <key> --panel usage --json` | 本机，只在你点状态栏「今日」时 | 什么都不留；把右侧边栏切到本面板 |
-| `orca account list --json` | 本机和已开启的远程设备 | 每个来源的名字、状态、失败代号、读取时间，以及每个额度窗口的名字、管哪一组模型、已用百分比、时长、重置时间。返回里还有账号邮箱和 ID，在那台机器上就丢掉，不传回、不存、不写日志。不带刷新参数，不读登录凭据。 |
+| `orca account list --json` | 本机和已开启的远程设备 | 每个来源的名字、状态、失败代号、读取时间，每个额度窗口的名字、管哪一组模型、已用百分比、时长、重置时间，以及预付账户的币种和余额数字。返回里还有账号邮箱和 ID，在那台机器上就丢掉，不传回、不存、不写日志。不带刷新参数，不读登录凭据。 |
 | `zstd -dcq` | 本机和已开启的远程设备，只在那台的 Node 自己解不开压缩过的会话时：低于 22.15，或者自带的 zstd 没通过插件的自检（22.18、24.11 上见过，24.22.1 起正常） | 什么都不留；直接解到内存，不写解开后的文件 |
 | `osascript`（macOS）、`powershell`（Windows）、`wl-copy` 或 `xclip`（Linux） | 本机，只在你点「分享到 X」时 | 什么都不留；把图片放进剪贴板，会换掉原来的内容。Linux 上会先找你的桌面会话：看 `/tmp/.X11-unix`、`$XDG_RUNTIME_DIR` 和 `/tmp` 里的文件名、属主和时间，不打开文件 |
 
@@ -216,13 +216,14 @@ Orca 会话记录里登记的其他账号目录，也按同样的结构读取。
 | 键 | 内容 |
 | --- | --- |
 | `history.<设备>.<YYYY-MM>` | 每天的数字，按小时、provider、模型、项目 |
-| `machines` | 每台设备最近一次的摘要，含会话标题和额度 |
+| `machines` | 每台设备最近一次的摘要（含额度和已移除设备的元信息） |
+| `sessions.<设备>` | 每台设备最近的会话标题与按天明细（拆出以减小 `machines` 体积） |
 | `quota` | 每个额度最近 12 期：重置时间、见过的最高百分比、读取时间 |
 | `quotaMode` | 额度显示，`remaining`（剩余）或 `used`（已用） |
 | `alerts` | 这一期哪些额度提醒过、在哪些设备上读到的、什么时候说的 |
 | `goods` | 等价物：用哪一样衡量、你自己加的（名字、价格、单位、图标），中英文界面各一份 |
 | `badges` | 拿下了哪些、哪天拿下的、当时的名字和价格，算进来过的设备编号 |
-| `remotes`、`excluded`、`unit`、`lang`、`locale`、`care`、`shareName`、`shareShow`、`alertAt`、`alertLast`、`news` | 你的各项选择，以及新功能说明看过没有 |
+| `remotes`、`archivedOn`、`excluded`、`unit`、`lang`、`locale`、`care`、`shareName`、`shareShow`、`alertAt`、`alertLast`、`news` | 你的各项选择，以及新功能说明看过没有 |
 | `prices.*` | 价格表和你改过的价格 |
 | `update` | 上次查新版本的时间，和查到的最新版本号 |
 
