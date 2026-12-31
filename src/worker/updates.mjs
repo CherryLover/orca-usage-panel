@@ -7,9 +7,17 @@
 // ============================================================================
 export const REPO = 'CherryLover/orca-usage-panel'
 export const EVERY = 6 * 3600 * 1000
-const LATEST = `https://api.github.com/repos/${REPO}/releases/latest` // 这个接口本身就不含草稿和预发布
+const WEB_LATEST = `https://github.com/${REPO}/releases/latest` // 优先读跳转头，避免匿名 GitHub REST API 403 限流
+const API_LATEST = `https://api.github.com/repos/${REPO}/releases/latest` // 跳转拿不到时再兜底，本身不含草稿和预发布
+const TAG_URL = new RegExp(`^https://github\\.com/${REPO}/releases/tag/(v?\\d+\\.\\d+\\.\\d+)$`)
 
 const parse = (v) => { const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(v || '')); return m ? m.slice(1).map(Number) : null }
+const tagFromUrl = (url) => {
+  if (typeof url !== 'string') return null
+  const m = TAG_URL.exec(url)
+  return m ? m[1] : null
+}
+
 export function isNewer(a, b) {
   const [x, y] = [parse(a), parse(b)]
   if (!x || !y) return false
@@ -17,12 +25,28 @@ export function isNewer(a, b) {
   return i >= 0 && x[i] > y[i]
 }
 
-export async function latestTag(fetch = globalThis.fetch) {
-  const res = await fetch(LATEST, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'orca-plugin' }, signal: AbortSignal.timeout(15_000) })
+async function latestFromApi(fetch) {
+  const res = await fetch(API_LATEST, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'orca-plugin' }, signal: AbortSignal.timeout(15_000) })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   const r = await res.json()
   if (!r || r.draft || r.prerelease || !parse(r.tag_name)) throw new Error('no usable release')
   return r.tag_name
+}
+
+export async function latestTag(fetch = globalThis.fetch) {
+  const res = await fetch(WEB_LATEST, { method: 'HEAD', redirect: 'manual', headers: { 'User-Agent': 'orca-plugin' }, signal: AbortSignal.timeout(15_000) })
+  if (res.status === 404) throw new Error('HTTP 404')
+  const loc = res.headers && typeof res.headers.get === 'function' ? res.headers.get('location') : null
+  if (res.status >= 300 && res.status < 400 && loc) {
+    const tag = tagFromUrl(loc)
+    if (!tag) throw new Error('no usable release')
+    return tag
+  }
+  if (res.ok && res.url) {
+    const tag = tagFromUrl(res.url)
+    if (tag) return tag
+  }
+  return latestFromApi(fetch)
 }
 
 export function createUpdates(store, { current, latest = latestTag, now = Date.now, log = () => {} }) {

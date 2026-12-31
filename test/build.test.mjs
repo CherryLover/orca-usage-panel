@@ -29,7 +29,10 @@ test('orca-plugin.json 指向的入口都在，只要三项权限', () => {
   assert.deepEqual(m.capabilities.map((c) => c.kind), ['storage:own', 'agent:read', 'notifications:show'])
 })
 
-test('scripts/demo.mjs 能生成演示页', () => {
-  execFileSync(process.execPath, [join(root, 'scripts/demo.mjs')], { stdio: 'ignore' })
-  assert.ok(read('.orca/demo/main.en.html').includes('__PREVIEW__'))
+test('scripts/demo.mjs 能生成演示页，且不污染插件根目录', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'oup-demo-'))
+  try {
+    execFileSync(process.execPath, [join(root, 'scripts/demo.mjs'), dir], { stdio: 'ignore' })
+    assert.ok(readFileSync(join(dir, 'main.en.html'), 'utf8').includes('__PREVIEW__'))
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })

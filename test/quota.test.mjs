@@ -4,6 +4,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { start } from '../src/worker/index.mjs'
 import { mergeQuota, windowKey } from '../src/worker/quota-history.mjs'
 import { collect } from '../src/collect/main.mjs'
 import { pickQuota, readQuota } from '../src/collect/quota.mjs'
@@ -75,4 +76,57 @@ test('采集结果里带上额度，跑不起来也不影响用量', async () =>
   assert.doesNotMatch(JSON.stringify(s), /@example|acct_/)
   const none = await collect({ home, cacheFile: join(home, 'c.json'), quota: () => readQuota(async () => { throw new Error('x') }) })
   assert.deepEqual([none.quota.error, none.cells, none.projects], ['cli-failed', [], []])
+  const skipped = await collect({ home, cacheFile: join(home, 'c.json'), skipQuota: true, quota: async () => { throw new Error('must not run') } })
+  assert.equal(skipped.quota, null)
+})
+
+test('worker：额度命令失败或跳过时保留上次有效额度，同时剥离 legacy providers.roots', async () => {
+  const kv = new Map([['prices.fetched', { at: Date.now(), tables: {} }]])
+  const handlers = {}
+  let onAgent = null
+  const seenOpts = []
+  let round = 0
+  const goodQuota = { at: 1000, error: null, items: pickQuota(RESULT) }
+  const makeSummary = (quota) => ({
+    machine: {}, orca: { catalog: {} },
+    providers: { claude: { status: 'ok', orcaSessions: 1, roots: ['/very/long/unused/path'] } },
+    cells: [], projects: [], sessions: [], bots: [], quota
+  })
+  const w = start({
+    log() {},
+    events: { on: (n, fn) => { if (n === 'agent.status.changed') onAgent = fn } },
+    commands: { register() {} },
+    panels: { handle: (n, fn) => { handlers[n] = fn }, post() {} },
+    host: { call: async (m, p = {}) => {
+      if (m === 'storage.keys') return { keys: [...kv.keys()] }
+      if (m === 'storage.get') return { value: kv.get(p.key) ?? null }
+      if (m === 'storage.set') kv.set(p.key, structuredClone(p.value))
+      return {}
+    } }
+  }, {
+    discover: async () => [{ id: 'local', name: 'demo', kind: 'local' }],
+    collectLocal: async (_tz, opt) => {
+      seenOpts.push(opt)
+      round++
+      if (round === 1) return makeSummary(goodQuota)
+      if (round === 2) return makeSummary({ at: 2000, error: 'cli-failed', items: [] })
+      return makeSummary(null)
+    }
+  })
+  const wait = async (ok, tries = 200) => { for (let i = 0; i < tries && !(await ok()); i++) await new Promise((r) => setTimeout(r, 5)); assert.ok(await ok()) }
+  try {
+    await wait(async () => { const r = await handlers['usage.get'](); return r.fresh && !r.syncing })
+    assert.equal('roots' in kv.get('machines').local.summary.providers.claude, false)
+    assert.equal((await handlers['usage.get']()).report.quota[0].items.length, 4)
+    // 第二轮失败：不应清空已有额度卡片
+    await handlers['usage.refresh']()
+    await wait(async () => round >= 2 && !(await handlers['usage.get']()).syncing)
+    assert.equal((await handlers['usage.get']()).report.quota[0].items.length, 4)
+    // agent.status.changed 触发时跳过 quota 采集，并继续保留已有额度
+    onAgent({ state: 'done' })
+    await wait(() => round >= 3, 2000)
+    await new Promise((r) => setTimeout(r, 50))
+    assert.equal(seenOpts[2]?.skipQuota, true)
+    assert.equal((await handlers['usage.get']()).report.quota[0].items.length, 4)
+  } finally { await w.stop() }
 })

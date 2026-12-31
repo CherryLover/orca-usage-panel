@@ -22,7 +22,7 @@ import { zstdLines } from './zstd.mjs'
 const CACHE_VERSION = 1
 const MIN_SESSION_TOKENS = 1000
 
-export async function collect({ home = homedir(), tz = 'UTC', cacheFile = defaultCache(home), quota = readQuota } = {}) {
+export async function collect({ home = homedir(), tz = 'UTC', cacheFile = defaultCache(home), quota = readQuota, skipQuota = false } = {}) {
   const orca = await readOrca(home)
   for (const r of orca.records) r.provider = ALIAS[r.provider] || r.provider
   const cache = loadCache(cacheFile)
@@ -38,14 +38,14 @@ export async function collect({ home = homedir(), tz = 'UTC', cacheFile = defaul
     const found = [...new Set(roots.flatMap((r) => reader.files(r)))]
     const files = reader.choose ? reader.choose(found) : found
     if (!files.length && !used.has(id)) continue
-    providers[id] = { status: files.length ? 'ok' : 'no-data', roots, files: files.length, orcaSessions: count(orca.records, id) }
+    providers[id] = { status: files.length ? 'ok' : 'no-data', files: files.length, orcaSessions: count(orca.records, id) }
     const read = []
     for (const f of files) read.push(await readFile(reader, f, cache))
     units.push(...read)
     providers[id].lost = lostOf(read)
   }
   saveCache(cacheFile, cache, units)
-  return { ...summarize({ orca, providers, units: bySession(units), tz }), quota: await quota() }
+  return { ...summarize({ orca, providers, units: bySession(units), tz }), quota: skipQuota ? null : await quota() }
 }
 
 // 一个文件一个会话；OpenCode 这类一个库装着很多会话的，拆成一个会话一份，再让读取器认出互相抄来的记录

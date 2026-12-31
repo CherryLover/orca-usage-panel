@@ -309,7 +309,7 @@ function cliRun(args, { cli = orcaCli(), timeout = 6e4 } = {}) {
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
   return new Promise((resolve2, reject) => {
-    (0, import_node_child_process.execFile)(cli, [...args, "--json"], { timeout, maxBuffer: 64 * 1024 * 1024, env }, (error, stdout) => {
+    (0, import_node_child_process.execFile)(cli, [...args, "--json"], { timeout, maxBuffer: 64 * 1024 * 1024, env, windowsHide: true }, (error, stdout) => {
       let out = null;
       try {
         out = JSON.parse(stdout);
@@ -323,7 +323,7 @@ function cliRun(args, { cli = orcaCli(), timeout = 6e4 } = {}) {
 
 // src/collect/quota.mjs
 var WINDOWS = ["session", "weekly", "fableWeekly", "monthly"];
-var TIMEOUT_MS = 1e4;
+var TIMEOUT_MS = 25e3;
 var code = (v) => typeof v === "string" && /^[a-z][a-z0-9-]{0,39}$/.test(v) ? v : null;
 var label = (v) => typeof v === "string" && /^[\p{L}\p{N} .·:+/()_-]{1,40}$/u.test(v) ? v : null;
 var finite = (v) => Number.isFinite(v) ? v : null;
@@ -1073,7 +1073,7 @@ function touched(path) {
 // src/collect/main.mjs
 var CACHE_VERSION = 1;
 var MIN_SESSION_TOKENS = 1e3;
-async function collect({ home = (0, import_node_os3.homedir)(), tz = "UTC", cacheFile = defaultCache(home), quota = readQuota } = {}) {
+async function collect({ home = (0, import_node_os3.homedir)(), tz = "UTC", cacheFile = defaultCache(home), quota = readQuota, skipQuota = false } = {}) {
   const orca = await readOrca(home);
   for (const r of orca.records) r.provider = ALIAS[r.provider] || r.provider;
   const cache = loadCache(cacheFile);
@@ -1091,14 +1091,14 @@ async function collect({ home = (0, import_node_os3.homedir)(), tz = "UTC", cach
     const found = [...new Set(roots.flatMap((r) => reader.files(r)))];
     const files = reader.choose ? reader.choose(found) : found;
     if (!files.length && !used.has(id)) continue;
-    providers[id] = { status: files.length ? "ok" : "no-data", roots, files: files.length, orcaSessions: count(orca.records, id) };
+    providers[id] = { status: files.length ? "ok" : "no-data", files: files.length, orcaSessions: count(orca.records, id) };
     const read = [];
     for (const f of files) read.push(await readFile(reader, f, cache));
     units.push(...read);
     providers[id].lost = lostOf(read);
   }
   saveCache(cacheFile, cache, units);
-  return { ...summarize({ orca, providers, units: bySession(units), tz }), quota: await quota() };
+  return { ...summarize({ orca, providers, units: bySession(units), tz }), quota: skipQuota ? null : await quota() };
 }
 function bySession(units) {
   const flat = units.flatMap(({ st, ...u }) => (Array.isArray(st) ? st : [st]).map((one) => ({ ...u, st: one === st ? st : { ...one } })));

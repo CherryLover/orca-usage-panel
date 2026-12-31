@@ -49,7 +49,7 @@ export function cliRun(args, { cli = orcaCli(), timeout = 60_000 } = {}) {
   const env = { ...process.env }
   delete env.ELECTRON_RUN_AS_NODE
   return new Promise((resolve, reject) => {
-    execFile(cli, [...args, '--json'], { timeout, maxBuffer: 64 * 1024 * 1024, env }, (error, stdout) => {
+    execFile(cli, [...args, '--json'], { timeout, maxBuffer: 64 * 1024 * 1024, env, windowsHide: true }, (error, stdout) => {
       let out = null
       try { out = JSON.parse(stdout) } catch { /* 不是 JSON */ }
       if (out && out.ok) return resolve(out.result)

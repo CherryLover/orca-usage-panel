@@ -11,6 +11,7 @@ import { createUpdates, EVERY, isNewer, latestTag } from '../src/worker/updates.
 const until = async (ok) => { for (let i = 0; i < 400 && !(await ok()); i++) await new Promise((r) => setTimeout(r, 5)); assert.ok(await ok(), '等超时') }
 const memory = (data = {}) => ({ data, get: async (k) => data[k] ?? null, set: async (k, v) => { data[k] = structuredClone(v) } })
 const reply = (body, status = 200) => async () => ({ ok: status === 200, status, json: async () => (typeof body === 'function' ? body() : body) })
+const redirect = (location, status = 302) => async () => ({ ok: false, status, headers: { get: (k) => (k.toLowerCase() === 'location' ? location : null) } })
 
 test('版本按数字比，只认更新的；看不懂的不算', () => {
   for (const [a, b, want] of [['v0.10.0', '0.9.0', true], ['0.3.2', '0.3.1', true], ['1.0.0', '0.99.99', true], ['v0.3.1', '0.3.1', false], ['0.3.0', '0.3.1', false], ['0.2.9', '0.3.0', false], ['v0.4.0-beta.1', '0.3.1', false], ['', '0.3.1', false], ['v9.9.9', '', false]]) {
@@ -18,14 +19,40 @@ test('版本按数字比，只认更新的；看不懂的不算', () => {
   }
 })
 
-test('请求：只问本仓库的最新 Release，不带多余的信息', async () => {
+test('请求：优先 HEAD 最新 Release 读跳转头，避免 API 限流；必要时回退 API', async () => {
   const calls = []
-  const tag = await latestTag(async (url, init) => { calls.push([url, init]); return reply({ tag_name: 'v1.2.3' })() })
+  const tag = await latestTag(async (url, init) => {
+    calls.push([url, init])
+    return redirect('https://github.com/CherryLover/orca-usage-panel/releases/tag/v1.2.3')()
+  })
   assert.equal(tag, 'v1.2.3')
-  assert.equal(calls[0][0], 'https://api.github.com/repos/CherryLover/orca-usage-panel/releases/latest')
-  assert.deepEqual(calls[0][1].headers, { Accept: 'application/vnd.github+json', 'User-Agent': 'orca-plugin' })
-  assert.equal(calls[0][1].method || 'GET', 'GET')
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0][0], 'https://github.com/CherryLover/orca-usage-panel/releases/latest')
+  assert.equal(calls[0][1].method, 'HEAD')
+  assert.equal(calls[0][1].redirect, 'manual')
+  assert.deepEqual(calls[0][1].headers, { 'User-Agent': 'orca-plugin' })
   assert.equal(calls[0][1].body, undefined)
+
+  // 代理自动跟随跳转时，也能从 res.url 取 tag
+  assert.equal(await latestTag(async () => ({ ok: true, status: 200, url: 'https://github.com/CherryLover/orca-usage-panel/releases/tag/v1.2.4', headers: { get: () => null } })), 'v1.2.4')
+
+  // 跳转返回 500 时回退到 GitHub REST API
+  const fallbackCalls = []
+  const fromApi = await latestTag(async (url, init) => {
+    fallbackCalls.push([url, init])
+    if (fallbackCalls.length === 1) return { ok: false, status: 500, headers: { get: () => null } }
+    return reply({ tag_name: 'v1.2.5' })()
+  })
+  assert.equal(fromApi, 'v1.2.5')
+  assert.equal(fallbackCalls[1][0], 'https://api.github.com/repos/CherryLover/orca-usage-panel/releases/latest')
+  assert.deepEqual(fallbackCalls[1][1].headers, { Accept: 'application/vnd.github+json', 'User-Agent': 'orca-plugin' })
+
+  // 可疑或预发布的跳转地址直接拒绝，不回退
+  for (const loc of ['https://evil.example/CherryLover/orca-usage-panel/releases/tag/v9.0.0', 'https://github.com/CherryLover/orca-usage-panel/releases/tag/v9.0.0-beta.1', 'https://github.com/CherryLover/orca-usage-panel/releases/tag/v9.0.0/../../evil']) {
+    let n = 0
+    await assert.rejects(() => latestTag(async () => { n++; return redirect(loc)() }), /no usable release/)
+    assert.equal(n, 1, loc)
+  }
 })
 
 test('6 小时一次：重启不多查，睡过头一醒就补，时钟往回调也不会卡住', async () => {
@@ -51,7 +78,7 @@ test('6 小时一次：重启不多查，睡过头一醒就补，时钟往回调
 })
 
 test('查不到：不报错、留着上次的结果，也等满 6 小时再试', async () => {
-  const bad = { 离线: async () => { throw new TypeError('fetch failed') }, 限流: reply({}, 403), 没有: reply({}, 404), 不是JSON: reply(() => { throw new SyntaxError('x') }), 空的: reply(null),
+  const bad = { 离线: async () => { throw new TypeError('fetch failed') }, 限流: reply({}, 403), 没有: reply({}, 404), 跳转失败: redirect('https://evil.example/releases/tag/v9.0.0'), 不是JSON: reply(() => { throw new SyntaxError('x') }), 空的: reply(null),
     草稿: reply({ tag_name: 'v9.0.0', draft: true }), 预发布: reply({ tag_name: 'v9.0.0', prerelease: true }), 怪标签: reply({ tag_name: 'v9.0.0/../../evil' }), 没标签: reply({ html_url: 'https://evil.example' }) }
   for (const [name, fetch] of Object.entries(bad)) {
     const store = memory({ update: { at: 0, tag: 'v0.3.2' } })

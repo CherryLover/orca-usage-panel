@@ -5,7 +5,8 @@
 //   2. 面板 src/panel/* → 内联成一个 panel/index.html（Orca 面板只认内联脚本和样式）
 // ============================================================================
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -13,8 +14,11 @@ const out = process.argv[2] ? process.argv[2].replace(/\/?$/, '/') : root // 测
 const read = (p) => readFileSync(root + p, 'utf8')
 
 // ---- 1. 采集脚本 ----
-execFileSync('npx', ['-y', 'esbuild@0.24.0', 'src/collect/cli.mjs', '--bundle', '--platform=node', '--format=cjs',
-  '--target=node22', '--charset=utf8', '--legal-comments=none', '--banner:js=// 由 scripts/build.mjs 从 src/collect/ 打包生成，勿手改', `--outfile=${out}src/worker/collector.cjs`], { cwd: root, stdio: 'inherit' })
+const esbuildArgs = ['-y', 'esbuild@0.24.0', 'src/collect/cli.mjs', '--bundle', '--platform=node', '--format=cjs',
+  '--target=node22', '--charset=utf8', '--legal-comments=none', '--banner:js=// 由 scripts/build.mjs 从 src/collect/ 打包生成，勿手改', `--outfile=${out}src/worker/collector.cjs`]
+const winNpx = process.platform === 'win32' ? join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npx-cli.js') : ''
+if (winNpx && existsSync(winNpx)) execFileSync(process.execPath, [winNpx, ...esbuildArgs], { cwd: root, stdio: 'inherit' })
+else execFileSync('npx', esbuildArgs, { cwd: root, stdio: 'inherit' })
 
 // ---- 2. 面板 ----
 const flatten = (src) => src.replace(/^import [^\n]*\n/gm, '').replace(/^export \{[^\n]*\n/gm, '').replace(/^export (?=(const|function|let|class|async function) )/gm, '')

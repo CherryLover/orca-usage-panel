@@ -2905,8 +2905,14 @@ const pasteKey = () => (/Mac/.test(navigator.platform) ? '⌘V' : 'Ctrl+V')
 
 async function sendToX({ R, S, keys, P, host, request }) {
   const text = S.share.text ?? shareText(R, shareData(R, keys, P, S.share.kind, S), S.share)
-  const copied = await imageOf(R, S, keys, P).then((b) => copy(request, b)).catch(() => false)
-  const opened = await Promise.resolve().then(() => host.shell.openExternal(INTENT + encodeURIComponent(text))).then((r) => r.opened === true, () => false)
+  let openP
+  try {
+    openP = Promise.resolve(host.shell.openExternal(INTENT + encodeURIComponent(text))).then((r) => r.opened === true, () => false)
+  } catch {
+    openP = Promise.resolve(false)
+  }
+  const copyP = imageOf(R, S, keys, P).then((b) => copy(request, b)).catch(() => false)
+  const [copied, opened] = await Promise.all([copyP, openP])
   const say = copied ? (opened ? L.share.copied(pasteKey()) : L.share.copiedOnly) : opened ? L.share.openedOnly : L.share.failed
   return { ok: copied && opened, text: say }
 }

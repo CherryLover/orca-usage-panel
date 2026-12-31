@@ -48,7 +48,7 @@ const DEFAULTS = {
   discover: () => discoverMachines(),
   orcaVersion: async () => (await cliRun(['status'])).runtime.appVersion,
   latestTag: () => latestTag(),
-  collectLocal: (tz) => collect({ tz }),
+  collectLocal: (tz, opt) => collect({ tz, ...opt }),
   async collectEnv(envId, tz, platform) {
     const wt = await firstWorktree(envId)
     if (!wt) { const e = new Error('no-workspace'); e.code = 'no-workspace'; throw e }
@@ -106,7 +106,8 @@ export function start(orca, deps = DEFAULTS) {
       const meta = { name: m.name, ...(m.platform ? { platform: m.platform } : {}), ...(m.wsl ? { wsl: true } : {}), ...(m.server ? { server: m.server } : {}) }
       if (!m.summary) { saved[m.id] = meta; continue } // 没读到过的也记个名字：下次启动时设备的顺序和颜色不变
       const kept = await keepHistory(m)
-      saved[m.id] = { summary: kept ? { ...m.summary, cells: [], projects: [] } : m.summary, syncedAt: m.syncedAt, ...meta }
+      const clean = stripRoots(kept ? { ...m.summary, cells: [], projects: [] } : m.summary)
+      saved[m.id] = { summary: clean, syncedAt: m.syncedAt, ...meta }
       quota = mergeQuota(quota, m.id, m.summary.quota)
     }
     await store.set('machines', saved)
@@ -138,11 +139,20 @@ export function start(orca, deps = DEFAULTS) {
   // 每台设备：历史 ∪ 这次读到的；同一台机器的两个编号只算一遍
   const withRows = async () => foldTwins(state.machines.map((m) => (m.summary ? { ...m, rows: history.rows(m.id, m.summary) } : m)), await excludedNow())
 
-  async function syncOne(m) {
+  async function syncOne(m, { skipQuota = false } = {}) {
     m.status = 'syncing'
     progress()
     try {
-      m.summary = m.kind === 'local' ? await deps.collectLocal(tz) : await deps.collectEnv(m.envId, tz, m.platform)
+      const prevQuota = m.summary && m.summary.quota
+      const next = m.kind === 'local' ? await deps.collectLocal(tz, { skipQuota }) : await deps.collectEnv(m.envId, tz, m.platform)
+      if (prevQuota && Array.isArray(prevQuota.items) && prevQuota.items.length) {
+        if (!next.quota) next.quota = prevQuota
+        else if (next.quota.error && (!next.quota.items || !next.quota.items.length)) {
+          orca.log(`${m.name || m.id}: keeping previous quota after ${next.quota.error}`)
+          next.quota = prevQuota
+        }
+      }
+      m.summary = next
       m.syncedAt = Date.now()
       m.status = 'ok'
       m.error = null
@@ -154,7 +164,7 @@ export function start(orca, deps = DEFAULTS) {
     progress()
   }
 
-  async function sync({ only } = {}) {
+  async function sync({ only, skipQuota = false } = {}) {
     if (state.syncing) { if (only) state.queued.add(only); return false }
     state.syncing = true
     let changed = false
@@ -167,11 +177,11 @@ export function start(orca, deps = DEFAULTS) {
       const runRemotes = async () => {
         const q = [...remotes]
         const workers = Array.from({ length: Math.min(3, q.length) }, async () => {
-          while (q.length && !state.stopped) await syncOne(q.shift())
+          while (q.length && !state.stopped) await syncOne(q.shift(), { skipQuota })
         })
         await Promise.all(workers)
       }
-      await Promise.all([...locals.map(syncOne), runRemotes()])
+      await Promise.all([...locals.map((m) => syncOne(m, { skipQuota })), runRemotes()])
       state.syncedAt = Date.now()
       await persist()
       if (!only) firstRound()
@@ -356,7 +366,7 @@ export function start(orca, deps = DEFAULTS) {
       state.agentAt = now()
       if (state.stopped || !(e && (e.state === 'done' || (e.mainAgent && e.mainAgent.state === 'done')))) return
       clearTimeout(state.agentTimer)
-      state.agentTimer = setTimeout(() => sync({ only: 'local' }), AGENT_SETTLE_MS)
+      state.agentTimer = setTimeout(() => sync({ only: 'local', skipQuota: true }), AGENT_SETTLE_MS)
     })
   } catch (e) { orca.log(`Agent events unavailable: ${e.message}`) }
 
@@ -393,6 +403,20 @@ export function start(orca, deps = DEFAULTS) {
 const ABOUT = { plugin: manifestVersion(), os: { darwin: 'macOS', win32: 'Windows', linux: 'Linux' }[process.platform] || process.platform }
 function manifestVersion() {
   try { return JSON.parse(readFileSync(new URL('../../orca-plugin.json', import.meta.url), 'utf8')).version } catch { return '' }
+}
+
+const stripRoots = (summary) => {
+  if (!summary || !summary.providers) return summary
+  let trimmed = false
+  const providers = {}
+  for (const [k, v] of Object.entries(summary.providers)) {
+    if (v && typeof v === 'object' && 'roots' in v) {
+      const { roots, ...rest } = v
+      providers[k] = rest
+      trimmed = true
+    } else providers[k] = v
+  }
+  return trimmed ? { ...summary, providers } : summary
 }
 
 const userName = () => { try { return userInfo().username.slice(0, NAME_MAX) } catch { return '' } }
