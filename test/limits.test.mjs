@@ -202,6 +202,13 @@ test('存储：值未变化时跳过重复写入；写入失败不污染缓存�
   assert.deepEqual(await reopened.get('k'), { a: 2 })
   await reopened.set('k', { a: 2 })
   assert.equal(writes, 2)
+
+  // delete 后再写入相同内容，不能被 lastRaw 误跳过
+  await reopened.delete('k')
+  assert.equal(await reopened.get('k'), null)
+  await reopened.set('k', { a: 2 })
+  assert.equal(writes, 3)
+  assert.deepEqual(await reopened.get('k'), { a: 2 })
 })
 
 test('应答：小的原样，对象多的变一段 JSON，体积大的分片；取完或乱取都报 expired', () => {

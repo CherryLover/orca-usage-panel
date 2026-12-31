@@ -105,6 +105,8 @@ test('worker：额度命令失败或跳过时保留上次有效额度，同时�
     } }
   }, {
     discover: async () => [{ id: 'local', name: 'demo', kind: 'local' }],
+    agentSettleMs: 10,
+    agentCooldownMs: 0,
     collectLocal: async (_tz, opt) => {
       seenOpts.push(opt)
       round++

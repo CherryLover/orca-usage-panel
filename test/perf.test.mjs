@@ -56,6 +56,40 @@ test('readOrca：未变更时复用内存缓存且不污染 provider；库变更
   } finally { rmSync(home, { recursive: true, force: true }) }
 })
 
+test('readOrca：库文件存在但瞬时读库失败时不写 memo，恢复后无需 mtime 变化即可读出数据', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'oup-orca-transient-'))
+  try {
+    const dir = join(home, '.orca')
+    mkdirSync(dir, { recursive: true })
+    const dbPath = join(dir, 'agent-session-domain.db')
+    const db = new DatabaseSync(dbPath)
+    db.exec('create table agent_session_records (session_id text, adopted_native_id text, record_json text)')
+    db.prepare('insert into agent_session_records values (?, ?, ?)').run('s1', 'n1', JSON.stringify({ provider: 'codex', providerConversationTitle: 'recovered' }))
+    db.close()
+
+    // 模拟第一次读库瞬时失败（withDb 返回 null 但库文件存在）
+    const failed = await readOrca(home, { db: async () => null })
+    assert.equal(failed.records.length, 0)
+
+    // 文件未变（stamp 相同），第二次恢复正常应重读而不是命中空的 memo
+    let calls = 0
+    const recovered = await readOrca(home, {
+      db: async (p, fn) => { calls++; return withDb(p, fn) }
+    })
+    assert.equal(recovered.records.length, 1)
+    assert.equal(recovered.records[0].name, 'recovered')
+    assert.ok(calls >= 1)
+
+    // 成功后再读才命中 memo，不再触发 db 读取
+    const before = calls
+    const cached = await readOrca(home, {
+      db: async (p, fn) => { calls++; return withDb(p, fn) }
+    })
+    assert.equal(cached.records.length, 1)
+    assert.equal(calls, before)
+  } finally { rmSync(home, { recursive: true, force: true }) }
+})
+
 test('collect：输入文件未变化时跳过重写 cacheFile；变化、删除或缓存被移除时重写', async () => {
   const home = mkdtempSync(join(tmpdir(), 'oup-cache-dirty-'))
   try {
