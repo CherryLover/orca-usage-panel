@@ -74,12 +74,12 @@ async function readFile(reader, path, cache) {
   if (old && s && old.size === s.size && old.mtime === s.mtime && old.wal === wal) return { provider: reader.id, path, ...old, hit: true }
   try {
     if (reader.mode === 'file') return { provider: reader.id, path, size: s.size, mtime: s.mtime, wal, st: await reader.read(path, s ? s.mtime : Date.now()), hit: false }
-    if (path.endsWith('.zst')) return { provider: reader.id, path, size: s.size, mtime: s.mtime, st: await readPacked(reader, path), hit: false }
-    const resume = old && s && s.size > old.size
+    if (path.endsWith('.zst')) return { provider: reader.id, path, size: s.size, mtime: s.mtime, wal, st: await readPacked(reader, path), hit: false }
+    const resume = old && s && s.size > old.size && old.wal === wal
     const st = resume ? old.st : blank()
     const { lines, offset } = (reader.readNew || readNewLines)(path, resume ? old.offset : 0, s ? s.size : 0)
     reader.parse(lines, st)
-    return { provider: reader.id, path, size: s.size, mtime: s.mtime, offset, st, hit: false }
+    return { provider: reader.id, path, size: s.size, mtime: s.mtime, wal, offset, st, hit: false }
   } catch (e) {
     // 读不了的：这一份不算，也不进缓存（下次再试），数量报给面板；别的错照旧往外抛。
     // 数据库以前读到过的，先用上次的；缓存里仍是上次的大小和时间，所以下次还会再试

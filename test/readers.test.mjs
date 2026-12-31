@@ -1,7 +1,7 @@
 // 读取器和汇总：dsh（分帧、去重、子会话）、Claude 多行取最大、漏统计提示、DeepSeek 价格。数据全是虚构的
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { Transform } from 'node:stream'
@@ -227,7 +227,7 @@ test('路由出来的模型名（auto-…）没有单价，不套用公开表里
 })
 
 // ---- Codex 压缩过的会话 ----
-const count = (time, input, cached, output) => ({ timestamp: time, type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage: { input_tokens: input, cached_input_tokens: cached, output_tokens: output } } } })
+const count = (time, input, cached, output, last) => ({ timestamp: time, type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage: { input_tokens: input, cached_input_tokens: cached, output_tokens: output }, ...(last ? { last_token_usage: { input_tokens: last[0], cached_input_tokens: last[1], output_tokens: last[2] } } : {}) } } })
 const codexLines = (sid, ...counts) => [{ timestamp: '2026-03-01T10:00:00Z', type: 'session_meta', payload: { id: sid, cwd: '/work/demo-app' } }, { timestamp: '2026-03-01T10:00:00Z', type: 'turn_context', payload: { model: 'gpt-demo' } }, ...counts].map((o) => JSON.stringify(o) + '\n').join('')
 const FIRST = count('2026-03-01T11:00:00Z', 1000, 600, 50)
 const MORE = count('2026-03-02T11:00:00Z', 1500, 900, 80)
@@ -296,4 +296,118 @@ test('解压：没有 Node 自带的就用系统命令，都没有报 no-zstd；
   if (cli.error) return
   assert.deepEqual(await read({ native: null }), ['甲', 200000, '乙'])
   assert.deepEqual(await read({ native: flawed }), ['甲', 200000, '乙'])
+})
+
+// ---- Codex 继承累计基线 ----
+test('Codex：正常首轮、旧版分叉子代理、分页续接与缺少 last_token_usage 都只算本会话真实增量', async () => {
+  const home = newHome()
+  const write = (name, rows) => put(join(home, '.codex', 'sessions', '2026', '08', '12', `rollout-2026-08-12T00-00-00-${name}.jsonl`), rows.map((o) => JSON.stringify(o) + '\n').join(''))
+
+  // 1) 正常会话首轮（total === last）
+  write('normal', [
+    { timestamp: '2026-08-12T01:00:00Z', type: 'session_meta', payload: { id: '00000000-0000-7000-8000-000000000101', cwd: '/work/demo-app' } },
+    { timestamp: '2026-08-12T01:00:01Z', type: 'turn_context', payload: { model: 'gpt-normal' } },
+    count('2026-08-12T01:00:02Z', 20000, 6000, 150, [20000, 6000, 150]),
+    count('2026-08-12T01:00:05Z', 25000, 9000, 200, [5000, 3000, 50])
+  ])
+
+  // 2) 旧版分叉子代理：首条 token_count 早于 turn_context、继承 563M、last 全 0，且后续真实增量与首条同时间戳
+  const sameTs = '2026-08-12T02:00:00Z'
+  write('legacy-fork', [
+    { timestamp: sameTs, type: 'session_meta', payload: { id: '00000000-0000-7000-8000-000000000102', cwd: '/work/demo-app', forked_from_id: '00000000-0000-7000-8000-000000000101', source: { subagent: { thread_spawn: { depth: 1 } } }, cli_version: '0.146.0-alpha.9.2' } },
+    count(sameTs, 562471558, 553337856, 569229, [0, 0, 0]),
+    count(sameTs, 562471558, 553337856, 569229, [0, 0, 0]),
+    count(sameTs, 562496760, 553362176, 569340, [25202, 24320, 111]),
+    { timestamp: sameTs, type: 'turn_context', payload: { model: 'gpt-legacy-fork' } },
+    count(sameTs, 562596760, 553460176, 569400, [100000, 98000, 60])
+  ])
+
+  // 3a) 带 forked_from_id 的分叉会话：首条同时含继承累计与首轮真实 last_token_usage
+  write('fork-with-last', [
+    { timestamp: '2026-08-12T03:00:00Z', type: 'session_meta', payload: { id: '00000000-0000-7000-8000-000000000103', cwd: '/work/demo-app', forked_from_id: '00000000-0000-7000-8000-000000000101' } },
+    { timestamp: '2026-08-12T03:00:01Z', type: 'turn_context', payload: { model: 'gpt-fork-last' } },
+    count('2026-08-12T03:00:02Z', 100000000, 90000000, 500000, [20000, 18000, 100]),
+    count('2026-08-12T03:00:05Z', 100030000, 90025000, 500250, [30000, 25000, 250])
+  ])
+
+  // 3b) 无 forked_from_id 的分页续接分卷（history_mode: 'paginated'）
+  write('paginated-cont', [
+    { timestamp: '2026-08-12T04:00:00Z', type: 'session_meta', payload: { id: '00000000-0000-7000-8000-000000000104', cwd: '/work/demo-app', history_mode: 'paginated', history_base: { kind: 'page' } } },
+    { timestamp: '2026-08-12T04:00:01Z', type: 'turn_context', payload: { model: 'gpt-paginated' } },
+    count('2026-08-12T04:00:02Z', 400300000, 390290000, 801000, [300000, 290000, 1000]),
+    count('2026-08-12T04:00:05Z', 400620000, 390600000, 801500, [320000, 310000, 500])
+  ])
+
+  // 4) 缺少 last_token_usage + 前置全 0 事件 + cached > input 防负值
+  write('minimal-edge', [
+    { timestamp: '2026-08-12T05:00:00Z', type: 'session_meta', payload: { id: '00000000-0000-7000-8000-000000000105', cwd: '/work/demo-app' } },
+    { timestamp: '2026-08-12T05:00:01Z', type: 'turn_context', payload: { model: 'gpt-minimal' } },
+    count('2026-08-12T05:00:02Z', 1000, 1200, 10),
+    count('2026-08-12T05:00:03Z', 1500, 1200, 30)
+  ])
+  write('leading-zero', [
+    { timestamp: '2026-08-12T06:00:00Z', type: 'session_meta', payload: { id: '00000000-0000-7000-8000-000000000106', cwd: '/work/demo-app' } },
+    { timestamp: '2026-08-12T06:00:01Z', type: 'turn_context', payload: { model: 'gpt-zero' } },
+    count('2026-08-12T06:00:02Z', 0, 0, 0, [0, 0, 0]),
+    count('2026-08-12T06:00:03Z', 500000, 400000, 1000, [1000, 800, 20])
+  ])
+
+  const r = await run(home)
+  const byModel = Object.fromEntries(r.cells.map((c) => [c[3], c.slice(4)]))
+  assert.deepEqual(byModel['gpt-normal'], [16000, 200, 9000, 0, 0])
+  assert.deepEqual(byModel['?'], [882, 111, 24320, 0, 0])
+  assert.deepEqual(byModel['gpt-legacy-fork'], [2000, 60, 98000, 0, 0])
+  assert.deepEqual(byModel['gpt-fork-last'], [7000, 350, 43000, 0, 0])
+  assert.deepEqual(byModel['gpt-paginated'], [20000, 1500, 600000, 0, 0])
+  assert.deepEqual(byModel['gpt-minimal'], [300, 30, 1200, 0, 0])
+  assert.deepEqual(byModel['gpt-zero'], [200, 20, 800, 0, 0])
+})
+
+test('Codex：增量 tail 续读按正常差分，升级后旧缓存（无 wal 戳）在 .zst 和增长中的 .jsonl 上都会失效重读', async () => {
+  const home = newHome()
+  const cacheFile = join(home, 'cache.json')
+  const zstFile = join(home, '.codex', 'archived_sessions', 'rollout-2026-08-12T07-00-00-zst1.jsonl.zst')
+  const liveFile = join(home, '.codex', 'sessions', '2026', '08', '12', 'rollout-2026-08-12T08-00-00-live1.jsonl')
+  const toLines = (rows) => rows.map((o) => JSON.stringify(o) + '\n').join('')
+
+  put(zstFile, zstdCompressSync(toLines([
+    { timestamp: '2026-08-12T07:00:00Z', type: 'session_meta', payload: { id: '00000000-0000-7000-8000-000000000201', cwd: '/work/demo-app' } },
+    { timestamp: '2026-08-12T07:00:01Z', type: 'turn_context', payload: { model: 'gpt-zst' } },
+    count('2026-08-12T07:00:02Z', 500000000, 490000000, 100000, [0, 0, 0]),
+    count('2026-08-12T07:00:03Z', 500020000, 490015000, 100050, [20000, 15000, 50])
+  ])))
+  const liveInitial = toLines([
+    { timestamp: '2026-08-12T08:00:00Z', type: 'session_meta', payload: { id: '00000000-0000-7000-8000-000000000202', cwd: '/work/demo-app' } },
+    { timestamp: '2026-08-12T08:00:01Z', type: 'turn_context', payload: { model: 'gpt-live' } },
+    count('2026-08-12T08:00:02Z', 200000000, 190000000, 50000, [10000, 8000, 20])
+  ])
+  put(liveFile, liveInitial + toLines([count('2026-08-12T08:00:03Z', 200025000, 190020000, 50040, [15000, 12000, 20])]))
+
+  // 预置旧版本缓存（缺少 wal 字段，且 liveFile 的 old.size 小于当前文件大小）
+  const zs = statSync(zstFile)
+  put(cacheFile, JSON.stringify({
+    v: 1,
+    files: {
+      [zstFile]: { size: zs.size, mtime: Math.floor(zs.mtimeMs), st: { sid: 's1', proj: '/work/demo-app', title: null, last: [10000000, 100000, 490000000], entries: [[null, at('2026-08-12T07:00:02Z'), 'gpt-zst', 10000000, 100000, 490000000, 0, 0]] } },
+      [liveFile]: { size: Buffer.byteLength(liveInitial), mtime: 1, offset: Buffer.byteLength(liveInitial), st: { sid: 's2', proj: '/work/demo-app', title: null, last: [10000000, 50000, 190000000], entries: [[null, at('2026-08-12T08:00:02Z'), 'gpt-live', 10000000, 50000, 190000000, 0, 0]] } }
+    }
+  }))
+
+  const r1 = await run(home)
+  const m1 = Object.fromEntries(r1.cells.map((c) => [c[3], c.slice(4)]))
+  assert.deepEqual(m1['gpt-zst'], [5000, 50, 15000, 0, 0])
+  assert.deepEqual(m1['gpt-live'], [7000, 60, 28000, 0, 0])
+  const c1 = JSON.parse(readFileSync(cacheFile, 'utf8'))
+  assert.equal(c1.files[zstFile].wal, 'v2')
+  assert.equal(c1.files[liveFile].wal, 'v2')
+
+  // 缓存戳已匹配：未变时不重读，追加新行时正常增量 resume
+  const s1 = statSync(cacheFile)
+  await new Promise((r) => setTimeout(r, 25))
+  assert.deepEqual((await run(home)).cells, r1.cells)
+  assert.equal(statSync(cacheFile).mtimeMs, s1.mtimeMs)
+  appendFileSync(liveFile, toLines([count('2026-08-12T08:00:05Z', 200040000, 190032000, 50070, [15000, 12000, 30])]))
+  const r2 = await run(home)
+  const m2 = Object.fromEntries(r2.cells.map((c) => [c[3], c.slice(4)]))
+  assert.deepEqual(m2['gpt-live'], [10000, 90, 40000, 0, 0])
 })

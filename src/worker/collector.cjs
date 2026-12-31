@@ -654,12 +654,14 @@ function meta(o, st) {
 
 // src/collect/readers/codex.mjs
 var import_node_path6 = require("node:path");
+var READER_VERSION2 = "v2";
 var codex_default = {
   id: "codex",
   mode: "lines",
   defaultHomes: (home) => [process.env.CODEX_HOME, (0, import_node_path6.join)(home, ".codex")],
   files: (root) => [...walk((0, import_node_path6.join)(root, "sessions"), isRollout), ...walk((0, import_node_path6.join)(root, "archived_sessions"), isRollout)],
   choose: oneEach,
+  stamp: () => READER_VERSION2,
   parse(lines, st) {
     for (const line of lines) {
       const o = json(line);
@@ -693,12 +695,21 @@ function current(a, b) {
   const [plain, zst, sp, sz] = za ? [b, a, sb, sa] : [a, b, sa, sb];
   return sz.size > 0 && sz.mtime > sp.mtime ? zst : plain;
 }
+function usage(u) {
+  const cached = num(u.cached_input_tokens);
+  return [Math.max(0, num(u.input_tokens) - cached), num(u.output_tokens), cached];
+}
 function delta(o, p, st) {
   const t = p.info && p.info.total_token_usage;
   if (!t) return;
-  const cached = num(t.cached_input_tokens);
-  const cur = [num(t.input_tokens) - cached, num(t.output_tokens), cached];
-  const last = st.last || [0, 0, 0];
+  const cur = usage(t);
+  if (!st.last && cur[0] + cur[1] + cur[2] === 0) return;
+  let last = st.last;
+  if (!last) {
+    const l = p.info.last_token_usage;
+    const lCur = l && usage(l);
+    last = lCur && cur.some((v, i) => v > lCur[i]) ? cur.map((v, i) => Math.max(0, v - lCur[i])) : [0, 0, 0];
+  }
   const d = cur.map((v, i) => Math.max(0, v - last[i]));
   st.last = cur;
   if (d[0] + d[1] + d[2] > 0) st.entries.push([null, Date.parse(o.timestamp), st.model || "?", d[0], d[1], d[2], 0, 0]);
@@ -860,14 +871,14 @@ function take(o, st) {
   const d = o.data || {};
   if (o.type === "session/title") st.title = firstLine(d.title) || st.title;
   else if (o.type === "user/message") st.title = st.title || (fromUser(d) ? firstLine(textOf(d.content)) : null);
-  else if (d.usage) usage(o, d, st);
+  else if (d.usage) usage2(o, d, st);
 }
 function header(o, st) {
   const sub = o.origin === "subagent" || o.delegationDepth > 0;
   Object.assign(st, { sid: o.id, at: num(o.createdAt), proj: o.cwd, main: !sub, parent: sub ? o.parentSession : null });
 }
 var fromUser = (d) => !d.source || !d.source.kind || d.source.kind === "user";
-function usage(o, d, st) {
+function usage2(o, d, st) {
   const u = d.usage;
   const id = d.compactionId || d.message && d.message.id;
   const model = d.model || d.message && d.message.source && d.message.source.model;
@@ -1290,12 +1301,12 @@ async function readFile(reader, path, cache) {
   if (old && s && old.size === s.size && old.mtime === s.mtime && old.wal === wal) return { provider: reader.id, path, ...old, hit: true };
   try {
     if (reader.mode === "file") return { provider: reader.id, path, size: s.size, mtime: s.mtime, wal, st: await reader.read(path, s ? s.mtime : Date.now()), hit: false };
-    if (path.endsWith(".zst")) return { provider: reader.id, path, size: s.size, mtime: s.mtime, st: await readPacked(reader, path), hit: false };
-    const resume = old && s && s.size > old.size;
+    if (path.endsWith(".zst")) return { provider: reader.id, path, size: s.size, mtime: s.mtime, wal, st: await readPacked(reader, path), hit: false };
+    const resume = old && s && s.size > old.size && old.wal === wal;
     const st = resume ? old.st : blank2();
     const { lines, offset } = (reader.readNew || readNewLines)(path, resume ? old.offset : 0, s ? s.size : 0);
     reader.parse(lines, st);
-    return { provider: reader.id, path, size: s.size, mtime: s.mtime, offset, st, hit: false };
+    return { provider: reader.id, path, size: s.size, mtime: s.mtime, wal, offset, st, hit: false };
   } catch (e) {
     if (!LOST.includes(e.code)) throw e;
     const last = reader.mode === "file" && old ? old : { st: blank2() };
