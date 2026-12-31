@@ -178,10 +178,14 @@ function textOf(content) {
 }
 
 // src/collect/orca-db.mjs
-var ask = (path, fn) => withDb(path, fn).catch((e) => {
-  if (e.code === "no-sqlite") return null;
-  throw e;
-});
+var askWith = (db) => async (path, fn, state) => {
+  const rows = await db(path, fn).catch((e) => {
+    if (e.code === "no-sqlite") return null;
+    throw e;
+  });
+  if (rows === null && (0, import_node_fs2.existsSync)(path)) state.failed = true;
+  return rows;
+};
 function orcaDirs(home) {
   const dirs = [
     (0, import_node_path2.join)(home, "Library", "Application Support", "orca"),
@@ -196,8 +200,8 @@ function titleOf(v) {
   if (v && typeof v === "object" && typeof v.title === "string") return v.title || null;
   return null;
 }
-async function sessionRecords(dir2) {
-  const rows = await ask((0, import_node_path2.join)(dir2, "agent-session-domain.db"), (db) => db.prepare("select session_id, adopted_native_id as native, record_json from agent_session_records").all());
+async function sessionRecords(dir2, ask, state) {
+  const rows = await ask((0, import_node_path2.join)(dir2, "agent-session-domain.db"), (db) => db.prepare("select session_id, adopted_native_id as native, record_json from agent_session_records").all(), state);
   return (rows || []).map((r) => {
     let o;
     try {
@@ -218,8 +222,8 @@ async function sessionRecords(dir2) {
     };
   }).filter((r) => r && r.provider);
 }
-async function modelCatalog(dir2) {
-  const rows = await ask((0, import_node_path2.join)(dir2, "agent-model-catalog.db"), (db) => db.prepare("select key, value from rows").all());
+async function modelCatalog(dir2, ask, state) {
+  const rows = await ask((0, import_node_path2.join)(dir2, "agent-model-catalog.db"), (db) => db.prepare("select key, value from rows").all(), state);
   const out = {};
   const zlib2 = await import("node:zlib");
   for (const r of rows || []) {
@@ -243,7 +247,7 @@ function modelId(id) {
     return id;
   }
 }
-async function bots(dir2, home) {
+async function bots(dir2, home, ask, state) {
   const botDir = [(0, import_node_path2.join)(home, ".orca", "bots"), (0, import_node_path2.join)(dir2, "bots")].find((d) => (0, import_node_fs2.existsSync)(d));
   if (!botDir) return [];
   const list = [];
@@ -254,8 +258,8 @@ async function bots(dir2, home) {
     }
   }
   if (!list.length) return [];
-  const work = await ask((0, import_node_path2.join)(dir2, "bot-work.sqlite"), (db) => db.prepare("select bot_id, task_id, dispatch_id from bot_work").all()) || [];
-  const assign = await ask((0, import_node_path2.join)(dir2, "orchestration.db"), (db) => db.prepare("select id, assignee_orca_session_id as s from dispatch_contexts where assignee_orca_session_id is not null").all()) || [];
+  const work = await ask((0, import_node_path2.join)(dir2, "bot-work.sqlite"), (db) => db.prepare("select bot_id, task_id, dispatch_id from bot_work").all(), state) || [];
+  const assign = await ask((0, import_node_path2.join)(dir2, "orchestration.db"), (db) => db.prepare("select id, assignee_orca_session_id as s from dispatch_contexts where assignee_orca_session_id is not null").all(), state) || [];
   const byDispatch = new Map(assign.map((a) => [a.id, a.s]));
   return list.map((b) => {
     const mine = work.filter((w) => w.bot_id === b.id);
@@ -289,7 +293,7 @@ function botsStamp(dir2, home) {
 function orcaStamp(dirs, home) {
   return dirs.map((dir2) => [dir2, ...ORCA_DBS.map((f) => stampFile((0, import_node_path2.join)(dir2, f))), botsStamp(dir2, home)].join("|")).join("||");
 }
-async function readOrca(home) {
+async function readOrca(home, { db = withDb } = {}) {
   const dirs = orcaDirs(home);
   const stamp = orcaStamp(dirs, home);
   const cached = memo.get(home);
@@ -301,14 +305,16 @@ async function readOrca(home) {
       bots: cached.data.bots
     };
   }
+  const state = { failed: false };
+  const ask = askWith(db);
   const out = { dirs: [], records: [], catalog: {}, bots: [] };
   for (const dir2 of dirs) {
     out.dirs.push(dir2);
-    out.records.push(...await sessionRecords(dir2));
-    Object.assign(out.catalog, await modelCatalog(dir2));
-    out.bots.push(...await bots(dir2, home));
+    out.records.push(...await sessionRecords(dir2, ask, state));
+    Object.assign(out.catalog, await modelCatalog(dir2, ask, state));
+    out.bots.push(...await bots(dir2, home, ask, state));
   }
-  if (dirs.length) memo.set(home, { stamp, data: out });
+  if (dirs.length && !state.failed) memo.set(home, { stamp, data: out });
   return {
     dirs: [...out.dirs],
     records: out.records.map((r) => ({ ...r })),
