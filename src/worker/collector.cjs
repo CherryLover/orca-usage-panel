@@ -23,13 +23,13 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 ));
 
 // src/collect/cli.mjs
-var import_node_fs11 = require("node:fs");
+var import_node_fs12 = require("node:fs");
 var import_node_os4 = require("node:os");
 var import_node_path15 = require("node:path");
 var import_node_zlib = require("node:zlib");
 
 // src/collect/main.mjs
-var import_node_fs10 = require("node:fs");
+var import_node_fs11 = require("node:fs");
 var import_node_os3 = require("node:os");
 var import_node_path14 = require("node:path");
 
@@ -417,7 +417,95 @@ async function readQuota(run = cliRun) {
 }
 
 // src/collect/readers/antigravity.mjs
+var import_node_fs4 = require("node:fs");
 var import_node_path4 = require("node:path");
+var WORKER_MODEL = "gemini-flash-worker-agy";
+var READER_VERSION = "v2";
+var LABEL_IDS = {
+  "gemini helium": "gemini-helium",
+  "gemini 4 helium": "gemini-helium",
+  "gemini hydrogen": "gemini-4-hydrogen",
+  "gemini 4 hydrogen": "gemini-4-hydrogen",
+  "gemini neon": "gemini-4-neon",
+  "gemini 4 neon": "gemini-4-neon",
+  "gemini carbon": "gemini-4-carbon",
+  "gemini 4 carbon": "gemini-4-carbon",
+  "gemini argon": "gemini-4-argon",
+  "gemini 4 argon": "gemini-4-argon"
+};
+var ID_ALIASES = { "gemini-4-helium": "gemini-helium" };
+var ORCH_LABELS = {
+  neon: "gemini-pro-orchestrator-neon",
+  carbon: "gemini-pro-orchestrator"
+};
+var MODEL_ID_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/;
+var SPEC_ID_RE = /^[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)*$/i;
+function modelFromSpec(raw, { allowOrchestrator = false } = {}) {
+  if (typeof raw !== "string") return null;
+  const s = raw.trim();
+  if (!s || s.length > 120) return null;
+  const orch = /^orchestrator\s*\(([^)]+)\)$/i.exec(s);
+  if (orch) {
+    if (!allowOrchestrator) return null;
+    const inner = orch[1].trim().toLowerCase();
+    return ORCH_LABELS[inner] || modelFromSpec(orch[1]);
+  }
+  const cleaned = s.replace(/(?:\s*\([^)]*\))+\s*$/, "").trim();
+  if (!cleaned) return null;
+  const low = cleaned.toLowerCase();
+  if (LABEL_IDS[low]) return LABEL_IDS[low];
+  if (/^claude\s+/i.test(cleaned)) {
+    const id = low.replace(/[\s.]+/g, "-");
+    return MODEL_ID_RE.test(id) ? id : null;
+  }
+  if (/^(?:gemini\s+\d|gpt[\s-])/i.test(cleaned)) {
+    const id = low.replace(/\s+/g, "-");
+    return MODEL_ID_RE.test(id) ? id : null;
+  }
+  if (SPEC_ID_RE.test(cleaned) && cleaned.includes("-")) {
+    let id = low.split("/").pop();
+    id = id.replace(/^(.+-.+)-(?:low|medium|high|xhigh|max)$/, "$1");
+    id = ID_ALIASES[id] || id;
+    if (id === WORKER_MODEL || id.length > 100 || !MODEL_ID_RE.test(id)) return null;
+    return id;
+  }
+  return null;
+}
+function resolveModel(rawId, rawLabel, fallbackExecutor = null) {
+  const id = String(rawId || "").trim();
+  if (!id) return modelFromSpec(rawLabel, { allowOrchestrator: true }) || "?";
+  if (id === WORKER_MODEL) return modelFromSpec(rawLabel) || fallbackExecutor || WORKER_MODEL;
+  return id;
+}
+function rootOf(dbPath) {
+  let dir2 = (0, import_node_path4.dirname)(dbPath);
+  for (; ; ) {
+    if ((0, import_node_path4.basename)(dir2) === "conversations") return (0, import_node_path4.dirname)(dir2);
+    const up = (0, import_node_path4.dirname)(dir2);
+    if (up === dir2) return (0, import_node_path4.dirname)((0, import_node_path4.dirname)(dbPath));
+    dir2 = up;
+  }
+}
+var settingsMemo = /* @__PURE__ */ new Map();
+function readExecutorSetting(dbPath) {
+  const file = (0, import_node_path4.join)(rootOf(dbPath), "settings.json");
+  const s = stat(file);
+  if (!s) {
+    settingsMemo.delete(file);
+    return null;
+  }
+  const stamp = `${s.size}:${s.mtime}`;
+  const hit = settingsMemo.get(file);
+  if (hit && hit.stamp === stamp) return hit.executor;
+  let executor = null;
+  try {
+    const raw = JSON.parse((0, import_node_fs4.readFileSync)(file, "utf8"));
+    executor = modelFromSpec(raw && raw.orchestrator && raw.orchestrator.executor);
+  } catch {
+  }
+  settingsMemo.set(file, { stamp, executor });
+  return executor;
+}
 var antigravity_default = {
   id: "antigravity",
   mode: "file",
@@ -428,6 +516,7 @@ var antigravity_default = {
     ...orcaDirs2.flatMap((d) => subdirs((0, import_node_path4.join)(d, "agy-sessions")))
   ],
   files: (root) => walk((0, import_node_path4.join)(root, "conversations"), (n) => n.endsWith(".db")),
+  stamp: (path) => `${READER_VERSION}|${walStamp(path)}|${readExecutorSetting(path) || ""}`,
   async read(path, mtime) {
     const rows = await withDb(path, (db) => ({
       gens: db.prepare("select data from gen_metadata order by idx").all(),
@@ -436,13 +525,17 @@ var antigravity_default = {
     const st = { sid: (0, import_node_path4.basename)(path, ".db"), proj: null, title: null, entries: [] };
     if (!rows) return st;
     const times = rows.steps.map((s) => seconds(s.metadata)).filter(Boolean).sort((a, b) => a - b);
+    let execSetting;
+    const fallback = () => execSetting === void 0 ? execSetting = readExecutorSetting(path) : execSetting;
     rows.gens.forEach((g, i) => {
       const one = first(fields(buf(g.data)), 1);
       if (!one) return;
       const f = fields(one);
       const u = fields(first(f, 4) || Buffer.alloc(0));
       const n = (k) => Number(first(u, k) || 0);
-      const model = (first(f, 19) || Buffer.from("?")).toString("utf8");
+      const rawId = (first(f, 19) || Buffer.alloc(0)).toString("utf8");
+      const rawLabel = (first(f, 21) || Buffer.alloc(0)).toString("utf8");
+      const model = resolveModel(rawId, rawLabel, rawId.trim() === WORKER_MODEL ? fallback() : null);
       const at = times.length ? times[Math.round(i * (times.length - 1) / Math.max(1, rows.gens.length - 1))] * 1e3 : mtime;
       st.entries.push([null, at, model, n(2) + n(10), n(3) + n(9), n(5), 0, 0]);
     });
@@ -593,18 +686,18 @@ function delta(o, p, st) {
 }
 
 // src/collect/readers/dsh.mjs
-var import_node_fs5 = require("node:fs");
+var import_node_fs6 = require("node:fs");
 var import_node_path7 = require("node:path");
 
 // src/collect/zstd.mjs
 var import_node_child_process2 = require("node:child_process");
-var import_node_fs4 = require("node:fs");
+var import_node_fs5 = require("node:fs");
 var import_node_string_decoder = require("node:string_decoder");
 var zlib = __toESM(require("node:zlib"), 1);
 var COMMANDS = ["/opt/homebrew/bin/zstd", "/usr/local/bin/zstd", "/usr/bin/zstd", "/bin/zstd"];
 var MAX_LINE = 16 * 1024 * 1024;
 var failed = (code2) => Object.assign(new Error(code2), { code: code2 });
-var command = () => COMMANDS.find((p) => (0, import_node_fs4.existsSync)(p)) || "zstd";
+var command = () => COMMANDS.find((p) => (0, import_node_fs5.existsSync)(p)) || "zstd";
 function unzstd(buf2, each, native = zlib.zstdDecompressSync) {
   if (!buf2.length) return "";
   if (native) {
@@ -642,7 +735,7 @@ function drain(create, buf2) {
   });
 }
 async function* viaNode(path, create) {
-  const file = (0, import_node_fs4.createReadStream)(path);
+  const file = (0, import_node_fs5.createReadStream)(path);
   const out = create();
   file.on("error", (e) => out.destroy(e));
   try {
@@ -708,11 +801,11 @@ var dsh_default = {
 };
 function readNewFrames(path, offset, size) {
   const buf2 = Buffer.alloc(Math.max(0, size - offset));
-  const fd = (0, import_node_fs5.openSync)(path, "r");
+  const fd = (0, import_node_fs6.openSync)(path, "r");
   try {
-    (0, import_node_fs5.readSync)(fd, buf2, 0, buf2.length, offset);
+    (0, import_node_fs6.readSync)(fd, buf2, 0, buf2.length, offset);
   } finally {
-    (0, import_node_fs5.closeSync)(fd);
+    (0, import_node_fs6.closeSync)(fd);
   }
   if (offset && buf2.length > 4 && !isFrame(buf2, 0)) return readNewFrames(path, 0, size);
   let at = 0;
@@ -763,7 +856,7 @@ function usage(o, d, st) {
 }
 
 // src/collect/readers/gemini.mjs
-var import_node_fs6 = require("node:fs");
+var import_node_fs7 = require("node:fs");
 var import_node_path8 = require("node:path");
 var gemini_default = {
   id: "gemini",
@@ -771,7 +864,7 @@ var gemini_default = {
   defaultHomes: (home) => [process.env.GEMINI_CLI_HOME, home].filter(Boolean).map((h) => (0, import_node_path8.join)(h, ".gemini")),
   files: (root) => subdirs((0, import_node_path8.join)(root, "tmp")).flatMap((d) => walk((0, import_node_path8.join)(d, "chats"), (name) => /\.jsonl?$/.test(name))),
   readNew(path, offset, size) {
-    const read = path.endsWith(".json") ? { lines: [(0, import_node_fs6.readFileSync)(path, "utf8")], offset: 0 } : readNewLines(path, offset, size);
+    const read = path.endsWith(".json") ? { lines: [(0, import_node_fs7.readFileSync)(path, "utf8")], offset: 0 } : readNewLines(path, offset, size);
     return { ...read, lines: [JSON.stringify({ where: whereOf(path) }), ...read.lines] };
   },
   parse(lines, st) {
@@ -791,7 +884,7 @@ function whereOf(path) {
   const dir2 = (0, import_node_path8.dirname)(nested ? (0, import_node_path8.dirname)(up) : up);
   let proj = null;
   try {
-    proj = (0, import_node_fs6.readFileSync)((0, import_node_path8.join)(dir2, ".project_root"), "utf8").trim() || null;
+    proj = (0, import_node_fs7.readFileSync)((0, import_node_path8.join)(dir2, ".project_root"), "utf8").trim() || null;
   } catch {
   }
   return { proj, main: !nested, parent: nested ? (0, import_node_path8.basename)(up) : null };
@@ -814,7 +907,7 @@ function message(m, st, at) {
 var said = (c) => typeof c === "string" ? c : Array.isArray(c) ? c.map((x) => x && x.text || "").join(" ") : c && c.text;
 
 // src/collect/readers/grok.mjs
-var import_node_fs7 = require("node:fs");
+var import_node_fs8 = require("node:fs");
 var import_node_path9 = require("node:path");
 var WANTED2 = /"sessionUpdate":\s?"(turn_completed|subagent_spawned|subagent_finished)"/;
 var LAG = 2e3;
@@ -837,7 +930,7 @@ var grok_default = {
 };
 function summaryOf(path) {
   try {
-    return JSON.stringify({ summary: JSON.parse((0, import_node_fs7.readFileSync)((0, import_node_path9.join)((0, import_node_path9.dirname)(path), "summary.json"), "utf8")) });
+    return JSON.stringify({ summary: JSON.parse((0, import_node_fs8.readFileSync)((0, import_node_path9.join)((0, import_node_path9.dirname)(path), "summary.json"), "utf8")) });
   } catch {
     return "";
   }
@@ -933,7 +1026,7 @@ function session(s, used) {
 }
 
 // src/collect/readers/opencode.mjs
-var import_node_fs8 = require("node:fs");
+var import_node_fs9 = require("node:fs");
 var import_node_path11 = require("node:path");
 var DB = /^opencode(-[\w.-]*)?\.db$/;
 var DEFAULT_TITLE = /^(New|Child) session - \d{4}-/;
@@ -961,8 +1054,8 @@ function customDb(data) {
 }
 function databases(root) {
   try {
-    if ((0, import_node_fs8.statSync)(root).isFile()) return [root];
-    return (0, import_node_fs8.readdirSync)(root).filter((n) => DB.test(n)).sort().map((n) => (0, import_node_path11.join)(root, n));
+    if ((0, import_node_fs9.statSync)(root).isFile()) return [root];
+    return (0, import_node_fs9.readdirSync)(root).filter((n) => DB.test(n)).sort().map((n) => (0, import_node_path11.join)(root, n));
   } catch {
     return [];
   }
@@ -1070,7 +1163,7 @@ var READERS = Object.fromEntries([claude_default, codex_default, pi_default, ant
 var ALIAS = Object.fromEntries(Object.values(READERS).flatMap((r) => (r.aliases || []).map((a) => [a, r.id])));
 
 // src/collect/unread.mjs
-var import_node_fs9 = require("node:fs");
+var import_node_fs10 = require("node:fs");
 var import_node_path13 = require("node:path");
 var JSONL = /\.jsonl$/;
 var RULES = {
@@ -1103,7 +1196,7 @@ function unreadTools(home, known) {
 function newest(dir2, depth, like, prefix) {
   let list;
   try {
-    list = (0, import_node_fs9.readdirSync)(dir2, { withFileTypes: true });
+    list = (0, import_node_fs10.readdirSync)(dir2, { withFileTypes: true });
   } catch {
     return 0;
   }
@@ -1206,7 +1299,7 @@ function loadCache(file) {
   const hit = memCache.get(file);
   if (hit && stamp && hit.stamp === stamp) return hit.cache;
   try {
-    const c = JSON.parse((0, import_node_fs10.readFileSync)(file, "utf8"));
+    const c = JSON.parse((0, import_node_fs11.readFileSync)(file, "utf8"));
     if (c.v === CACHE_VERSION) {
       memCache.set(file, { cache: c, stamp });
       return c;
@@ -1228,9 +1321,9 @@ function saveCache(file, cache, units) {
   if (nextLen !== Object.keys(cache.files).length || !stat(file)) dirty = true;
   if (!dirty) return;
   try {
-    (0, import_node_fs10.mkdirSync)((0, import_node_path14.dirname)(file), { recursive: true });
-    (0, import_node_fs10.writeFileSync)(file + ".tmp", JSON.stringify({ v: CACHE_VERSION, files }));
-    (0, import_node_fs10.renameSync)(file + ".tmp", file);
+    (0, import_node_fs11.mkdirSync)((0, import_node_path14.dirname)(file), { recursive: true });
+    (0, import_node_fs11.writeFileSync)(file + ".tmp", JSON.stringify({ v: CACHE_VERSION, files }));
+    (0, import_node_fs11.renameSync)(file + ".tmp", file);
     memCache.set(file, { cache: { v: CACHE_VERSION, files }, stamp: stampOf(file) });
   } catch {
   }
@@ -1242,9 +1335,9 @@ function summarize({ orca, providers, units, tz }) {
   const cells = /* @__PURE__ */ new Map();
   const bySid = /* @__PURE__ */ new Map();
   const best = fullest(units);
-  const rootOf = parents(units);
+  const rootOf2 = parents(units);
   for (const u of [...units].sort((a, b) => (a.st.at || 0) - (b.st.at || 0))) {
-    const sid = rootOf(u.st.sid || (0, import_node_path14.basename)(u.path).replace(/\.\w+$/, ""));
+    const sid = rootOf2(u.st.sid || (0, import_node_path14.basename)(u.path).replace(/\.\w+$/, ""));
     const s = session2(bySid, u, sid);
     for (const e of u.st.entries) {
       if (e[0]) {
@@ -1362,7 +1455,7 @@ var TAG = ["@@", "OUP"].join("");
 var dir = (0, import_node_path15.join)((0, import_node_os4.homedir)(), ".cache", "orca-usage-panel");
 var outFile = (nonce) => (0, import_node_path15.join)(dir, `out-${nonce.replace(/[^\w-]/g, "")}.txt`);
 function page(nonce, k) {
-  const lines = (0, import_node_fs11.readFileSync)(outFile(nonce), "utf8").split("\n");
+  const lines = (0, import_node_fs12.readFileSync)(outFile(nonce), "utf8").split("\n");
   const n = Math.max(1, Math.ceil(lines.length / PAGE_LINES));
   process.stdout.write(`
 ${TAG} ${nonce} BEGIN ${k} ${n}
@@ -1371,15 +1464,15 @@ ${TAG} ${nonce} BEGIN ${k} ${n}
   process.stdout.write(`
 ${TAG} ${nonce} END ${k}
 `);
-  if (k >= n - 1) (0, import_node_fs11.rmSync)(outFile(nonce), { force: true });
+  if (k >= n - 1) (0, import_node_fs12.rmSync)(outFile(nonce), { force: true });
 }
 async function main([cmd, nonce, arg]) {
   try {
     if (cmd === "page") return page(nonce, Number(arg) || 0);
     const summary = await collect({ tz: arg || "UTC" });
     const b64 = (0, import_node_zlib.gzipSync)(JSON.stringify(summary)).toString("base64");
-    (0, import_node_fs11.mkdirSync)(dir, { recursive: true });
-    (0, import_node_fs11.writeFileSync)(outFile(nonce), b64.match(new RegExp(`.{1,${LINE}}`, "g")).join("\n"));
+    (0, import_node_fs12.mkdirSync)(dir, { recursive: true });
+    (0, import_node_fs12.writeFileSync)(outFile(nonce), b64.match(new RegExp(`.{1,${LINE}}`, "g")).join("\n"));
     page(nonce, 0);
   } catch (error) {
     process.stdout.write(`
