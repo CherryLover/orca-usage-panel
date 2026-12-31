@@ -44,22 +44,35 @@ var import_node_path2 = require("node:path");
 var import_node_fs = require("node:fs");
 var import_node_os = require("node:os");
 var import_node_path = require("node:path");
+var MAX_COPY_BYTES = 256 * 1024 * 1024;
 async function withDb(path, fn) {
   if (!(0, import_node_fs.existsSync)(path)) return null;
   const DatabaseSync = await sqlite();
-  const dir2 = (0, import_node_fs.mkdtempSync)((0, import_node_path.join)((0, import_node_os.tmpdir)(), "oup-"));
   try {
-    for (const ext of ["", "-wal", "-shm"]) if ((0, import_node_fs.existsSync)(path + ext)) (0, import_node_fs.copyFileSync)(path + ext, (0, import_node_path.join)(dir2, (0, import_node_path.basename)(path) + ext));
-    const db = new DatabaseSync((0, import_node_path.join)(dir2, (0, import_node_path.basename)(path)));
+    const db = new DatabaseSync(path, { readOnly: true });
     try {
+      db.exec("PRAGMA busy_timeout = 3000");
       return fn(db);
     } finally {
       db.close();
     }
   } catch {
-    return null;
-  } finally {
-    (0, import_node_fs.rmSync)(dir2, { recursive: true, force: true });
+    const s = stat(path);
+    if (!s || s.size > MAX_COPY_BYTES) return null;
+    const dir2 = (0, import_node_fs.mkdtempSync)((0, import_node_path.join)((0, import_node_os.tmpdir)(), "oup-"));
+    try {
+      for (const ext of ["", "-wal", "-shm"]) if ((0, import_node_fs.existsSync)(path + ext)) (0, import_node_fs.copyFileSync)(path + ext, (0, import_node_path.join)(dir2, (0, import_node_path.basename)(path) + ext), import_node_fs.constants.COPYFILE_FICLONE);
+      const db = new DatabaseSync((0, import_node_path.join)(dir2, (0, import_node_path.basename)(path)));
+      try {
+        return fn(db);
+      } finally {
+        db.close();
+      }
+    } catch {
+      return null;
+    } finally {
+      (0, import_node_fs.rmSync)(dir2, { recursive: true, force: true });
+    }
   }
 }
 async function sqlite() {
@@ -255,15 +268,53 @@ async function bots(dir2, home) {
     };
   });
 }
+var memo = /* @__PURE__ */ new Map();
+var ORCA_DBS = ["agent-session-domain.db", "agent-model-catalog.db", "bot-work.sqlite", "orchestration.db"];
+function stampFile(path) {
+  const s = stat(path);
+  return s ? `${s.size}:${s.mtime}:${walStamp(path)}` : "";
+}
+function botsStamp(dir2, home) {
+  const botDir = [(0, import_node_path2.join)(home, ".orca", "bots"), (0, import_node_path2.join)(dir2, "bots")].find((d) => (0, import_node_fs2.existsSync)(d));
+  if (!botDir) return "";
+  try {
+    return (0, import_node_fs2.readdirSync)(botDir).sort().map((name) => {
+      const s = stat((0, import_node_path2.join)(botDir, name, "bot.json"));
+      return s ? `${name}:${s.size}:${s.mtime}` : name;
+    }).join(",");
+  } catch {
+    return "";
+  }
+}
+function orcaStamp(dirs, home) {
+  return dirs.map((dir2) => [dir2, ...ORCA_DBS.map((f) => stampFile((0, import_node_path2.join)(dir2, f))), botsStamp(dir2, home)].join("|")).join("||");
+}
 async function readOrca(home) {
+  const dirs = orcaDirs(home);
+  const stamp = orcaStamp(dirs, home);
+  const cached = memo.get(home);
+  if (cached && cached.stamp === stamp) {
+    return {
+      dirs: [...cached.data.dirs],
+      records: cached.data.records.map((r) => ({ ...r })),
+      catalog: cached.data.catalog,
+      bots: cached.data.bots
+    };
+  }
   const out = { dirs: [], records: [], catalog: {}, bots: [] };
-  for (const dir2 of orcaDirs(home)) {
+  for (const dir2 of dirs) {
     out.dirs.push(dir2);
     out.records.push(...await sessionRecords(dir2));
     Object.assign(out.catalog, await modelCatalog(dir2));
     out.bots.push(...await bots(dir2, home));
   }
-  return out;
+  if (dirs.length) memo.set(home, { stamp, data: out });
+  return {
+    dirs: [...out.dirs],
+    records: out.records.map((r) => ({ ...r })),
+    catalog: out.catalog,
+    bots: out.bots
+  };
 }
 
 // src/collect/orca-cli.mjs
@@ -1073,6 +1124,11 @@ function touched(path) {
 // src/collect/main.mjs
 var CACHE_VERSION = 1;
 var MIN_SESSION_TOKENS = 1e3;
+var memCache = /* @__PURE__ */ new Map();
+var stampOf = (file) => {
+  const s = stat(file);
+  return s ? `${s.size}:${s.mtime}` : "";
+};
 async function collect({ home = (0, import_node_os3.homedir)(), tz = "UTC", cacheFile = defaultCache(home), quota = readQuota } = {}) {
   const orca = await readOrca(home);
   for (const r of orca.records) r.provider = ALIAS[r.provider] || r.provider;
@@ -1119,19 +1175,19 @@ async function readFile(reader, path, cache) {
   const s = stat(path);
   const old = cache.files[path];
   const wal = reader.stamp ? reader.stamp(path) : void 0;
-  if (old && s && old.size === s.size && old.mtime === s.mtime && old.wal === wal) return { provider: reader.id, path, ...old };
+  if (old && s && old.size === s.size && old.mtime === s.mtime && old.wal === wal) return { provider: reader.id, path, ...old, hit: true };
   try {
-    if (reader.mode === "file") return { provider: reader.id, path, size: s.size, mtime: s.mtime, wal, st: await reader.read(path, s ? s.mtime : Date.now()) };
-    if (path.endsWith(".zst")) return { provider: reader.id, path, size: s.size, mtime: s.mtime, st: await readPacked(reader, path) };
+    if (reader.mode === "file") return { provider: reader.id, path, size: s.size, mtime: s.mtime, wal, st: await reader.read(path, s ? s.mtime : Date.now()), hit: false };
+    if (path.endsWith(".zst")) return { provider: reader.id, path, size: s.size, mtime: s.mtime, st: await readPacked(reader, path), hit: false };
     const resume = old && s && s.size > old.size;
     const st = resume ? old.st : blank2();
     const { lines, offset } = (reader.readNew || readNewLines)(path, resume ? old.offset : 0, s ? s.size : 0);
     reader.parse(lines, st);
-    return { provider: reader.id, path, size: s.size, mtime: s.mtime, offset, st };
+    return { provider: reader.id, path, size: s.size, mtime: s.mtime, offset, st, hit: false };
   } catch (e) {
     if (!LOST.includes(e.code)) throw e;
     const last = reader.mode === "file" && old ? old : { st: blank2() };
-    return { provider: reader.id, path, ...last, lost: e.code, keep: last === old };
+    return { provider: reader.id, path, ...last, lost: e.code, keep: last === old, hit: last === old };
   }
 }
 var LOST = ["no-zstd", "bad-zstd", "no-sqlite", "bad-db"];
@@ -1146,20 +1202,36 @@ function lostOf(units) {
   return lost.length ? { n: lost.length, why: lost[0].lost } : null;
 }
 function loadCache(file) {
+  const stamp = stampOf(file);
+  const hit = memCache.get(file);
+  if (hit && stamp && hit.stamp === stamp) return hit.cache;
   try {
     const c = JSON.parse((0, import_node_fs10.readFileSync)(file, "utf8"));
-    if (c.v === CACHE_VERSION) return c;
+    if (c.v === CACHE_VERSION) {
+      memCache.set(file, { cache: c, stamp });
+      return c;
+    }
   } catch {
   }
+  memCache.delete(file);
   return { v: CACHE_VERSION, files: {} };
 }
 function saveCache(file, cache, units) {
   const files = {};
-  for (const u of units) if (!u.lost || u.keep) files[u.path] = { size: u.size, mtime: u.mtime, wal: u.wal, offset: u.offset, st: u.st };
+  let dirty = false;
+  for (const u of units) {
+    if (u.lost && !u.keep) continue;
+    files[u.path] = { size: u.size, mtime: u.mtime, wal: u.wal, offset: u.offset, st: u.st };
+    if (!u.hit || !(u.path in cache.files)) dirty = true;
+  }
+  const nextLen = Object.keys(files).length;
+  if (nextLen !== Object.keys(cache.files).length || !stat(file)) dirty = true;
+  if (!dirty) return;
   try {
     (0, import_node_fs10.mkdirSync)((0, import_node_path14.dirname)(file), { recursive: true });
     (0, import_node_fs10.writeFileSync)(file + ".tmp", JSON.stringify({ v: CACHE_VERSION, files }));
     (0, import_node_fs10.renameSync)(file + ".tmp", file);
+    memCache.set(file, { cache: { v: CACHE_VERSION, files }, stamp: stampOf(file) });
   } catch {
   }
   cache.files = files;
@@ -1270,14 +1342,14 @@ function linkOrca(sessions, orca) {
 }
 function bucketer(tz) {
   const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" });
-  const memo = /* @__PURE__ */ new Map();
+  const memo2 = /* @__PURE__ */ new Map();
   return (ms) => {
     const h = Math.floor(ms / 9e5);
-    let v = memo.get(h);
+    let v = memo2.get(h);
     if (!v) {
       const p = Object.fromEntries(fmt.formatToParts(new Date(h * 9e5)).map((x) => [x.type, x.value]));
       v = `${p.year}-${p.month}-${p.day}|${Number(p.hour)}`;
-      memo.set(h, v);
+      memo2.set(h, v);
     }
     return v;
   };

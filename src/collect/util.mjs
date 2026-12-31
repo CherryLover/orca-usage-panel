@@ -5,16 +5,28 @@ import { constants, copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 
-// ---- SQLite：先连同 -wal/-shm 拷到临时目录再只读打开，避免锁住正在写的库 ----
+const MAX_COPY_BYTES = 256 * 1024 * 1024
+
+// ---- SQLite：优先直接只读打开，避免多 GB 的库每次都整份拷到临时目录；失败且库不大时再退回拷贝 ----
 export async function withDb(path, fn) {
   if (!existsSync(path)) return null
   const DatabaseSync = await sqlite()
-  const dir = mkdtempSync(join(tmpdir(), 'oup-'))
   try {
-    for (const ext of ['', '-wal', '-shm']) if (existsSync(path + ext)) copyFileSync(path + ext, join(dir, basename(path) + ext))
-    const db = new DatabaseSync(join(dir, basename(path)))
-    try { return fn(db) } finally { db.close() }
-  } catch { return null } finally { rmSync(dir, { recursive: true, force: true }) }
+    const db = new DatabaseSync(path, { readOnly: true })
+    try {
+      db.exec('PRAGMA busy_timeout = 3000')
+      return fn(db)
+    } finally { db.close() }
+  } catch {
+    const s = stat(path)
+    if (!s || s.size > MAX_COPY_BYTES) return null
+    const dir = mkdtempSync(join(tmpdir(), 'oup-'))
+    try {
+      for (const ext of ['', '-wal', '-shm']) if (existsSync(path + ext)) copyFileSync(path + ext, join(dir, basename(path) + ext), constants.COPYFILE_FICLONE)
+      const db = new DatabaseSync(join(dir, basename(path)))
+      try { return fn(db) } finally { db.close() }
+    } catch { return null } finally { rmSync(dir, { recursive: true, force: true }) }
+  }
 }
 
 // 太旧的 Node 没有自带 SQLite：抛 no-sqlite，由调用的人决定是跳过还是报给面板

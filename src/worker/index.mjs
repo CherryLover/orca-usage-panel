@@ -33,6 +33,7 @@ import { createUpdates, latestTag } from './updates.mjs'
 
 const SYNC_MS = 15 * 60 * 1000
 const AGENT_SETTLE_MS = 5000
+const AGENT_COOLDOWN_MS = 60 * 1000
 const STATUS_ID = 'today'
 const NEWS = 'alerts' // 更新后第一次打开要说的新功能；看过就记下这个名字
 const NAME_MAX = 24
@@ -70,7 +71,7 @@ export function start(orca, deps = DEFAULTS) {
   const now = deps.now || Date.now
   const badges = createBadges(store)
   const alerts = createAlerts(store, { now, log: (m) => orca.log(m), show: (note) => orca.host.call('notifications.show', note) })
-  const state = { agentAt: 0, machines: [], syncing: false, syncedAt: null, timer: null, agentTimer: null, stopped: false, queued: new Set(), goods: null, historyError: false, ready: false, fresh: false, orcaVersion: '' } // ready：存着的数据读出来了；fresh：这次启动后各设备都读过一轮（成不成都算）
+  const state = { agentAt: 0, lastLocalAt: 0, agentDueAt: 0, machines: [], syncing: false, syncedAt: null, timer: null, agentTimer: null, stopped: false, queued: new Set(), goods: null, historyError: false, ready: false, fresh: false, orcaVersion: '' } // ready：存着的数据读出来了；fresh：这次启动后各设备都读过一轮（成不成都算）
 
   // ---------------------------------------------------------------- 同步 ----
   async function loadMachines() {
@@ -172,6 +173,7 @@ export function start(orca, deps = DEFAULTS) {
         await Promise.all(workers)
       }
       await Promise.all([...locals.map(syncOne), runRemotes()])
+      if (locals.length) state.lastLocalAt = now()
       state.syncedAt = Date.now()
       await persist()
       if (!only) firstRound()
@@ -353,10 +355,21 @@ export function start(orca, deps = DEFAULTS) {
   // ---------------------------------------------------------------- 事件 ----
   try {
     orca.events.on('agent.status.changed', (e) => {
-      state.agentAt = now()
+      const t = now()
+      state.agentAt = t
       if (state.stopped || !(e && (e.state === 'done' || (e.mainAgent && e.mainAgent.state === 'done')))) return
+      const settleMs = deps.agentSettleMs ?? AGENT_SETTLE_MS
+      const cooldownMs = deps.agentCooldownMs ?? AGENT_COOLDOWN_MS
+      const coolUntil = state.lastLocalAt ? state.lastLocalAt + cooldownMs : 0
+      if (state.agentTimer && state.agentDueAt <= coolUntil) return // 已排在冷却结束时，不再往后推，避免持续事件饿死
+      const due = Math.max(t + settleMs, coolUntil)
       clearTimeout(state.agentTimer)
-      state.agentTimer = setTimeout(() => sync({ only: 'local' }), AGENT_SETTLE_MS)
+      state.agentDueAt = due
+      state.agentTimer = setTimeout(() => {
+        state.agentTimer = null
+        state.agentDueAt = 0
+        sync({ only: 'local' })
+      }, Math.max(0, due - t))
     })
   } catch (e) { orca.log(`Agent events unavailable: ${e.message}`) }
 
@@ -385,6 +398,8 @@ export function start(orca, deps = DEFAULTS) {
       state.stopped = true
       clearTimeout(state.timer)
       clearTimeout(state.agentTimer)
+      state.agentTimer = null
+      state.agentDueAt = 0
     }
   }
 }
