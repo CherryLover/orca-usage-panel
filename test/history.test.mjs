@@ -5,6 +5,9 @@ import { test } from 'node:test'
 import { comboKeys } from '../src/panel/core/model.js'
 import { mainView } from '../src/panel/views/main.js'
 import { createHistory, groupsOf, mergeMonth, rowsOf } from '../src/worker/history.mjs'
+import { judge } from '../src/worker/badges.mjs'
+import { settingsView } from '../src/panel/views/settings.js'
+import { useLang } from '../src/shared/i18n.js'
 import { start } from '../src/worker/index.mjs'
 import { mergeQuota } from '../src/worker/quota-history.mjs'
 import { buildReport } from '../src/worker/report.mjs'
@@ -183,4 +186,82 @@ test('报表：某个工具的原始记录全没了，存着的历史照样列�
   const off = make({ 'p:claude': true })
   assert.equal(off.providers.find((p) => p.id === 'claude').included, false)
   assert.deepEqual(comboKeys(off, S), ['local|codex'])
+})
+
+test('已移除设备：孤儿历史保留在报表且不触发远程连接或邀请条；不影响勋章准确日期；可切换计入或彻底清除', async () => {
+  useLang('zh')
+  const o = fakeOrca(new Map([
+    ['prices.fetched', { at: Date.now(), tables: {} }],
+    ['history.env:wsl:old.2026-12', { [`${DAY}|claude`]: { c: [[9, 'm', 400, 0, 0, 0, 0]], j: [['demo-proj', 'm', 400, 0, 0, 0, 0]] } }],
+    ['sessions.env:wsl:old', [{ p: 'claude', sid: 'old-s', name: 'old-sess', proj: 'demo-proj', model: 'm', last: 1, days: { [DAY]: [400, 0, 0, 0, 0] } }]]
+  ]))
+  const envCalls = []
+  const handlers = {}
+  const w = start({
+    ...o, log() {}, events: { on() {} }, commands: { register() {} },
+    panels: { handle: (n, fn) => { handlers[n] = fn }, post() {} }
+  }, {
+    discover: async () => [{ id: 'local', name: 'demo-local', kind: 'local' }],
+    collectLocal: async () => old(),
+    collectEnv: async (id) => { envCalls.push(id); return old() }
+  })
+  try {
+    await until(async () => { const r = await handlers['usage.get'](); return r.fresh && !r.syncing })
+    assert.deepEqual(envCalls, [], '归档设备绝不能尝试远程连接')
+    let R = (await handlers['usage.get']()).report
+    const arch = R.machines.find((m) => m.id === 'env:wsl:old')
+    assert.ok(arch && arch.archived && !arch.included, '归档设备默认不计入，避免重配对重复统计')
+    assert.doesNotMatch(mainView(R, { tab: 'overview', care: true, range: 'all', unit: 'tok', offDev: {}, offSrc: {}, sync: { machines: [] } }), /class="invite"/)
+    assert.match(settingsView(R, { view: 'settings', sync: { machines: [] } }), /data-act="forgetMachine" data-v="env:wsl:old"/)
+
+    // 归档设备不应破坏勋章 watching 判定
+    const book = judge({ at: '2026-12-01', devs: ['local', 'env:wsl:old'], got: { zh: {}, en: {} }, fresh: { zh: [], en: [] } }, {
+      days: [['2026-12-02', 50]],
+      machines: [{ id: 'local', status: 'ok', summary: {} }, { id: 'env:wsl:old', status: 'archived', archived: true, summary: {} }],
+      sets: { zh: { own: [] }, en: { own: [] } },
+      today: '2026-12-02'
+    })
+    assert.equal(book.got.zh[Object.keys(book.got.zh)[0]][1], true)
+
+    // 勾选开启走 archivedOn（不碰 remotes、不触发同步），开启后计入报表和会话
+    await handlers['filter.set']({ key: 'm:env:wsl:old', included: true })
+    assert.equal(o.kv.get('archivedOn')['env:wsl:old'], true)
+    assert.equal(o.kv.get('remotes'), undefined)
+    assert.deepEqual(envCalls, [])
+    R = (await handlers['usage.get']()).report
+    assert.equal(R.machines.find((m) => m.id === 'env:wsl:old').included, true)
+    assert.equal(R.combos['env:wsl:old|claude'].tok.reduce((a, b) => a + b, 0), 400)
+    assert.equal(R.sessions.some((s) => s.mid === 'env:wsl:old' && s.sid === 'old-s'), true)
+
+    // 彻底清除后历史、会话、archivedOn 和元信息均被删除
+    assert.deepEqual(await handlers['machine.forget']({ id: 'env:wsl:old' }), { ok: true })
+    assert.equal(o.kv.has('history.env:wsl:old.2026-12'), false)
+    assert.equal(o.kv.has('sessions.env:wsl:old'), false)
+    assert.equal('env:wsl:old' in (o.kv.get('archivedOn') || {}), false)
+    assert.equal('env:wsl:old' in o.kv.get('machines'), false)
+    R = (await handlers['usage.get']()).report
+    assert.equal(R.machines.some((m) => m.id === 'env:wsl:old'), false)
+  } finally { await w.stop() }
+})
+
+test('会话拆分存储：新写入存 sessions.<id>，同时兼容读取旧版 machines[id].summary.sessions', async () => {
+  const o = fakeOrca(new Map([
+    ['prices.fetched', { at: Date.now(), tables: {} }],
+    ['machines', { local: { name: 'demo-local', syncedAt: 1, summary: old() } }]
+  ]))
+  const t = boot(o, async () => old())
+  await until(t.settled)
+  assert.equal(o.kv.get('sessions.local').length, 1)
+  assert.deepEqual(o.kv.get('machines').local.summary.sessions, [])
+  await t.w.stop()
+
+  // 模拟旧版数据：没有 sessions.local，只有 machines.local.summary.sessions
+  const legacy = fakeOrca(new Map([
+    ['prices.fetched', { at: Date.now(), tables: {} }],
+    ['machines', { local: { name: 'demo-local', syncedAt: 1, summary: old() } }]
+  ]))
+  const t2 = boot(legacy, () => new Promise(() => {}))
+  await until(async () => (await t2.get()).report)
+  assert.equal((await t2.get()).report.sessions.length, 1)
+  await t2.w.stop()
 })

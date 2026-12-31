@@ -591,3 +591,18 @@ test('筛选区未开启设备提示：区分纯 WSL、混合、纯远程三种�
   assert.match(view(make([rem1, rem2], { 'm:env:a': true, 'm:env:b': true })), /class="invite"[^>]*>2 remote machines are off by default\. Turn them on in settings ›<\/button>/)
   useLang('zh')
 })
+
+test('额度：预付账户余额正常出卡、不落入无额度列表，并在充值与赠送同时存在时展示拆分', () => {
+  const ds = { provider: 'deepseek', status: 'ok', failure: null, updatedAt: now, windows: [], balance: [{ currency: 'CNY', total: 120.5, toppedUp: 100, granted: 20.5 }] }
+  const R = report(every(9, 1e6), { quota: { at: now, error: null, items: [ds] } })
+  R.combos['local|deepseek'] = { tok: R.days.map(() => 1e5), usd: R.days.map(() => 0.5), heat: [] }
+  R.providers.push({ id: 'deepseek', name: 'DeepSeek', machines: ['local'], orcaSessions: 1, last: now, status: 'ok', models: ['deepseek-flash'], included: true })
+  useLang('zh')
+  const zhHtml = view(R, { tab: 'quota' })
+  assert.match(zhHtml, /data-key="local\|deepseek"[\s\S]*账户余额[\s\S]*¥120\.50[\s\S]*充值 ¥100\.00 · 赠送 ¥20\.50/)
+  assert.doesNotMatch(zhHtml, /data-key="none"[\s\S]*local\|deepseek/)
+  useLang('en')
+  const enHtml = view(R, { tab: 'quota' })
+  assert.match(enHtml, /Prepaid balance[\s\S]*¥120\.50[\s\S]*Top-up ¥100\.00 · Granted ¥20\.50/)
+  useLang('zh')
+})

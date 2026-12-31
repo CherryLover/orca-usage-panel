@@ -70,43 +70,99 @@ export function start(orca, deps = DEFAULTS) {
   const now = deps.now || Date.now
   const badges = createBadges(store)
   const alerts = createAlerts(store, { now, log: (m) => orca.log(m), show: (note) => orca.host.call('notifications.show', note) })
-  const state = { agentAt: 0, machines: [], syncing: false, syncedAt: null, timer: null, agentTimer: null, stopped: false, queued: new Set(), goods: null, historyError: false, ready: false, fresh: false, orcaVersion: '' } // ready：存着的数据读出来了；fresh：这次启动后各设备都读过一轮（成不成都算）
+  const state = { agentAt: 0, machines: [], syncing: false, syncedAt: null, timer: null, agentTimer: null, stopped: false, queued: new Set(), goods: null, historyError: false, ready: false, fresh: false, orcaVersion: '', savedSessions: new Map() } // ready：存着的数据读出来了；fresh：这次启动后各设备都读过一轮（成不成都算）
+
+  // ---------------------------------------------------------------- 会话与归档 ----
+  async function hydrateSessions(m) {
+    if (!m.summary) return
+    const saved = await store.get(sessionsKey(m.id))
+    if (Array.isArray(saved)) {
+      m.summary = { ...m.summary, sessions: saved }
+      state.savedSessions.set(m.id, JSON.stringify(saved))
+    }
+  }
+
+  async function keepSessions(m) {
+    const list = m.summary.sessions || []
+    const raw = JSON.stringify(list)
+    if (state.savedSessions.get(m.id) === raw) return true
+    try {
+      await store.set(sessionsKey(m.id), list)
+      state.savedSessions.set(m.id, raw)
+      return true
+    } catch (e) {
+      orca.log(`Couldn't save sessions of ${m.name || m.id}: ${e.message}`)
+      return false
+    }
+  }
 
   // ---------------------------------------------------------------- 同步 ----
   async function loadMachines() {
     const saved = (await store.get('machines')) || {}
+    await history.load().catch(() => {})
     let found
     try { found = await deps.discover() } catch (e) {
       // 问不到 Orca 的环境列表：沿用已知的设备，别把它们存下的数据丢掉
       orca.log(`Couldn't list Orca environments: ${e.message}`)
-      found = state.machines.length ? state.machines : remembered(saved)
+      found = state.machines.length ? state.machines.filter((m) => !m.archived) : remembered(saved).filter((m) => !m.archived)
     }
     const old = new Map(state.machines.map((m) => [m.id, m]))
-    state.machines = found.map((m) => ({ ...(saved[m.id] || {}), ...(old.get(m.id) || {}), ...m, status: (old.get(m.id) || {}).status || 'idle' }))
+    const next = []
+    const seen = new Set()
+    for (const m of found) {
+      const prev = old.get(m.id)
+      const entry = { ...(saved[m.id] || {}), ...(prev || {}), ...m, status: (prev || {}).status || 'idle' }
+      if (!prev && entry.summary) await hydrateSessions(entry)
+      next.push(entry)
+      seen.add(m.id)
+    }
+    for (const id of history.machineIds()) {
+      if (id === 'local' || seen.has(id)) continue
+      const prev = old.get(id)
+      const entry = archivedMachine(id, prev || saved[id])
+      if (!prev) await hydrateSessions(entry)
+      next.push(entry)
+      seen.add(id)
+    }
+    state.machines = next
   }
 
   // 不计入的设备 { 'm:<id>' | 'p:<id>': true }。
-  // 远程设备反过来记：只有 remotes 里明确开启过的才计入，旧版本留下的、新配对的一律是关
+  // 远程设备反过来记：只有 remotes 里明确开启过的才计入，旧版本留下的、新配对的一律是关；
+  // 已移除设备的只读历史默认不计入，避免重配对重复统计，用户在设置里通过 archivedOn 手动开启
   async function excludedNow() {
     const excluded = { ...((await store.get('excluded')) || {}) }
     const remotes = (await store.get('remotes')) || {}
+    const archivedOn = (await store.get('archivedOn')) || {}
     for (const m of state.machines) {
       if (m.kind === 'local') continue
+      if (m.kind === 'archived') {
+        if (archivedOn[m.id]) delete excluded[`m:${m.id}`]
+        else excluded[`m:${m.id}`] = true
+        continue
+      }
       if (remotes[m.id]) delete excluded[`m:${m.id}`]
       else excluded[`m:${m.id}`] = true
     }
     return excluded
   }
 
-  // 按天的数字进历史（合并，只增不减），machines 里只留最近一次的摘要。历史没写成时数字先留在摘要里
+  // 按天的数字进历史（合并，只增不减），会话明细单独存 sessions.<id>，machines 里只留最近一次的摘要
   async function persist() {
     const saved = {}
     let quota = (await store.get('quota')) || {}
     for (const m of state.machines) {
-      const meta = { name: m.name, ...(m.platform ? { platform: m.platform } : {}), ...(m.wsl ? { wsl: true } : {}), ...(m.server ? { server: m.server } : {}) }
+      const meta = { name: m.name, ...(m.archived ? { archived: true } : {}), ...(m.platform ? { platform: m.platform } : {}), ...(m.wsl ? { wsl: true } : {}), ...(m.server ? { server: m.server } : {}) }
       if (!m.summary) { saved[m.id] = meta; continue } // 没读到过的也记个名字：下次启动时设备的顺序和颜色不变
+      if (m.archived) { saved[m.id] = { ...meta, syncedAt: m.syncedAt || null }; continue }
       const kept = await keepHistory(m)
-      saved[m.id] = { summary: kept ? { ...m.summary, cells: [], projects: [] } : m.summary, syncedAt: m.syncedAt, ...meta }
+      const keptSessions = await keepSessions(m)
+      const summary = {
+        ...m.summary,
+        ...(kept ? { cells: [], projects: [] } : {}),
+        ...(keptSessions ? { sessions: [] } : {})
+      }
+      saved[m.id] = { summary, syncedAt: m.syncedAt, ...meta }
       quota = mergeQuota(quota, m.id, m.summary.quota)
     }
     await store.set('machines', saved)
@@ -124,8 +180,17 @@ export function start(orca, deps = DEFAULTS) {
   // 启动时先把存着的设备和历史摆出来，不等 Orca 的环境列表。旧版本的数字还在摘要里：第一次同步会换掉摘要，所以先搬进历史
   async function restore() {
     const saved = (await store.get('machines')) || {}
-    state.machines = remembered(saved).map((m) => ({ ...saved[m.id], ...m, status: 'idle' }))
+    state.machines = remembered(saved).map((m) => (m.archived ? archivedMachine(m.id, saved[m.id]) : { ...saved[m.id], ...m, status: 'idle' }))
+    await Promise.all(state.machines.map(hydrateSessions))
     await adoptOld()
+    const seen = new Set(state.machines.map((m) => m.id))
+    for (const id of history.machineIds()) {
+      if (id === 'local' || seen.has(id)) continue
+      const entry = archivedMachine(id, saved[id])
+      await hydrateSessions(entry)
+      state.machines.push(entry)
+      seen.add(id)
+    }
     // 新装的不用说「更新时多要的权限」，只有从旧版上来的才说
     if (!(await store.get('news')) && !Object.keys(saved).length) { await store.set('news', NEWS); await badges.seen().catch((e) => orca.log(`Badges unavailable: ${e.message}`)) }
   }
@@ -161,7 +226,7 @@ export function start(orca, deps = DEFAULTS) {
     try {
       if (!only) await loadMachines()
       const excluded = await excludedNow()
-      const targets = state.machines.filter((m) => (!only || m.id === only) && !excluded[`m:${m.id}`])
+      const targets = state.machines.filter((m) => m.kind !== 'archived' && (!only || m.id === only) && !excluded[`m:${m.id}`])
       const locals = targets.filter((m) => m.kind === 'local')
       const remotes = targets.filter((m) => m.kind !== 'local')
       const runRemotes = async () => {
@@ -330,16 +395,35 @@ export function start(orca, deps = DEFAULTS) {
   })
   orca.panels.handle('unit.set', async ({ unit }) => { await store.set('unit', unit === 'usd' ? 'usd' : 'tok'); statusBar(); return { ok: true } })
   orca.panels.handle('filter.set', async ({ key, included }) => {
-    const remote = key.startsWith('m:env:')
-    const name = remote ? 'remotes' : 'excluded'
-    const id = remote ? key.slice(2) : key
+    const mid = key.startsWith('m:') ? key.slice(2) : null
+    const arch = Boolean(mid && state.machines.some((m) => m.id === mid && m.archived))
+    const remote = !arch && key.startsWith('m:env:')
+    const name = arch ? 'archivedOn' : remote ? 'remotes' : 'excluded'
+    const id = arch || remote ? key.slice(2) : key
     const set = (await store.get(name)) || {}
-    if (included === remote) set[id] = true
+    if (included === (arch || remote)) set[id] = true
     else delete set[id]
     await store.set(name, set)
-    // 刚开启的远程设备马上读一次，不等下一轮
+    // 刚开启的远程设备马上读一次，不等下一轮；已移除设备仅含历史，不触发同步
     if (remote && included) sync({ only: id })
     statusBar()
+    return { ok: true }
+  })
+  orca.panels.handle('machine.forget', async ({ id }) => {
+    const m = state.machines.find((x) => x.id === id && x.archived)
+    if (!m) return { ok: false }
+    await history.forget(id)
+    if (typeof store.delete === 'function') await store.delete(sessionsKey(id))
+    state.savedSessions.delete(id)
+    state.machines = state.machines.filter((x) => x.id !== id)
+    for (const name of ['remotes', 'archivedOn', 'excluded', 'quota']) {
+      const obj = (await store.get(name)) || {}
+      const k = name === 'excluded' ? `m:${id}` : id
+      if (k in obj) { delete obj[k]; await store.set(name, obj) }
+    }
+    await persist()
+    await statusBar()
+    try { orca.panels.post('usage.changed', { at: Date.now() }) } catch { /* 没有打开的面板 */ }
     return { ok: true }
   })
   orca.panels.handle('prices.status', async () => pack({ ...(await prices.status()), rows: (await report()).prices }))
@@ -395,8 +479,21 @@ function manifestVersion() {
   try { return JSON.parse(readFileSync(new URL('../../orca-plugin.json', import.meta.url), 'utf8')).version } catch { return '' }
 }
 
+const sessionsKey = (mid) => `sessions.${mid}`
 const userName = () => { try { return userInfo().username.slice(0, NAME_MAX) } catch { return '' } }
-const remembered = (saved) => [localMachine(), ...Object.entries(saved).filter(([id]) => id.startsWith('env:')).map(([id, m]) => ({ id, name: m.name, kind: 'remote', envId: id.slice(4), ...(m.platform ? { platform: m.platform } : {}), ...(m.wsl || /^env:wsl:/i.test(id) ? { wsl: true } : {}), ...(m.server ? { server: m.server } : {}) }))]
+const archivedMachine = (id, prev = {}) => ({
+  id,
+  name: prev.name || id.replace(/^env:(?:wsl:)?/, ''),
+  kind: 'archived',
+  archived: true,
+  ...(prev.platform ? { platform: prev.platform } : {}),
+  ...(prev.wsl || /^env:wsl:/i.test(id) ? { wsl: true } : {}),
+  ...(prev.server ? { server: prev.server } : {}),
+  syncedAt: prev.syncedAt || null,
+  status: 'archived',
+  summary: prev.summary || { machine: { hostname: prev.name || id }, orca: { catalog: {} }, providers: {}, cells: [], projects: [], sessions: [], bots: [] }
+})
+const remembered = (saved) => [localMachine(), ...Object.entries(saved).filter(([id]) => id.startsWith('env:')).map(([id, m]) => (m.archived ? archivedMachine(id, m) : { id, name: m.name, kind: 'remote', envId: id.slice(4), ...(m.platform ? { platform: m.platform } : {}), ...(m.wsl || /^env:wsl:/i.test(id) ? { wsl: true } : {}), ...(m.server ? { server: m.server } : {}) }))]
 
 function short(n) {
   if (n >= 1e9) return `${(n / 1e9).toFixed(n >= 1e10 ? 1 : 2).replace(/\.?0+$/, '')}B`

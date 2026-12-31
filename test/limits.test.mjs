@@ -74,6 +74,8 @@ test('单 key 超 256KB 存储分片落盘 & usage.get 超 10000 对象分片 RP
     host: {
       async call(method, args) {
         if (method === 'storage.get') return { value: kv.has(args.key) ? kv.get(args.key) : null }
+        if (method === 'storage.delete') { kv.delete(args.key); return { ok: true } }
+        if (method === 'storage.keys') return { keys: [...kv.keys()] }
         if (method === 'storage.set') {
           const bytes = Buffer.byteLength(JSON.stringify(args.value), 'utf8')
           if (bytes > 262144) throw new Error('value exceeds 262144 bytes')
@@ -103,7 +105,8 @@ test('单 key 超 256KB 存储分片落盘 & usage.get 超 10000 对象分片 RP
     // Wait for initial sync to finish persisting
     for (let i = 0; i < 60 && !kv.has('machines'); i++) await new Promise((r) => setTimeout(r, 25))
     assert.ok(kv.has('machines'), 'machines key should be persisted without exceeding 256KB')
-    assert.equal(kv.get('machines').__oup_chunked, 1)
+    assert.equal(kv.get('machines').__oup_chunked, undefined, 'sessions split keeps machines unchunked')
+    assert.equal(kv.get('sessions.local').__oup_chunked, 1, 'heavy sessions should be chunked under sessions.local')
     assert.ok(logs.every((l) => !l.includes('262144')), `unexpected storage error: ${logs.join('; ')}`)
 
     // Call usage.get and enforce Orca's 10,000 nested-object RPC limit

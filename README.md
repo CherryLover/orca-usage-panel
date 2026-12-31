@@ -206,7 +206,7 @@ To tell you when a tool is left out of the numbers, the plugin lists these folde
 | `orca terminal create/send/read/close --environment` | This computer | Runs the collector script in a background terminal on remote machines you turned on (`--shell powershell.exe` and chunked `terminal send` on Windows) and reads back the gzip+base64 result |
 | `orca status --json` | This computer | Orca's version, filled in when you click **Feedback** |
 | `orca plugin open <key> --panel usage --json` | This computer, only when you click the status bar item | Nothing; switches the right sidebar to this panel |
-| `orca account list --json` | This computer and remote machines you turned on | For each provider: name, status, failure code, time of the reading, and for each limit window its name, the group of models it covers, percentage used, length and reset time. The output also contains account emails and IDs. They are dropped on that machine: never sent back, stored or logged. No refresh option is used and no credentials are read. |
+| `orca account list --json` | This computer and remote machines you turned on | For each provider: name, status, failure code, time of the reading, for each limit window its name, the group of models it covers, percentage used, length and reset time, and for prepaid accounts the currency and balance amounts. The output also contains account emails and IDs. They are dropped on that machine: never sent back, stored or logged. No refresh option is used and no credentials are read. |
 | `zstd -dcq` | This computer and remote machines you turned on, only when their Node can't unpack compressed sessions itself: it is older than 22.15, or its built-in zstd fails the plugin's self-check (seen on 22.18 and 24.11; fine from 24.22.1) | Nothing; it unpacks to memory, and no unpacked copy is written |
 | `osascript` (macOS), `powershell` (Windows), `wl-copy` or `xclip` (Linux) | This computer, only when you click **Share on X** | Nothing; it puts the picture on the clipboard, replacing what was there. On Linux the plugin first looks up your desktop session: file names, owners and times in `/tmp/.X11-unix`, `$XDG_RUNTIME_DIR` and `/tmp`, without opening the files |
 
@@ -217,13 +217,14 @@ The computer's user name is read as the default name on share pictures. It stays
 | Key | Contents |
 | --- | --- |
 | `history.<machine>.<YYYY-MM>` | Daily numbers by hour, provider, model and project |
-| `machines` | The latest summary of each machine, including session titles and limits |
+| `machines` | The latest summary of each machine (including limits and archived machine metadata) |
+| `sessions.<machine>` | Recent session titles and daily breakdowns for each machine (split out to keep `machines` small) |
 | `quota` | The last 12 periods of each limit: reset time, highest percentage seen, time of the reading |
 | `quotaMode` | Limit display, `remaining` or `used` |
 | `alerts` | Which limits you were told about in the current period, on which machines, and when |
 | `goods` | Equivalents: what you measure with and your own items (name, price, unit, icon), one set for each language |
 | `badges` | What you've reached, on which day, its name and price at the time, and the ids of the machines counted |
-| `remotes`, `excluded`, `unit`, `lang`, `locale`, `care`, `shareName`, `shareShow`, `alertAt`, `alertLast`, `news` | Your choices, and whether you closed the note about a new feature |
+| `remotes`, `archivedOn`, `excluded`, `unit`, `lang`, `locale`, `care`, `shareName`, `shareShow`, `alertAt`, `alertLast`, `news` | Your choices, and whether you closed the note about a new feature |
 | `prices.*` | Price lists and your own prices |
 | `update` | When the plugin last checked for a new version, and the latest version it found |
 

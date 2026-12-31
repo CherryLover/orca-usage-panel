@@ -278,6 +278,7 @@ const ACTIONS = {
   update: () => visit(S.update.url),
   feedback: () => visit(issueUrl(S.about), ISSUE_URL),
   include: async (v, el) => { await request('filter.set', { key: v, included: el.checked }); await load() },
+  forgetMachine: async (v) => { await request('machine.forget', { id: v }); await load() },
   edit: (v) => { S.editing = v },
   closeEdit: () => { S.editing = null },
   saveEdit: async () => {

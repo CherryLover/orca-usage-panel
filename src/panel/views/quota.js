@@ -91,6 +91,15 @@ function pastBlock(R, key, past, main, now) {
 const providerLabel = (R, id) => esc((R.providers.find((p) => p.id === id) || {}).name || id.replace(/(^|-)(\w)/g, (_, a, b) => (a ? ' ' : '') + b.toUpperCase()))
 const machineTag = (m) => `<span class="mut tag"><i class="dot" style="background:${m.color}"></i>${esc(m.name)}</span>`
 
+const CURRENCY_SYM = { CNY: '¥', USD: '$', EUR: '€' }
+const fmtBalance = (amount, curr) => `${CURRENCY_SYM[curr] || `${esc(curr)} `}${amount.toFixed(2)}`
+
+function balanceBlock(entries) {
+  return entries.map((e) => `<div class="balance" data-key="balance:${esc(e.currency)}">
+    <div class="row-b"><span class="mut">${L.quota.balance}</span><b class="num balance-val">${fmtBalance(e.total, e.currency)}</b></div>
+    ${e.toppedUp > 0 && e.granted > 0 ? `<div class="sub num">${L.quota.balanceSplit(fmtBalance(e.toppedUp, e.currency), fmtBalance(e.granted, e.currency))}</div>` : ''}</div>`).join('')
+}
+
 function card(R, m, item, past, now, usedMode) {
   const windows = [...item.windows].sort((a, b) => rank(a) - rank(b))
   const key = `${m.id}|${item.provider}`
@@ -98,7 +107,8 @@ function card(R, m, item, past, now, usedMode) {
   return `<section class="roomy-gap quota-card" data-key="${esc(key)}" style="--device:${m.color}"><div class="row-b"><h2 class="large">${providerLabel(R, item.provider)}</h2>${machineTag(m)}</div>
     ${old >= STALE_HOURS ? `<div class="warn small">${L.quota.old(old)}</div>` : ''}
     ${windows.map((w, i) => windowBlock(R, key, w, now, i === 0, usedMode, old >= STALE_HOURS)).join('')}
-    ${windows[0].minutes * 60_000 >= DAY ? pastBlock(R, key, past[item.provider], windows[0], now) : ''}</section>`
+    ${item.balance && item.balance.length ? balanceBlock(item.balance) : ''}
+    ${windows.length && windows[0].minutes * 60_000 >= DAY ? pastBlock(R, key, past[item.provider], windows[0], now) : ''}</section>`
 }
 
 // 为什么没有：先看命令有没有跑成，再看这一家给的说法
@@ -120,7 +130,7 @@ export function quotaTab(R, S) {
   const last = R.days.length - 1
   const off = new Set(R.providers.filter((p) => !p.included).map((p) => p.id))
   const all = R.quota.map((q) => ({ q, m: R.machines.find((m) => m.id === q.mid) }))
-  const shown = all.flatMap(({ q, m }) => q.items.filter((x) => x.status === 'ok' && x.windows.length && !off.has(x.provider)).map((item) => ({ q, m, item })))
+  const shown = all.flatMap(({ q, m }) => q.items.filter((x) => x.status === 'ok' && (x.windows.length || (x.balance && x.balance.length)) && !off.has(x.provider)).map((item) => ({ q, m, item })))
   const has = new Set(shown.map(({ m, item }) => `${m.id}|${item.provider}`))
   const none = all.flatMap(({ q, m }) => Object.keys(R.combos).filter((k) => splitKey(k)[0] === m.id && !has.has(k) && !off.has(splitKey(k)[1])).map((k) => {
     const p = splitKey(k)[1]

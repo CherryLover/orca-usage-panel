@@ -29,7 +29,7 @@ function sourceChips(R, S, P) {
 }
 
 function inviteText(R) {
-  const closed = R.machines.filter((m) => !m.local && !m.included)
+  const closed = R.machines.filter((m) => !m.local && !m.archived && !m.included)
   if (!closed.length) return ''
   const wsl = closed.filter((m) => m.wsl).length
   const kind = wsl === closed.length ? 'wsl' : wsl > 0 ? 'mixed' : 'remote'

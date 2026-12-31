@@ -98,6 +98,9 @@ i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: no
 
 /* ---- 设置 ---- */
 .setrow { display: grid; grid-template-columns: 10px 1fr auto 20px; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid var(--accent); cursor: pointer; }
+.setrow-arch { grid-template-columns: 10px 1fr auto auto 20px; cursor: default; }
+.link-btn { border: 0; background: transparent; color: var(--muted); font-size: 11px; padding: 2px 4px; text-decoration: underline; text-underline-offset: 2px; }
+.link-btn:hover { color: var(--danger); }
 .setrow i { border-radius: 50%; }
 .grow { display: flex; flex-direction: column; min-width: 0; }
 .grow > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -277,6 +280,9 @@ i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: no
 .prow > span:first-child { text-align: left; white-space: nowrap; }
 .none { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .none > .mut { grid-column: 1 / -1; }
+.balance { display: flex; flex-direction: column; gap: 2px; }
+.quota + .balance { padding-top: 10px; border-top: 1px solid var(--line); }
+.balance-val { font-size: 22px; font-weight: 700; line-height: 1.2; }
 
 /* ---- 新功能说明 ---- */
 .try { align-self: flex-start; }
