@@ -41,6 +41,10 @@ const CHECKED = {
     // OpenCode 限时免费模型，取自 models.dev
     'minimax-m3.1-flash-free': { in: 0, out: 0, cr: 0, cw5: null, cw1h: null },
     'deepseek-v4.1-flash-free': { in: 0, out: 0, cr: 0, cw5: null, cw1h: null }
+  },
+  '2026-12-31': {
+    // Google：取自 ai.google.dev/gemini-api/docs/pricing
+    'gemini-helium': { in: 1.5, out: 7.5, cr: 0.075, cw5: null, cw1h: null }
   }
 }
 

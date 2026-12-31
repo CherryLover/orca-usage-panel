@@ -130,7 +130,7 @@ Claude Code 等工具会清理旧的会话记录。插件每次读完，都会�
 
 - **远程环境要有工作区**：Orca 只允许在工作区里开远程终端。如果一台配对的机器在 Orca 里一个项目都没有，面板会标「读不了」，在那台机器上的 Orca 里随便打开一个文件夹就行。
 - **统计口径**：读的是这台机器上这个 provider 的全部记录，所以在 Orca 之外直接用 CLI 或 IDE 的用量也会算进来。设置页会写出每个 provider 在 Orca 里有多少会话，不想算的可以取消勾选。
-- **Antigravity**：它的对话库没有公开文档，用量字段（输入 / 缓存读取 / 输出 / 思考）是对照数据推出来的；每次生成也没有自带时间戳，按步骤时间顺序估算到小时。
+- **Antigravity**：它的对话库没有公开文档，用量字段（输入 / 缓存读取 / 输出 / 思考）是对照数据推出来的；每次生成也没有自带时间戳，按步骤时间顺序估算到小时。Orchestrator 执行轮（`gemini-flash-worker-agy`）优先读库里每次生成记录的实际模型显示名，缺省时回退到同目录上级 `settings.json` 的 `orchestrator.executor`，再不行则按 `gemini-helium` 估算。
 - **远程采集的实现**：插件 API 只能访问本机的 Orca，所以远程环境是通过调用 Orca 自带的 `orca` 命令行（`--environment`）来开终端、读输出的。
 - **额度是跟着账号走的**：几台机器登的是同一个账号，读到的就是同一份额度，不要相加。这些数字由 Orca 自己刷新；读到的数字超过 2 小时，面板会标出来。
 - **提醒什么时候发**：插件每 15 分钟读一次额度，所以可能晚一会儿；超过 2 小时的旧读数不拿来提醒。5 小时额度只在用完和重置时说。几台机器看到的是同一个额度时只说一次：插件不读账号，靠来源、额度种类和重置时间来认。晚上 11 点到早上 8 点，半小时内没在用就留到早上。刚装好时已经过了线的只记下，不补发。
@@ -154,7 +154,7 @@ Orca 数据目录 `<orcaUserData>` 是 macOS 的 `~/Library/Application Support/
 | `<orcaUserData>/agent-model-catalog.db` | 模型的显示名 |
 | `~/.orca/bots/*/bot.json`（没有时读 `<orcaUserData>/bots/*/bot.json`） | Bot 名字 |
 | `<orcaUserData>/bot-work.sqlite`、`<orcaUserData>/orchestration.db` | 把 Bot 派出的会话归到 Bot 名下 |
-| `<orcaUserData>/agy-sessions/*/conversations/*.db` | Orca 里 Antigravity 会话的用量 |
+| `<orcaUserData>/agy-sessions/*/conversations/*.db`、`<orcaUserData>/agy-sessions/*/settings.json` | Orca 里 Antigravity 会话的用量（`settings.json` 仅在记录缺少执行模型名时读取 `orchestrator.executor` 作为回退） |
 
 远程设备的名单来自 `orca host list --include-wsl --json`（旧版 Orca 回退到 `orca environment list --json`），不直接读 `orca-environments.json`。
 
@@ -165,7 +165,7 @@ Orca 数据目录 `<orcaUserData>` 是 macOS 的 `~/Library/Application Support/
 | `~/.claude/projects/`、`$CLAUDE_CONFIG_DIR/projects/` | Claude Code |
 | `~/.codex/sessions/`、`~/.codex/archived_sessions/`，以及 `$CODEX_HOME` 下的同名目录，包括 Codex 压缩成 `.jsonl.zst` 的会话 | Codex |
 | `~/.pi/` | Pi |
-| `~/.gemini/antigravity/conversations/`、`~/.gemini/antigravity-cli/conversations/` | Antigravity |
+| `~/.gemini/antigravity/conversations/`、`~/.gemini/antigravity-cli/conversations/` | Antigravity（记录缺少执行模型名时也会读同目录上级的 `settings.json` 取 `orchestrator.executor`） |
 | `~/.dsh/sessions/`、`$DSH_HOME/sessions/` | DeepSeek Harness |
 | `~/.local/share/opencode/`、`$XDG_DATA_HOME/opencode/`、Orca 自己的 OpenCode 账号目录（Orca 数据目录下的 `managed-data-accounts/opencode/*/data/opencode/`）里的 `opencode.db` 和 `opencode-*.db`；`$OPENCODE_DB` 指向的文件 | OpenCode |
 | `~/.grok/sessions/`、`$GROK_HOME/sessions/` | Grok Build |

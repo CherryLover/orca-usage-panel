@@ -131,7 +131,7 @@ Prices are fetched once a day. **Refresh prices** in settings lists what changed
 
 - **A remote machine needs a workspace.** Orca opens remote terminals only inside a workspace. If a paired machine has none, the panel shows "No data"; open any folder in Orca on that machine.
 - **What is counted.** The plugin reads all of a provider's records on the machine, so usage from a CLI or IDE outside Orca is included. Settings shows how many Orca sessions each provider has; untick a provider to leave it out.
-- **Antigravity.** Its conversation database is undocumented. The usage fields (input, cache read, output, thinking) were worked out from the data, and generations carry no timestamp, so their hour is estimated from the order of steps.
+- **Antigravity.** Its conversation database is undocumented. The usage fields (input, cache read, output, thinking) were worked out from the data, and generations carry no timestamp, so their hour is estimated from the order of steps. For Orchestrator executor turns (`gemini-flash-worker-agy`), the plugin reads the per-generation model label from the database, falling back to `orchestrator.executor` in the sibling `settings.json` and then `gemini-helium`.
 - **Remote collection.** The plugin API reaches only the local Orca, so remote machines are read through Orca's own `orca` command line (`--environment`).
 - **Limits belong to accounts.** Machines signed in to the same account report the same limit, so don't add them up. Orca refreshes these numbers on its own schedule; the panel says so when a reading is more than 2 hours old.
 - **When alerts are sent.** The plugin reads limits every 15 minutes, so an alert can come a little late. Readings more than 2 hours old are ignored. 5-hour limits are only mentioned when they're used up and after they reset. The same limit seen on several machines is mentioned once: the plugin doesn't read accounts, so it matches the provider, the kind of limit and the reset time. Between 23:00 and 08:00 an alert waits until morning unless you used an agent in the last half hour. After installing, limits that are already past the mark are noted without an alert.
@@ -155,7 +155,7 @@ This applies to this computer, and to a remote machine only after you turn it on
 | `<orcaUserData>/agent-model-catalog.db` | Model display names |
 | `~/.orca/bots/*/bot.json` (or `<orcaUserData>/bots/*/bot.json` if absent) | Bot names |
 | `<orcaUserData>/bot-work.sqlite`, `<orcaUserData>/orchestration.db` | Matching sessions to the bot that started them |
-| `<orcaUserData>/agy-sessions/*/conversations/*.db` | Usage of Antigravity sessions in Orca |
+| `<orcaUserData>/agy-sessions/*/conversations/*.db`, `<orcaUserData>/agy-sessions/*/settings.json` | Usage of Antigravity sessions in Orca (`settings.json` is only read for `orchestrator.executor` fallback when a record omits the executor label) |
 
 The list of remote machines comes from `orca host list --include-wsl --json` (falling back to `orca environment list --json` on older Orca versions); `orca-environments.json` is not read directly.
 
@@ -166,7 +166,7 @@ The list of remote machines comes from `orca host list --include-wsl --json` (fa
 | `~/.claude/projects/`, `$CLAUDE_CONFIG_DIR/projects/` | Claude Code |
 | `~/.codex/sessions/`, `~/.codex/archived_sessions/`, and the same folders under `$CODEX_HOME`, including sessions Codex has compressed to `.jsonl.zst` | Codex |
 | `~/.pi/` | Pi |
-| `~/.gemini/antigravity/conversations/`, `~/.gemini/antigravity-cli/conversations/` | Antigravity |
+| `~/.gemini/antigravity/conversations/`, `~/.gemini/antigravity-cli/conversations/` | Antigravity (and sibling `settings.json` for `orchestrator.executor` fallback) |
 | `~/.dsh/sessions/`, `$DSH_HOME/sessions/` | DeepSeek Harness |
 | `opencode.db` and `opencode-*.db` in `~/.local/share/opencode/`, `$XDG_DATA_HOME/opencode/` and Orca's own OpenCode account folders (`managed-data-accounts/opencode/*/data/opencode/` in Orca's data folder); the file `$OPENCODE_DB` points to | OpenCode |
 | `~/.grok/sessions/`, `$GROK_HOME/sessions/` | Grok Build |

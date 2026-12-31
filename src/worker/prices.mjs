@@ -10,6 +10,10 @@ import { SNAPSHOT, checkedOn } from './price-snapshot.mjs'
 
 const ORDER = ['anthropic', 'openai', 'google', 'deepseek', 'xai', 'litellm', 'modelsdev']
 const DAY = 24 * 3600 * 1000
+const ALIASES = {
+  'gemini-flash-worker-agy': 'gemini-helium',
+  'gemini-4-helium': 'gemini-helium'
+}
 
 // 模型 id 规整：去掉 "anthropic/" 前缀、日期后缀、[1m] 之类的标记
 export function normalize(id) {
@@ -35,16 +39,27 @@ export function createPriceBook(store, { fetch = globalThis.fetch, now = Date.no
     if (!manual) manual = (await store.get('prices.manual')) || {}
   }
 
-  // 有效价格：逐级找，第一处找到的就用
-  function resolveWith(tables, model) {
-    const m = normalize(model)
-    if (manual[m]) return { ...manual[m], src: 'manual', exact: true }
+  // 有效价格：逐级找，第一处找到的就用；已知内部别名套用对应模型
+  function lookup(tables, m) {
     for (const key of ORDER) {
       const hit = match(tables[key], m)
       if (hit && hit.p.in !== null) return { ...hit.p, src: key, label: SOURCES[key].label, via: hit.exact ? null : hit.id, exact: hit.exact }
     }
     const snap = match(SNAPSHOT, m)
     if (snap) return { ...snap.p, src: 'snapshot', label: checkedOn(snap.id), via: snap.exact ? null : snap.id, exact: snap.exact }
+    return null
+  }
+
+  function resolveWith(tables, model) {
+    const m = normalize(model)
+    if (manual[m]) return { ...manual[m], src: 'manual', exact: true }
+    const direct = lookup(tables, m)
+    if (direct) return direct
+    const alias = ALIASES[m]
+    if (alias) {
+      const hit = lookup(tables, alias)
+      if (hit) return { ...hit, via: hit.via || alias, exact: false }
+    }
     return null
   }
 
@@ -55,7 +70,8 @@ export function createPriceBook(store, { fetch = globalThis.fetch, now = Date.no
   }
 
   async function pull(models) {
-    const wanted = (k) => models.some((m) => m === k || m.startsWith(k + '-'))
+    const all = [...new Set(models.flatMap((m) => (ALIASES[m] ? [m, ALIASES[m]] : [m])))]
+    const wanted = (k) => all.some((m) => m === k || m.startsWith(k + '-'))
     const tables = {}
     const errors = {}
     await Promise.all(ORDER.map(async (key) => {
