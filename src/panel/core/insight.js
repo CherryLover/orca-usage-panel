@@ -62,7 +62,7 @@ function phrase(R, P, rule, n) {
 export function care(R, S, keys, P) {
   const tok = daily(R, keys, 'tok')
   const used = total(R, keys, P.from, P.to, 'tok')
-  if (!used) return isFiltered(R, S) ? null : phrase(R, P, 'rest', 0)
+  if (!used) return isFiltered(R, S, P) ? null : phrase(R, P, 'rest', 0)
   if (!P.single || S.reading) return null // 还没读完，不急着评价
   const before = tok.slice(0, P.to)
   const lastUsed = before.findLastIndex((x) => x > 0)

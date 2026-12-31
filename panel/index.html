@@ -1540,8 +1540,17 @@ function comboKeys(R, S) {
 const countedMachines = (R) => R.machines.filter((m) => m.included && !m.twin)
 const shownMachines = (R, S) => countedMachines(R).filter((m) => !S.offDev[m.id])
 
-function isFiltered(R, S) {
-  return countedMachines(R).some((m) => S.offDev[m.id]) || R.providers.some((p) => p.included && S.offSrc[p.id])
+// 计入的设备中，已移除的历史设备仅在当前时间范围内有数据时显示（不看 offDev，便于手动剔除后仍能点回）
+function visibleMachines(R, S, P) {
+  const offSrc = (S && S.offSrc) || {}
+  const providerOn = new Set(R.providers.filter((p) => p.included && !offSrc[p.id]).map((p) => p.id))
+  const keys = Object.keys(R.combos).filter((k) => providerOn.has(splitKey(k)[1]))
+  return countedMachines(R).filter((m) => !m.archived || byMachine(R, keys, m.id, P.from, P.to, 'tok') > 0)
+}
+
+function isFiltered(R, S, P) {
+  const ms = P ? visibleMachines(R, S, P) : countedMachines(R)
+  return ms.some((m) => S.offDev[m.id]) || R.providers.some((p) => p.included && S.offSrc[p.id])
 }
 
 function period(R, S) {
@@ -1619,7 +1628,7 @@ function clockAt(R, ms) {
 // 连不上的设备只读到上次同步为止，它的以前几天也只算到那个钟点；今天还没同步过的，两边都不算它
 function totalByNow(R, keys, n) {
   const last = R.days.length - 1
-  const till = new Map(R.machines.map((m) => [m.id, clockAt(R, Math.min(R.generatedAt, m.syncedAt || R.generatedAt)) - last * 24]))
+  const till = new Map(R.machines.map((m) => [m.id, m.archived && !m.syncedAt ? 0 : clockAt(R, Math.min(R.generatedAt, m.syncedAt || R.generatedAt)) - last * 24]))
   return keys.reduce((all, k) => {
     const end = till.get(splitKey(k)[0])
     return all + R.combos[k].heat.reduce((s, [i, h, t]) => (i < last && i >= last - n ? s + t * Math.min(1, Math.max(0, end - h)) : s), 0)
@@ -1978,7 +1987,7 @@ function phrase(R, P, rule, n) {
 function care(R, S, keys, P) {
   const tok = daily(R, keys, 'tok')
   const used = total(R, keys, P.from, P.to, 'tok')
-  if (!used) return isFiltered(R, S) ? null : phrase(R, P, 'rest', 0)
+  if (!used) return isFiltered(R, S, P) ? null : phrase(R, P, 'rest', 0)
   if (!P.single || S.reading) return null // 还没读完，不急着评价
   const before = tok.slice(0, P.to)
   const lastUsed = before.findLastIndex((x) => x > 0)
@@ -2755,7 +2764,9 @@ const deviceTips = (machines, dev, of, fmt) => machines.filter((m) => dev[m.id] 
 
 function header(R, S) {
   const syncing = !!S.sync.syncing
-  const included = countedMachines(R)
+  const included = S.tab === 'quota'
+    ? countedMachines(R).filter((m) => !m.archived)
+    : S.range ? visibleMachines(R, S, period(R, S)) : countedMachines(R)
   const live = new Map((S.sync.machines || []).map((m) => [m.id, m]))
   const bad = included.filter((m) => ['error', 'no-workspace'].includes((live.get(m.id) || m).status)).length
   const sub = S.modeError ? L.modeFailed : syncing ? L.refreshing : S.refreshError ? L.refreshFailed
@@ -2946,8 +2957,8 @@ function dayPicker(R, S, P) {
   return `<div class="daychip${on ? ' on' : ''}"><button data-act="cal" aria-expanded="${!!S.calOpen}" aria-label="${L.pickDay}">${CAL}<span class="num${on ? '' : ' roomy'}">${on ? dayLabel(R.days[P.to]) : L.pickDay}</span></button>${clear}</div>`
 }
 
-function machineChips(R, S) {
-  return countedMachines(R).map((m) => {
+function machineChips(R, S, P) {
+  return visibleMachines(R, S, P).map((m) => {
     const off = !!S.offDev[m.id]
     return `<button class="chip${off ? ' off' : ''}" data-act="dev" data-v="${esc(m.id)}" aria-pressed="${!off}" title="${L.chipTip}"><i style="background:${off ? 'var(--off)' : m.color}"></i>${esc(m.name)}</button>`
   }).join('')
@@ -2976,7 +2987,7 @@ function filterBar(R, S, P, keys) {
   const cur = P.who === 'day' ? null : P.who === 'today' ? 'today' : S.range
   return `<div class="filters"><div class="row-b">${seg([['today', L.today], ['7', L.ranges[7]], ['30', L.ranges[30]], ['all', L.ranges.all]], cur, 'range')}${dayPicker(R, S, P)}</div>
     ${S.calOpen ? calendar(R, S, P, keys) : ''}
-    <div class="chips">${machineChips(R, S)}<button class="chip ghost" data-act="srcOpen" aria-expanded="${!!S.srcOpen}">${L.providersCap(offSrc)} <b class="turn">›</b></button></div>
+    <div class="chips">${machineChips(R, S, P)}<button class="chip ghost" data-act="srcOpen" aria-expanded="${!!S.srcOpen}">${L.providersCap(offSrc)} <b class="turn">›</b></button></div>
     ${S.srcOpen ? sourceChips(R, S, P) : ''}
     ${invite ? `<button class="invite" data-act="view" data-v="settings">${invite}</button>` : ''}</div>`
 }
@@ -3111,7 +3122,7 @@ function periodTitle(R, P) {
 const big = (v, fmt, id) => `<span class="num big" data-roll="${v}" data-fmt="${id}">${fmt(v)}</span>`
 
 function machineRow(m, tok, usd, all, reading) {
-  const note = `${m.local ? L.thisMachine : m.wsl ? L.wsl : L.remote}${m.status === 'error' ? ` · ${L.stale}` : ''}`
+  const note = `${m.archived ? L.archived : m.local ? L.thisMachine : m.wsl ? L.wsl : L.remote}${m.status === 'error' ? ` · ${L.stale}` : ''}`
   const text = tok ? fmtTok(tok) : reading ? L.reading : m.status === 'no-workspace' || !m.syncedAt ? L.unreadable : L.noUse
   return `<div class="drow" data-key="${esc(m.id)}"><i class="dot" style="background:${m.color}"></i><span class="cut">${esc(m.name)} <em>${note}</em></span><span class="num strong">${text}</span><span class="num soft">${tok ? fmtUsd(usd) : ''}</span><span class="num mut">${tok ? pct(tok, all) : ''}</span></div>`
 }
@@ -3125,7 +3136,7 @@ function summary(R, S, keys, P, note) {
   const ms = shownMachines(R, S)
   const tok = total(R, keys, P.from, P.to, 'tok')
   const usd = total(R, keys, P.from, P.to, 'usd')
-  const rows = ms.map((m) => ({ m, tok: byMachine(R, keys, m.id, P.from, P.to, 'tok'), usd: byMachine(R, keys, m.id, P.from, P.to, 'usd') }))
+  const rows = ms.map((m) => ({ m, tok: byMachine(R, keys, m.id, P.from, P.to, 'tok'), usd: byMachine(R, keys, m.id, P.from, P.to, 'usd') })).filter((r) => !r.m.archived || r.tok > 0)
   const base = baseline(R, keys, P)
   const top = topProject(R, keys, P)
   return `<section class="roomy-gap"><div class="lead"><div class="mut">${periodTitle(R, P)}</div><div class="say">${headline(R, keys, P)}</div>${top ? `<div class="soft">${esc(top)}</div>` : ''}</div>
