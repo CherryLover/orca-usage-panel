@@ -233,7 +233,7 @@ Orca 会话记录里登记的其他账号目录，也按同样的结构读取。
 | `~/.cache/orca-usage-panel/collect-v1.json` | 本机和已开启的远程设备 | 增量读取的缓存（写入时短暂出现 `.tmp`） |
 | `~/.cache/orca-usage-panel/collector-<hash>.cjs` | 已开启的远程设备 | 采集脚本，内容就是仓库里的 [`src/worker/collector.cjs`](src/worker/collector.cjs)（Windows 首次上传时短暂出现 `.b64`） |
 | `~/.cache/orca-usage-panel/out-<nonce>.txt` | 已开启的远程设备 | 待读回的结果，最后一页读完就删 |
-| `<系统临时目录>/oup-*` | 本机和已开启的远程设备 | SQLite 库的只读快照副本，用完就删 |
+| `<系统临时目录>/oup-*` | 本机和已开启的远程设备 | SQLite 库的只读快照副本（OpenCode / Hermes 使用；Orca 自身的库优先直接只读打开，失败且库不大时才退回副本），用完就删 |
 | `<系统临时目录>/oup-share-*/usage.png` | 本机 | 正要放进剪贴板的分享图，放完就删 |
 
 不想用了，删掉 `~/.cache/orca-usage-panel/` 就清干净了。

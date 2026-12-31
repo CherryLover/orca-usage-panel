@@ -4,7 +4,7 @@
 // ============================================================================
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { withDb } from './util.mjs'
+import { stat, walStamp, withDb } from './util.mjs'
 
 // Node 太旧、没有 SQLite 时当作问不到 Orca，别的来源照读
 const ask = (path, fn) => withDb(path, fn).catch((e) => { if (e.code === 'no-sqlite') return null; throw e })
@@ -95,13 +95,53 @@ async function bots(dir, home) {
   })
 }
 
+const memo = new Map()
+const ORCA_DBS = ['agent-session-domain.db', 'agent-model-catalog.db', 'bot-work.sqlite', 'orchestration.db']
+
+function stampFile(path) {
+  const s = stat(path)
+  return s ? `${s.size}:${s.mtime}:${walStamp(path)}` : ''
+}
+
+function botsStamp(dir, home) {
+  const botDir = [join(home, '.orca', 'bots'), join(dir, 'bots')].find((d) => existsSync(d))
+  if (!botDir) return ''
+  try {
+    return readdirSync(botDir).sort().map((name) => {
+      const s = stat(join(botDir, name, 'bot.json'))
+      return s ? `${name}:${s.size}:${s.mtime}` : name
+    }).join(',')
+  } catch { return '' }
+}
+
+function orcaStamp(dirs, home) {
+  return dirs.map((dir) => [dir, ...ORCA_DBS.map((f) => stampFile(join(dir, f))), botsStamp(dir, home)].join('|')).join('||')
+}
+
 export async function readOrca(home) {
+  const dirs = orcaDirs(home)
+  const stamp = orcaStamp(dirs, home)
+  const cached = memo.get(home)
+  if (cached && cached.stamp === stamp) {
+    return {
+      dirs: [...cached.data.dirs],
+      records: cached.data.records.map((r) => ({ ...r })),
+      catalog: cached.data.catalog,
+      bots: cached.data.bots
+    }
+  }
   const out = { dirs: [], records: [], catalog: {}, bots: [] }
-  for (const dir of orcaDirs(home)) {
+  for (const dir of dirs) {
     out.dirs.push(dir)
     out.records.push(...(await sessionRecords(dir)))
     Object.assign(out.catalog, await modelCatalog(dir))
     out.bots.push(...(await bots(dir, home)))
   }
-  return out
+  if (dirs.length) memo.set(home, { stamp, data: out })
+  return {
+    dirs: [...out.dirs],
+    records: out.records.map((r) => ({ ...r })),
+    catalog: out.catalog,
+    bots: out.bots
+  }
 }

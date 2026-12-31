@@ -234,7 +234,7 @@ The computer's user name is read as the default name on share pictures. It stays
 | `~/.cache/orca-usage-panel/collect-v1.json` | This computer and remote machines you turned on | Cache for incremental reads (a `.tmp` appears briefly while writing) |
 | `~/.cache/orca-usage-panel/collector-<hash>.cjs` | Remote machines you turned on | The collector script, identical to [`src/worker/collector.cjs`](src/worker/collector.cjs) (a `.b64` file appears briefly while uploading on Windows) |
 | `~/.cache/orca-usage-panel/out-<nonce>.txt` | Remote machines you turned on | The result waiting to be read; deleted after the last page |
-| `<system temp folder>/oup-*` | This computer and remote machines you turned on | Read-only snapshot copies of SQLite databases; deleted after use |
+| `<system temp folder>/oup-*` | This computer and remote machines you turned on | Read-only snapshot copies of SQLite databases (used for OpenCode/Hermes, and as a fallback for small Orca databases when direct read-only open fails); deleted after use |
 | `<system temp folder>/oup-share-*/usage.png` | This computer | The share picture on its way to the clipboard; deleted right after |
 
 To clean up, delete `~/.cache/orca-usage-panel/`.

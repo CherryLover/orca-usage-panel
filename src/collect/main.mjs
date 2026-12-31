@@ -21,6 +21,8 @@ import { zstdLines } from './zstd.mjs'
 
 const CACHE_VERSION = 1
 const MIN_SESSION_TOKENS = 1000
+const memCache = new Map()
+const stampOf = (file) => { const s = stat(file); return s ? `${s.size}:${s.mtime}` : '' }
 
 export async function collect({ home = homedir(), tz = 'UTC', cacheFile = defaultCache(home), quota = readQuota, skipQuota = false } = {}) {
   const orca = await readOrca(home)
@@ -69,21 +71,21 @@ async function readFile(reader, path, cache) {
   const s = stat(path)
   const old = cache.files[path]
   const wal = reader.stamp ? reader.stamp(path) : undefined
-  if (old && s && old.size === s.size && old.mtime === s.mtime && old.wal === wal) return { provider: reader.id, path, ...old }
+  if (old && s && old.size === s.size && old.mtime === s.mtime && old.wal === wal) return { provider: reader.id, path, ...old, hit: true }
   try {
-    if (reader.mode === 'file') return { provider: reader.id, path, size: s.size, mtime: s.mtime, wal, st: await reader.read(path, s ? s.mtime : Date.now()) }
-    if (path.endsWith('.zst')) return { provider: reader.id, path, size: s.size, mtime: s.mtime, st: await readPacked(reader, path) }
+    if (reader.mode === 'file') return { provider: reader.id, path, size: s.size, mtime: s.mtime, wal, st: await reader.read(path, s ? s.mtime : Date.now()), hit: false }
+    if (path.endsWith('.zst')) return { provider: reader.id, path, size: s.size, mtime: s.mtime, st: await readPacked(reader, path), hit: false }
     const resume = old && s && s.size > old.size
     const st = resume ? old.st : blank()
     const { lines, offset } = (reader.readNew || readNewLines)(path, resume ? old.offset : 0, s ? s.size : 0)
     reader.parse(lines, st)
-    return { provider: reader.id, path, size: s.size, mtime: s.mtime, offset, st }
+    return { provider: reader.id, path, size: s.size, mtime: s.mtime, offset, st, hit: false }
   } catch (e) {
     // 读不了的：这一份不算，也不进缓存（下次再试），数量报给面板；别的错照旧往外抛。
     // 数据库以前读到过的，先用上次的；缓存里仍是上次的大小和时间，所以下次还会再试
     if (!LOST.includes(e.code)) throw e
     const last = reader.mode === 'file' && old ? old : { st: blank() }
-    return { provider: reader.id, path, ...last, lost: e.code, keep: last === old }
+    return { provider: reader.id, path, ...last, lost: e.code, keep: last === old, hit: last === old }
   }
 }
 
@@ -103,20 +105,36 @@ function lostOf(units) {
 }
 
 function loadCache(file) {
+  const stamp = stampOf(file)
+  const hit = memCache.get(file)
+  if (hit && stamp && hit.stamp === stamp) return hit.cache
   try {
     const c = JSON.parse(readFileSync(file, 'utf8'))
-    if (c.v === CACHE_VERSION) return c
+    if (c.v === CACHE_VERSION) {
+      memCache.set(file, { cache: c, stamp })
+      return c
+    }
   } catch { /* 第一次跑或缓存损坏：从头读 */ }
+  memCache.delete(file)
   return { v: CACHE_VERSION, files: {} }
 }
 
 function saveCache(file, cache, units) {
   const files = {}
-  for (const u of units) if (!u.lost || u.keep) files[u.path] = { size: u.size, mtime: u.mtime, wal: u.wal, offset: u.offset, st: u.st }
+  let dirty = false
+  for (const u of units) {
+    if (u.lost && !u.keep) continue
+    files[u.path] = { size: u.size, mtime: u.mtime, wal: u.wal, offset: u.offset, st: u.st }
+    if (!u.hit || !(u.path in cache.files)) dirty = true
+  }
+  const nextLen = Object.keys(files).length
+  if (nextLen !== Object.keys(cache.files).length || !stat(file)) dirty = true
+  if (!dirty) return
   try {
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file + '.tmp', JSON.stringify({ v: CACHE_VERSION, files }))
     renameSync(file + '.tmp', file)
+    memCache.set(file, { cache: { v: CACHE_VERSION, files }, stamp: stampOf(file) })
   } catch { /* 缓存写不了只影响下次速度 */ }
   cache.files = files
 }
