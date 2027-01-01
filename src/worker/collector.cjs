@@ -1264,7 +1264,7 @@ var stampOf = (file) => {
   const s = stat(file);
   return s ? `${s.size}:${s.mtime}` : "";
 };
-async function collect({ home = (0, import_node_os3.homedir)(), tz = "UTC", cacheFile = defaultCache(home), quota = readQuota, skipQuota = false } = {}) {
+async function collect({ home = (0, import_node_os3.homedir)(), tz = "UTC", cacheFile = defaultCache(home), quota = readQuota, skipQuota = false, later = false } = {}) {
   const orca = await readOrca(home);
   for (const r of orca.records) r.provider = ALIAS[r.provider] || r.provider;
   const cache = loadCache(cacheFile);
@@ -1291,7 +1291,8 @@ async function collect({ home = (0, import_node_os3.homedir)(), tz = "UTC", cach
     units.push(...read);
     providers[id].lost = lostOf(read);
   }
-  saveCache(cacheFile, cache, units);
+  keepCache(cacheFile, cache, units);
+  if (!later) flushCache(cacheFile);
   return { ...summarize({ orca, providers, units: bySession(units), tz }), quota: skipQuota ? null : await quota() };
 }
 function bySession(units) {
@@ -1355,37 +1356,38 @@ function lostOf(units) {
 function loadCache(file) {
   const stamp = stampOf(file);
   const hit = memCache.get(file);
-  if (hit && stamp && hit.stamp === stamp) return hit.cache;
+  if (hit && hit.stamp === stamp) return hit.cache;
+  let cache = { v: CACHE_VERSION, files: {} };
   try {
     const c = JSON.parse((0, import_node_fs11.readFileSync)(file, "utf8"));
-    if (c.v === CACHE_VERSION) {
-      memCache.set(file, { cache: c, stamp });
-      return c;
-    }
+    if (c.v === CACHE_VERSION) cache = c;
   } catch {
   }
-  memCache.delete(file);
-  return { v: CACHE_VERSION, files: {} };
+  memCache.set(file, { cache, stamp, dirty: false });
+  return cache;
 }
-function saveCache(file, cache, units) {
+function keepCache(file, cache, units) {
   const files = {};
-  let dirty = false;
+  const slot = memCache.get(file);
   for (const u of units) {
     if (u.lost && !u.keep) continue;
     files[u.path] = { size: u.size, mtime: u.mtime, wal: u.wal, offset: u.offset, st: u.st };
-    if (!u.hit || !(u.path in cache.files)) dirty = true;
+    if (!u.hit || !(u.path in cache.files)) slot.dirty = true;
   }
-  const nextLen = Object.keys(files).length;
-  if (nextLen !== Object.keys(cache.files).length || !stat(file)) dirty = true;
-  if (!dirty) return;
-  try {
-    (0, import_node_fs11.mkdirSync)((0, import_node_path14.dirname)(file), { recursive: true });
-    (0, import_node_fs11.writeFileSync)(file + ".tmp", JSON.stringify({ v: CACHE_VERSION, files }));
-    (0, import_node_fs11.renameSync)(file + ".tmp", file);
-    memCache.set(file, { cache: { v: CACHE_VERSION, files }, stamp: stampOf(file) });
-  } catch {
-  }
+  if (Object.keys(files).length !== Object.keys(cache.files).length || !stat(file)) slot.dirty = true;
   cache.files = files;
+}
+function flushCache(only) {
+  for (const [file, slot] of memCache) {
+    if (!slot.dirty || only && only !== file) continue;
+    try {
+      (0, import_node_fs11.mkdirSync)((0, import_node_path14.dirname)(file), { recursive: true });
+      (0, import_node_fs11.writeFileSync)(file + ".tmp", JSON.stringify(slot.cache));
+      (0, import_node_fs11.renameSync)(file + ".tmp", file);
+      Object.assign(slot, { stamp: stampOf(file), dirty: false });
+    } catch {
+    }
+  }
 }
 function summarize({ orca, providers, units, tz }) {
   const bucket = bucketer(tz);

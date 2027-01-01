@@ -15,9 +15,17 @@ Orca 插件：把本机和用户开启的远程设备的 Token 用量合进右�
 **一个坏文件只丢它自己。** 没权限、失效的链接、解析器抛错、超大文件，都只影响那一个：`main.mjs` 的 `readFile` 接住，沿用上次读到的，缓存里的大小和偏移不动，下次从原来的位置再试。
 算进「少了几个」（`lost`，同一工具原因不止一种时只说读不出来）；列出来以后被删的直接跳过，不算。读取器读不了就抛错，别返回空的当 0。文件分块读，只在换行处切（`test/badfiles.test.mjs` 守着）。
 
-**历史只增不减。** 原始记录会被各家工具清掉，所以每次采完把「天 × provider」并进 storage 的 `history.<设备>.<月>`。
+**历史只增不减。** 原始记录会被各家工具清掉，所以每次采完把「天 × provider」并进历史（先在内存，按下面的节拍写进 storage 的 `history.<设备>.<月>`）。
 合并时整组比总量、留大的那组，不逐格取最大（换时区时同一批 Token 会落到别的小时，逐格取会算两遍）。
 读不出来的月份不写，免得拿半份盖掉完整的（`test/history.test.mjs` 守着）。
+
+**重算得出来的攒着写，重算不出来的马上写。** Orca 每写一个键都重写整份 storage.json，采集缓存也是整份重写，以前 agent 每跑完一轮就写一遍，用得多的人一天要写好几 GB。
+- 攒着写（内存里总是最新的，面板、状态栏、提醒都从内存拿）：采集缓存、`machines`、`sessions.*`、`history.*`。启动后第一次同步完写，之后离上次写满 15 分钟的那次同步才写，没变不写（`machines` 里只有时间变了也不写），停用和退出时补写。
+- 马上写：其余所有键。设置、手动价格、`remotes`、`goods`、`badges`、`quota`（额度往期）、`alerts` 都算不回来。新加的键拿不准就归这类。
+- 例外，不等 15 分钟：刚开启的远程设备第一次读完；还没写下去的用量，原始记录却没了（`history.merge` 返回 true）；移除设备；历史上次没存上，又点了刷新。
+- 缓存里每个文件的偏移和数字在同一份 JSON 里，先写 `.tmp` 再改名；历史每次从完整的记录合并。所以停在哪一步，重启后都不漏不重。唯一会丢的：没写下去就被强行结束，而原始记录在重启前也被删了。
+- Orca 停插件时只等 2 秒就强杀，所以 `stop()` 不等正在读的那一轮；先写缓存，它不经过 Orca。远程的采集脚本每次是新进程，照旧读完就写。
+入口是 `index.mjs` 的 `writeDown`，别绕过它直接写这几个键（`test/fewer-writes.test.mjs` 守着）。
 
 **额度只带走白名单里的数字。** `orca account list --json` 的返回里有账号邮箱和 ID，`collect/quota.mjs` 在那台机器上就只挑
 provider、状态、失败代号、窗口、百分比、重置时间；出错只给代号。不带 refresh 参数，不读凭据（`test/quota.test.mjs` 守着）。
@@ -61,7 +69,7 @@ worker (Orca 主机, Node 24)
   │        → 用 ~/.orca-remote 的 Node 跑采集脚本 → gzip+base64 分页打印 → 按游标读回
   │        Windows 远程走 PowerShell：脚本用 `terminal send` 分片送过去；最多同时读 3 台
   │        （插件宿主 API 的 workspace.list / terminal.* 只看得到本机运行时，够不着配对环境）
-  ├─ history.mjs    各机「天 × 小时 × provider × 模型」「天 × 项目」并进历史；报表读的是历史 ∪ 这次读到的
+  ├─ history.mjs    各机「天 × 小时 × provider × 模型」「天 × 项目」并进历史，15 分钟写一次盘；报表读的是历史 ∪ 这次读到的
   ├─ quota-history.mjs  每个额度窗口按期记最高百分比，留 12 期
   ├─ alerts.mjs     额度提醒：读数 → 归到某一期 → 说过没有 → 夜里等不等 → 合成一条通知
   ├─ open-panel.mjs 点「今日」：用 `orca plugin open` 切到我们的面板（插件接口里没有这个，也不为它多要权限）
@@ -82,7 +90,7 @@ orca-plugin.json        清单：trusted-worker；storage:own、agent:read、not
 CONTRIBUTING.md         给外部贡献者的规则；.github/ISSUE_TEMPLATE 两个模板（保留空白 issue，面板的「反馈」用它预填）
 scripts/build.mjs       采集端打包成 src/worker/collector.cjs（明文，送去远程时才压缩）；面板内联成 panel/index.html
 src/collect/            在每台机器上跑；只用 Node 内置模块
-  main.mjs              入口：问 Orca → 读取器 → 按文件缓存增量读 → 去重 → 天×小时×provider×模型，另有天×项目
+  main.mjs              入口：问 Orca → 读取器 → 按文件缓存增量读（`later` 时先放内存，`flushCache` 写盘）→ 去重 → 天×小时×provider×模型，另有天×项目
   unread.mjs            哪些工具有会话文件但还不会读（只 stat，不打开）
   orca-cli.mjs          找到并调用 Orca 自己的 CLI（worker 也用它）。Linux 桌面版叫 orca-ide，绝不退到裸 orca（GNOME 读屏软件）；叫 orca 的只信远程运行时的 …/cli/bin/orca
   quota.mjs             跑 `orca account list`，按白名单挑额度数字
@@ -96,14 +104,14 @@ src/shared/goods.js     等价物的商品（带编号）、售价、汇率；�
 src/shared/cost.js      价格 → 费用公式；五类 Token 的顺序 [输入, 输出, 缓存读, 缓存写5m, 缓存写1h] 全仓库一致
 src/shared/quota.js     额度页和往期共用的键、剩余 / 已用、提醒的比例（校验、剩余和已用互换）
 src/worker/
-  index.mjs             组合根：同步调度（启动 / 15 分钟 / 手动 / 本机 agent 完成）、面板接口、状态栏
+  index.mjs             组合根：同步调度（启动 / 15 分钟 / 手动 / 本机 agent 完成）、写盘的节拍、面板接口、状态栏
   machines.mjs          设备发现与命名
   channel.mjs           Orca CLI 终端通道；传输可替换（测试用真 sh）
   prices.mjs            价格表（storage: prices.fetched / prices.manual）
   price-sources.mjs     各价格源解析
   price-snapshot.mjs    内置快照
   report.mjs            合并成面板数据集
-  history.mjs           历史：分组、合并、按月读写
+  history.mjs           历史：分组、合并、按月读写；最新的和已落盘的分开记
   quota-history.mjs     额度的历史（storage: quota）
   twins.mjs             同一台机器的两个编号：认出来、并到一起（总数的唯一入口）
   badges.mjs            累计费用、勋章的评判和存档（storage: badges）
@@ -122,7 +130,7 @@ src/panel/              构建时按 build.mjs 里的顺序拼成一个脚本，
                         滑块那一块带 `data-own`，重绘时 dom 不碰它，位置和文字只由 slider.js 改；新值经 sync() 交给它，正拖着就等松手
   views/                页签和设置：frame 外壳与小件、filters 筛选区、goods 等价物（概览入口、消息、整页）、overview、activity、sessions、quota、alerts 额度显示和提醒、settings、main 组装
   share/                shapes 画图小件、goods + rides + generic 等价物插画（日常物件 / 车船飞机 / 自己加东西用的通用图标）、care 5 张关怀、card 分享图 SVG、dialog 弹层、挑哪句文案、文案长度、deliver 送出去
-test/                   units（解析、分页、费用）+ badfiles（坏文件只丢自己、分块读、超过 512 MB）+ readers（dsh、Claude 去重、漏统计提示、DeepSeek 价格）+ opencode（新旧表、-wal、分叉、读取失败）+ grok（分叉、子代理、xAI 价格）+ hermes（新旧库、差额、算在哪天）+ gemini（新旧文件、重写的消息）+ history（历史）+ quota（额度白名单）+ alerts（额度提醒、状态栏提示、点击打开面板）+ clipboard（剪贴板）+ limits（存储 / 应答 / 分页上限）
+test/                   units（解析、分页、费用）+ badfiles（坏文件只丢自己、分块读、超过 512 MB）+ readers（dsh、Claude 去重、漏统计提示、DeepSeek 价格）+ opencode（新旧表、-wal、分叉、读取失败）+ grok（分叉、子代理、xAI 价格）+ hermes（新旧库、差额、算在哪天）+ gemini（新旧文件、重写的消息）+ history（历史）+ fewer-writes（多久写一次盘、哪些马上写、中途被关掉不漏不重）+ quota（额度白名单）+ alerts（额度提醒、状态栏提示、点击打开面板）+ clipboard（剪贴板）+ limits（存储 / 应答 / 分页上限）
                         + views（结论、关怀、年历、额度页、分享）+ panel（运行面板成品、模拟点击）+ i18n（中英文案一致、不漏翻）
                         + startup（启动时的读取状态、反馈链接）+ firstopen（没选过时看哪一段、年初的日历、从来没有用量）+ slider（进位、换算、连着存、拖动中来新值）+ refresh（真浏览器里刷新不闪、不位移，拖动中重绘不打断，要 CHROME_BIN，没设就跳过）+ channel（Windows 远程通道）+ limits（应答的对象数）+ badges（等价物和勋章）+ twins（同一台机器的两个编号，和不该合并的反例）+ updates（新版本提醒、GitHub 入口）+ consent（远程默认关闭）+ build（提交的产物和源码一致）+ e2e（假宿主，真采集，真 sh 通道）
 .gstack/pregate.json     提交前检查：src/panel 挪走的旧文件由哪些测试接着守

@@ -115,11 +115,13 @@ Providers and models are not hard-coded; the lists follow whatever your Orca use
 
 ### History
 
-Claude Code and others clean up old transcripts. After each read the plugin saves the daily numbers (by machine, hour, model and project) in its own storage, so they stay after the originals are gone. Reading the same day again never counts it twice, and a smaller reading never replaces a larger saved one. A year takes roughly 150 KB per machine at one real machine's pace, and about 1.2 MB in a deliberately extreme test. Orca gives each plugin 5 MB.
+Claude Code and others clean up old transcripts. The plugin keeps the daily numbers (by machine, hour, model and project) in its own storage, so they stay after the originals are gone. It saves them about every 15 minutes. Reading the same day again never counts it twice, and a smaller reading never replaces a larger saved one. A year takes roughly 150 KB per machine at one real machine's pace, and about 1.2 MB in a deliberately extreme test. Orca gives each plugin 5 MB.
 
 If the same machine is in Orca twice (say, paired again while the old entry is still on), both entries read identical records. They are counted once, with a note under the machine. When the plugin can't be sure, it doesn't merge them.
 
 Files are cached by size and modification time, and append-only logs are read from where the last read stopped, so later refreshes are fast. The plugin reads when Orca opens and every 15 minutes, reads this computer again when a local agent finishes, and refreshes on demand from the panel. The refresh icon spins while the last report stays visible. See settings for individual machines.
+
+The panel, the status bar and limit alerts always use the latest reading. To write less to your disk, anything that can be worked out again from the records (the read cache, daily numbers, session details and machine summaries) is kept in memory and saved after the first read, then about every 15 minutes if it changed, and once more when the plugin stops or Orca quits normally. If Orca is ended abruptly, the next start reads the missing part from the records again, and nothing is counted twice. Your settings, your own prices, which machines are on, what you've reached, past limits and which alerts were sent are saved right away.
 
 ### Prices
 
@@ -232,7 +234,7 @@ The computer's user name is read as the default name on share pictures. It stays
 
 | Path | Where | Notes |
 | --- | --- | --- |
-| `~/.cache/orca-usage-panel/collect-v1.json` | This computer and remote machines you turned on | Cache for incremental reads (a `.tmp` appears briefly while writing) |
+| `~/.cache/orca-usage-panel/collect-v1.json` | This computer and remote machines you turned on | Cache for incremental reads (a `.tmp` appears briefly while writing). Saved about every 15 minutes on this computer, and after each read on a remote machine |
 | `~/.cache/orca-usage-panel/collector-<hash>.cjs` | Remote machines you turned on | The collector script, identical to [`src/worker/collector.cjs`](src/worker/collector.cjs) (a `.b64` file appears briefly while uploading on Windows) |
 | `~/.cache/orca-usage-panel/out-<nonce>.txt` | Remote machines you turned on | The result waiting to be read; deleted after the last page |
 | `<system temp folder>/oup-*` | This computer and remote machines you turned on | Read-only snapshot copies of SQLite databases (used for OpenCode/Hermes, and as a fallback for small Orca databases when direct read-only open fails); deleted after use |

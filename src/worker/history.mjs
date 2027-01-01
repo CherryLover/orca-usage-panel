@@ -11,11 +11,15 @@
 //  整份取舍而不是逐格取大：换时区以后同一批 Token 会落到别的小时，逐格取大就算重了
 //
 //  读不出来的月份不写，宁可少记一轮，也不拿半份盖掉完整的
+//
+//  先并进内存（merge），隔一阵写一次（save）：没写下去的那点从原始记录还能再读出来。
+//  万一原始记录在这之间没了，就只剩内存里这一份，merge 会说出来，由调用的人马上写
 // ============================================================================
 import { totalOf } from '../shared/cost.js'
 
 const PREFIX = 'history.'
 const keyOf = (mid, month) => `${PREFIX}${mid}.${month}`
+const NONE = { c: [] }
 const sumOf = (g) => g.c.reduce((s, x) => s + totalOf(x.slice(2)), 0)
 
 // v0.2 的摘要没有 projects：用会话凑出来（会话里只有主模型，够用）
@@ -62,7 +66,8 @@ export function rowsOf(months) {
 }
 
 export function createHistory(store) {
-  const months = {} // 设备 → 月份 → 已经确认落盘的那一份
+  const months = {} // 设备 → 月份 → 最新的一份
+  const saved = {} // 同样的结构，已经确认落盘的那一份；和上面不是同一个对象就是还没写
   const broken = new Set() // key 在、内容读不出来
   let ready = false
 
@@ -71,8 +76,10 @@ export function createHistory(store) {
     const value = await store.get(key)
     if (!value) return void broken.add(key)
     broken.delete(key)
-    ;(months[mid] ||= {})[month] = value
+    ;(months[mid] ||= {})[month] = (saved[mid] ||= {})[month] = value
   }
+
+  const unsaved = (mid) => Object.entries(months[mid] || {}).filter(([month, groups]) => groups !== saved[mid]?.[month])
 
   // 问不到 key 列表就当历史不可用：不读也不写
   async function load() {
@@ -98,19 +105,26 @@ export function createHistory(store) {
         broken.delete(k)
       }
       delete months[mid]
+      delete saved[mid]
     },
-    // 合并一台设备的新摘要并落盘；写失败会抛出来，内存里仍是上一份
+    // 并进内存，不写盘。返回 true：有还没写下去的，这份摘要里已经找不到了
+    merge(mid, summary) {
+      if (!ready) return false
+      const fresh = groupsOf(summary), mine = (months[mid] ||= {})
+      for (const [month, groups] of Object.entries(fresh)) if (!broken.has(keyOf(mid, month))) mine[month] = mergeMonth(mine[month] || {}, groups)
+      const gone = (month, k, g) => g !== saved[mid]?.[month]?.[k] && sumOf(fresh[month]?.[k] || NONE) < sumOf(g)
+      return unsaved(mid).some(([month, groups]) => Object.entries(groups).some(([k, g]) => gone(month, k, g)))
+    },
+    // 合并一台设备的新摘要，变了的月份落盘；写失败会抛出来，没写成的下次再写
     async save(mid, summary) {
       await load()
-      for (const [month, fresh] of Object.entries(groupsOf(summary))) {
-        const key = keyOf(mid, month)
-        if (broken.has(key)) throw new Error(`history unreadable: ${month}`)
-        const mine = (months[mid] ||= {})
-        const next = mergeMonth(mine[month] || {}, fresh)
-        if (next === mine[month]) continue
-        await store.set(key, next)
-        mine[month] = next
+      this.merge(mid, summary)
+      for (const [month, groups] of unsaved(mid)) {
+        await store.set(keyOf(mid, month), groups)
+        ;(saved[mid] ||= {})[month] = groups
       }
+      const lost = Object.keys(groupsOf(summary)).find((month) => broken.has(keyOf(mid, month)))
+      if (lost) throw new Error(`history unreadable: ${lost}`)
     },
     // 历史 ∪ 眼前这份摘要（刚读到、还没落盘的也算）
     rows(mid, summary) {

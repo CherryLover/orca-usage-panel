@@ -22,10 +22,10 @@ import { zstdLines } from './zstd.mjs'
 const CACHE_VERSION = 1
 const MIN_SESSION_TOKENS = 1000
 const MAX_TIME = 8.64e15 // 日期能表示的最晚一刻，再大就排不进哪一天
-const memCache = new Map()
+const memCache = new Map() // 缓存文件 → { cache, stamp, dirty }：cache 是最新的，stamp 是盘上那份的，dirty 是还没写下去
 const stampOf = (file) => { const s = stat(file); return s ? `${s.size}:${s.mtime}` : '' }
 
-export async function collect({ home = homedir(), tz = 'UTC', cacheFile = defaultCache(home), quota = readQuota, skipQuota = false } = {}) {
+export async function collect({ home = homedir(), tz = 'UTC', cacheFile = defaultCache(home), quota = readQuota, skipQuota = false, later = false } = {}) {
   const orca = await readOrca(home)
   for (const r of orca.records) r.provider = ALIAS[r.provider] || r.provider
   const cache = loadCache(cacheFile)
@@ -47,7 +47,8 @@ export async function collect({ home = homedir(), tz = 'UTC', cacheFile = defaul
     units.push(...read)
     providers[id].lost = lostOf(read)
   }
-  saveCache(cacheFile, cache, units)
+  keepCache(cacheFile, cache, units)
+  if (!later) flushCache(cacheFile)
   return { ...summarize({ orca, providers, units: bySession(units), tz }), quota: skipQuota ? null : await quota() }
 }
 
@@ -116,39 +117,44 @@ function lostOf(units) {
   return why.length ? { n: why.length, why: new Set(why).size === 1 ? why[0] : 'unreadable' } : null // 原因不止一种就只说读不出来
 }
 
+// 盘上那份被别人换了或删了，就以盘上的为准；偏移和数字总在一起，用哪一份都不漏不重
 function loadCache(file) {
   const stamp = stampOf(file)
   const hit = memCache.get(file)
-  if (hit && stamp && hit.stamp === stamp) return hit.cache
+  if (hit && hit.stamp === stamp) return hit.cache
+  let cache = { v: CACHE_VERSION, files: {} }
   try {
     const c = JSON.parse(readFileSync(file, 'utf8'))
-    if (c.v === CACHE_VERSION) {
-      memCache.set(file, { cache: c, stamp })
-      return c
-    }
+    if (c.v === CACHE_VERSION) cache = c
   } catch { /* 第一次跑或缓存损坏：从头读 */ }
-  memCache.delete(file)
-  return { v: CACHE_VERSION, files: {} }
+  memCache.set(file, { cache, stamp, dirty: false })
+  return cache
 }
 
-function saveCache(file, cache, units) {
+// 只换内存里的那份。什么时候写盘由调用的人定：远程每次是新进程，读完就写；插件里攒着写
+function keepCache(file, cache, units) {
   const files = {}
-  let dirty = false
+  const slot = memCache.get(file)
   for (const u of units) {
     if (u.lost && !u.keep) continue
     files[u.path] = { size: u.size, mtime: u.mtime, wal: u.wal, offset: u.offset, st: u.st }
-    if (!u.hit || !(u.path in cache.files)) dirty = true
+    if (!u.hit || !(u.path in cache.files)) slot.dirty = true
   }
-  const nextLen = Object.keys(files).length
-  if (nextLen !== Object.keys(cache.files).length || !stat(file)) dirty = true
-  if (!dirty) return
-  try {
-    mkdirSync(dirname(file), { recursive: true })
-    writeFileSync(file + '.tmp', JSON.stringify({ v: CACHE_VERSION, files }))
-    renameSync(file + '.tmp', file)
-    memCache.set(file, { cache: { v: CACHE_VERSION, files }, stamp: stampOf(file) })
-  } catch { /* 缓存写不了只影响下次速度 */ }
+  if (Object.keys(files).length !== Object.keys(cache.files).length || !stat(file)) slot.dirty = true
   cache.files = files
+}
+
+// 把攒着的写下去；不说是哪个文件就全写。全是同步的：插件被关掉时来得及
+export function flushCache(only) {
+  for (const [file, slot] of memCache) {
+    if (!slot.dirty || (only && only !== file)) continue
+    try {
+      mkdirSync(dirname(file), { recursive: true })
+      writeFileSync(file + '.tmp', JSON.stringify(slot.cache))
+      renameSync(file + '.tmp', file)
+      Object.assign(slot, { stamp: stampOf(file), dirty: false })
+    } catch { /* 缓存写不了只影响下次速度；还算没写，下次再试 */ }
+  }
 }
 
 // ============================================================================

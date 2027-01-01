@@ -6,6 +6,9 @@
 //
 //  触发：启动时一次、之后每 15 分钟一次、面板点刷新、本机 agent 跑完一轮（只刷本机）
 //
+//  写盘：从原始记录能重新算出来的（采集缓存、machines、sessions.*、history.*）每次同步只更新内存，
+//  15 分钟写一次，停用和退出时补写；设置、额度的往期、提醒、勋章这些算不出来的，变了马上写
+//
 //  远程设备默认关闭：用户在设置里逐台勾选之前，不会在那台机器上开终端、写文件或运行任何东西
 // ============================================================================
 import { readFileSync } from 'node:fs'
@@ -13,7 +16,7 @@ import { userInfo } from 'node:os'
 import { cleanGoods, shareShowOf } from '../shared/goods.js'
 import { LANGS, WORDS, langOf } from '../shared/i18n.js'
 import { isRatio, quotaModeOf } from '../shared/quota.js'
-import { collect } from '../collect/main.mjs'
+import { collect, flushCache } from '../collect/main.mjs'
 import { cliRun } from '../collect/orca-cli.mjs'
 import { createAlerts } from './alerts.mjs'
 import { createBadges, ledger, sumOf } from './badges.mjs'
@@ -37,6 +40,7 @@ const AGENT_COOLDOWN_MS = 60 * 1000
 const STATUS_ID = 'today'
 const NEWS = 'alerts' // 更新后第一次打开要说的新功能；看过就记下这个名字
 const NAME_MAX = 24
+const TIMES = ['syncedAt', 'generatedAt', 'at'] // machines 里每次同步都变的时间：只有它们变了不写盘
 
 let worker = null
 
@@ -49,7 +53,7 @@ const DEFAULTS = {
   discover: () => discoverMachines(),
   orcaVersion: async () => (await cliRun(['status'])).runtime.appVersion,
   latestTag: () => latestTag(),
-  collectLocal: (tz, opt) => collect({ tz, ...opt }),
+  collectLocal: (tz, opt) => collect({ tz, ...opt }), // opt.later：缓存先放内存，由 writeDown 写
   async collectEnv(envId, tz, platform) {
     const wt = await firstWorktree(envId)
     if (!wt) { const e = new Error('no-workspace'); e.code = 'no-workspace'; throw e }
@@ -71,7 +75,7 @@ export function start(orca, deps = DEFAULTS) {
   const now = deps.now || Date.now
   const badges = createBadges(store)
   const alerts = createAlerts(store, { now, log: (m) => orca.log(m), show: (note) => orca.host.call('notifications.show', note) })
-  const state = { agentAt: 0, lastLocalAt: 0, agentDueAt: 0, machines: [], syncing: false, syncedAt: null, timer: null, agentTimer: null, stopped: false, queued: new Set(), goods: null, historyError: false, ready: false, fresh: false, orcaVersion: '', savedSessions: new Map() } // ready：存着的数据读出来了；fresh：这次启动后各设备都读过一轮（成不成都算）
+  const state = { agentAt: 0, lastLocalAt: 0, agentDueAt: 0, machines: [], syncing: false, syncedAt: null, timer: null, agentTimer: null, stopped: false, queued: new Set(), goods: null, historyError: false, ready: false, fresh: false, orcaVersion: '', savedSessions: new Map(), savedMachines: '', unsaved: new Set(), wroteAt: null } // ready：存着的数据读出来了；fresh：这次启动后各设备都读过一轮（成不成都算）；unsaved：读到了新摘要、还没写盘的设备；wroteAt：上次写盘的时间
 
   // ---------------------------------------------------------------- 会话与归档 ----
   async function hydrateSessions(m) {
@@ -148,26 +152,50 @@ export function start(orca, deps = DEFAULTS) {
     return excluded
   }
 
-  // 按天的数字进历史（合并，只增不减），会话明细单独存 sessions.<id>，machines 里只留最近一次的摘要
-  async function persist() {
-    const saved = {}
+  // ---------------------------------------------------------------- 写盘 ----
+  // 额度的往期重算不出来，每次同步都存（没变化时 store 不会真写）
+  async function keepQuota() {
     let quota = (await store.get('quota')) || {}
+    for (const m of state.machines) if (m.summary && !m.archived) quota = mergeQuota(quota, m.id, m.summary.quota)
+    await store.set('quota', quota)
+  }
+
+  // 新读到的并进内存里的历史。返回 true：有还没写盘的用量，原始记录已经没了，得马上写
+  const absorb = () => state.machines.filter((m) => state.unsaved.has(m.id)).map((m) => history.merge(m.id, m.summary)).some(Boolean)
+
+  // 离上次写满 15 分钟（时钟往回拨过也算到了）；启动后第一次一定写，新用户马上关掉也不会全丢
+  const due = () => state.wroteAt === null || Math.abs(now() - state.wroteAt) >= SYNC_MS
+
+  // 缓存先写：它不经过 Orca，Orca 已经断开时也写得下去。两处谁先谁后都不会漏，历史每次都从完整的记录合并。
+  // 一个接一个，停用时撞上正在写的就排在它后面
+  let writing = Promise.resolve()
+  const writeDown = (opt) => (writing = writing.catch(() => {}).then(() => { state.wroteAt = now(); flushCache(); return persist(opt) }))
+
+  // 按天的数字进历史（合并，只增不减），会话明细单独存 sessions.<id>，machines 里只留最近一次的摘要。
+  // 只有同步时间变了不值得写一遍，等停用时（all）再补
+  async function persist({ all = false } = {}) {
+    const saved = {}, done = []
     for (const m of state.machines) {
       const meta = { name: m.name, ...(m.archived ? { archived: true } : {}), ...(m.platform ? { platform: m.platform } : {}), ...(m.wsl ? { wsl: true } : {}), ...(m.server ? { server: m.server } : {}) }
       if (!m.summary) { saved[m.id] = meta; continue } // 没读到过的也记个名字：下次启动时设备的顺序和颜色不变
-      if (m.archived) { saved[m.id] = { ...meta, syncedAt: m.syncedAt || null }; continue }
+      if (m.archived && !state.unsaved.has(m.id)) { saved[m.id] = { ...meta, syncedAt: m.syncedAt || null }; continue }
+      const read = m.summary
       const kept = await keepHistory(m)
       const keptSessions = await keepSessions(m)
+      if (kept && keptSessions && m.summary === read) done.push(m.id) // 写的途中又读到新的，留给下一次
+      if (m.archived) { saved[m.id] = { ...meta, syncedAt: m.syncedAt || null }; continue }
       const summary = stripRoots({
-        ...m.summary,
+        ...read,
         ...(kept ? { cells: [], projects: [] } : {}),
         ...(keptSessions ? { sessions: [] } : {})
       })
       saved[m.id] = { summary, syncedAt: m.syncedAt, ...meta }
-      quota = mergeQuota(quota, m.id, m.summary.quota)
     }
+    const shape = JSON.stringify(saved, (k, v) => (TIMES.includes(k) ? undefined : v))
+    if (!all && shape === state.savedMachines) return
     await store.set('machines', saved)
-    await store.set('quota', quota)
+    state.savedMachines = shape
+    for (const id of done) state.unsaved.delete(id)
   }
 
   async function keepHistory(m) {
@@ -198,7 +226,7 @@ export function start(orca, deps = DEFAULTS) {
 
   async function adoptOld() {
     await history.load().catch((e) => orca.log(`History unavailable: ${e.message}`))
-    if (state.machines.some((m) => m.summary && m.summary.cells.length)) await persist()
+    if (state.machines.some((m) => m.summary && m.summary.cells.length)) { await persist(); await keepQuota() }
   }
 
   // 每台设备：历史 ∪ 这次读到的；同一台机器的两个编号只算一遍
@@ -209,7 +237,7 @@ export function start(orca, deps = DEFAULTS) {
     progress()
     try {
       const prevQuota = m.summary && m.summary.quota
-      const next = m.kind === 'local' ? await deps.collectLocal(tz, { skipQuota }) : await deps.collectEnv(m.envId, tz, m.platform)
+      const next = m.kind === 'local' ? await deps.collectLocal(tz, { skipQuota, later: true }) : await deps.collectEnv(m.envId, tz, m.platform)
       if (prevQuota && Array.isArray(prevQuota.items) && prevQuota.items.length) {
         if (!next.quota) next.quota = prevQuota
         else if (next.quota.error && (!next.quota.items || !next.quota.items.length)) {
@@ -218,6 +246,7 @@ export function start(orca, deps = DEFAULTS) {
         }
       }
       m.summary = next
+      state.unsaved.add(m.id)
       m.syncedAt = Date.now()
       m.status = 'ok'
       m.error = null
@@ -249,7 +278,10 @@ export function start(orca, deps = DEFAULTS) {
       await Promise.all([...locals.map((m) => syncOne(m, { skipQuota })), runRemotes()])
       if (locals.length) state.lastLocalAt = now()
       state.syncedAt = Date.now()
-      await persist()
+      await keepQuota()
+      const added = only && remotes.length // 刚开启的远程设备：第一次读到的先存下来
+      const retry = !only && state.historyError // 上次历史没存上：手动刷新就再试
+      if (absorb() || due() || added || retry) await writeDown()
       if (!only) firstRound()
       await autoPrices()
       await judgeBadges()
@@ -426,13 +458,14 @@ export function start(orca, deps = DEFAULTS) {
     await history.forget(id)
     if (typeof store.delete === 'function') await store.delete(sessionsKey(id))
     state.savedSessions.delete(id)
+    state.unsaved.delete(id)
     state.machines = state.machines.filter((x) => x.id !== id)
     for (const name of ['remotes', 'archivedOn', 'excluded', 'quota']) {
       const obj = (await store.get(name)) || {}
       const k = name === 'excluded' ? `m:${id}` : id
       if (k in obj) { delete obj[k]; await store.set(name, obj) }
     }
-    await persist()
+    await writeDown()
     await statusBar()
     try { orca.panels.post('usage.changed', { at: Date.now() }) } catch { /* 没有打开的面板 */ }
     return { ok: true }
@@ -493,6 +526,8 @@ export function start(orca, deps = DEFAULTS) {
       clearTimeout(state.agentTimer)
       state.agentTimer = null
       state.agentDueAt = 0
+      // 补写内存里攒着的。Orca 只等 2 秒，所以不等正在读的那一轮，没读完的下次启动再读
+      if (state.unsaved.size) await writeDown({ all: true }).catch((e) => orca.log(`Couldn't save before stopping: ${e.message}`))
     }
   }
 }
