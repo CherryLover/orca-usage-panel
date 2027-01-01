@@ -51,7 +51,7 @@ test('第一次用：读完之前是「正在读取」，读完真是 0 才说�
   await until(async () => (await t.get()).fresh)
   const html = show(await t.get())
   assert.doesNotMatch(html, /正在读取用量|data-act="share" disabled/)
-  assert.match(html, /class="rest"/)
+  assert.match(html, /class="blank start"/, '从来没用过的，说支持哪些工具，不说歇着')
   await until(() => t.bars.length)
   await t.worker.stop()
 })

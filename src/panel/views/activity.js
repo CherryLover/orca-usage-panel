@@ -5,7 +5,7 @@
 import { L } from '../../shared/i18n.js'
 import { dayLabel, dayWeek, esc, fmtTok, fmtUsd, pct } from '../core/format.js'
 import { tip } from '../core/dom.js'
-import { bucketSplit, daily, hourGrid, level, liveSessions, projectRows, recentWeeks, shownMachines, streak, total, yearWeeks } from '../core/model.js'
+import { bucketSplit, daily, hourGrid, level, liveSessions, neverUsed, projectRows, recentWeeks, shownMachines, streak, total, yearWeeks } from '../core/model.js'
 import { deviceBar, deviceTips, headRow } from './frame.js'
 import { emptyPage, spanName } from './overview.js'
 import { sessionList } from './sessions.js'
@@ -105,5 +105,5 @@ function projects(R, S, keys, P) {
 export function activityTab(R, S, keys, P) {
   const used = total(R, keys, P.from, P.to, 'tok')
   const below = used ? `${hours(R, keys, P)}${projects(R, S, keys, P)}${sessionList(R, S, keys, P)}` : emptyPage(R, S, keys, P)
-  return calendarYear(R, S, keys, P) + below
+  return (neverUsed(R) ? '' : calendarYear(R, S, keys, P)) + below // 从来没有用量，就不画全空的日历
 }

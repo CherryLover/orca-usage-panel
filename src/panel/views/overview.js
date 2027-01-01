@@ -6,10 +6,10 @@ import { L } from '../../shared/i18n.js'
 import { dayLabel, dayWeek, esc, exactTok, exactUsd, fmtTok, fmtUsd, hm, pct, shortTok } from '../core/format.js'
 import { tip } from '../core/dom.js'
 import { baseline, care, headline, lastUse, topProject } from '../core/insight.js'
-import { bucketSplit, buckets, byMachine, kindTotals, modelLabel, modelRows, rangeText, shownMachines, total, unpricedModels } from '../core/model.js'
+import { bucketSplit, buckets, byMachine, kindTotals, modelLabel, modelRows, neverUsed, rangeText, shownMachines, total, unpricedModels, unreadTools } from '../core/model.js'
 import { CARE_ART, careArt } from '../share/care.js'
 import { picture } from '../share/shapes.js'
-import { deviceBar, deviceTips, errorText, headRow, REFRESH, seg } from './frame.js'
+import { deviceBar, deviceTips, errorText, headRow, MAX_NAMED, REFRESH, seg } from './frame.js'
 import { goodsEntry } from './goods.js'
 
 const TOP_MODELS = 8
@@ -57,11 +57,30 @@ const BAD = ['error', 'no-workspace']
 export const readingPage = () => `<section class="blank"><span class="spin">${REFRESH}</span><span>${L.loading}</span></section>`
 const failedPage = (bad) => `<section class="blank"><span>${L.nothingRead}</span>${bad.map((m) => `<span class="mut">${esc(m.name)} · ${m.status === 'error' ? errorText(m.error) : L.noWorkspace}</span>`).join('')}<button class="btn" data-act="refresh">${L.refreshUsage}</button></section>`
 
+// 没读出来的会话或数据库：说明是哪台、哪个工具、少了几个
+const LOST = { 'no-zstd': 'lostNoTool', 'bad-zstd': 'lostBroken', 'no-sqlite': 'lostNoSqlite', 'bad-db': 'lostDb', unreadable: 'lostFile' }
+export function lostNote(R, S) {
+  const known = new Map(R.providers.filter((p) => p.included).map((p) => [p.id, p.name]))
+  return shownMachines(R, S).flatMap((m) => Object.entries(m.providers).filter(([id, x]) => x.lost && known.has(id))
+    .map(([id, x]) => `<div class="warn">${esc(m.name)} · ${L[LOST[x.lost.why] || 'lostBroken'](esc(known.get(id)), x.lost.n)}</div>`)).join('')
+}
+
+// ---- 从来没有用量：发现了不支持的工具就说是哪个、能去哪儿提；什么都没有就说支持哪些 ----
+function startPage(R, S) {
+  const lost = lostNote(R, S)
+  if (lost) return `<section class="blank"><span>${L.nothingRead}</span>${lost}<button class="btn" data-act="refresh">${L.refreshUsage}</button></section>`
+  const w = L.start, found = unreadTools(R).map((p) => esc(p.name))
+  const [title, sub] = found.length ? [w.found(found.slice(0, MAX_NAMED), found.length), w.foundSub] : [w.none, w.noneSub]
+  return `<section class="blank start"><div class="blank-say"><b>${title}</b><span>${sub}</span></div><div class="chips">${R.supported.map((n) => `<span class="chip">${esc(n)}</span>`).join('')}</div>
+    ${found.length ? `<button class="btn" data-act="wish" title="${w.askTip}">${w.ask} ↗</button>` : ''}</section>`
+}
+
 // ---- 整页空着：没用就不画空图表。是筛选造成的就说筛选，不说休息 ----
 export function emptyPage(R, S, keys, P) {
   if (S.reading) return readingPage()
   const bad = P.to === R.days.length - 1 ? shownMachines(R, S) : []
   if (bad.length && bad.every((m) => BAD.includes(m.status))) return failedPage(bad)
+  if (neverUsed(R)) return startPage(R, S)
   const note = care(R, S, keys, P)
   if (!note) return `<section class="blank"><span>${L.noMatch}</span><button class="btn" data-act="backAll">${L.backAll}</button></section>`
   const words = S.care ? `${picture('0 0 360 150', careArt(note.art))}<div class="blank-say"><b>${note.title}</b><span>${note.text}</span></div>` : `<div class="blank-say"><b>${note.title}</b></div>`

@@ -87,7 +87,7 @@ const zh = {
   allTime: '全部时间',
   titleAll: (day) => `全部时间 · ${day} 起`,
   stale: '连不上，显示上次数据',
-  staleLocal: '这次没读到，显示上次数据',
+  staleLocal: '显示上次数据',
 
   busiest: (a, b, pct) => `最忙时段 ${a}:00–${b}:00，占 ${pct}%`,
   less: '少',
@@ -192,6 +192,13 @@ const zh = {
   noMatch: '按现在的筛选没有用量',
   backAll: '把设备和来源都加回来',
   see7: '看最近 7 天',
+  // 从来没有用量时：支持哪些工具来自读取器，名单不写在这里
+  start: {
+    none: '还没有读到用量', noneSub: '下面这些工具，用过以后，这里就会有数字。',
+    found: (names, all) => `发现了${spZh(names.join('、'))}${all > names.length ? ` 等 ${all} 个工具` : ''}，还不能统计${all > 1 ? '它们' : '它'}的用量`, foundSub: '现在能统计的是这些：',
+    ask: '提个需求', askTip: '在浏览器里打开 GitHub，说说想支持的工具',
+    issue: (names, env) => `**想支持的工具：${names.join('、')}**\n\n它的记录存在哪里、有哪些字段，知道的话写几句就行（不要贴对话内容）。\n\n\n---\n${env}`
+  },
   lastUse: (day, proj) => `上一次用是 ${day}${proj ? `，在忙 ${proj}` : ''}`,
 
   // ---- 概览 ----
@@ -493,7 +500,7 @@ const en = {
   allTime: 'All time',
   titleAll: (day) => `All time · since ${day}`,
   stale: 'can’t connect, showing last data',
-  staleLocal: 'couldn’t read, showing last data',
+  staleLocal: 'last data',
 
   busiest: (a, b, pct) => `Busiest ${a}:00–${b}:00 (${pct}%)`,
   less: 'Less',
@@ -594,6 +601,12 @@ const en = {
   noMatch: 'No usage with these filters',
   backAll: 'Add back all machines and providers',
   see7: 'See the last 7 days',
+  start: {
+    none: 'No usage found yet', noneSub: 'Use any of these tools and the numbers show up here.',
+    found: (names, all) => `Found ${names.join(', ')}${all > names.length ? ` and ${all - names.length} more` : ''}. ${all > 1 ? 'Their' : 'Its'} usage can’t be counted yet`, foundSub: 'These tools are supported:',
+    ask: 'Ask for support', askTip: 'Open GitHub in your browser to ask for a tool',
+    issue: (names, env) => `**Tool I’d like supported: ${names.join(', ')}**\n\nIf you know where it keeps its records and which fields it uses, a few words help. Please don’t paste conversations.\n\n\n---\n${env}`
+  },
   lastUse: (day, proj) => `Last used ${day}${proj ? `, working on ${proj}` : ''}`,
 
   spanName: spanEn,

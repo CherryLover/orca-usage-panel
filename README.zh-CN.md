@@ -58,7 +58,7 @@
 | Hermes | 支持；它只记每个会话的总数，跨天的会话算在开始用的那天 |
 | Gemini CLI | 支持 |
 | Kiro | 不支持：它的记录里只有 credits，没有 Token 数 |
-| Copilot、Cursor、OpenClaw 等（[完整列表](#读写哪些文件)） | 还不支持；你用过的话，面板会写明没算进来 |
+| Copilot、Cursor、OpenClaw 等（[完整列表](#读写哪些文件)） | 还不支持；你用过的话，面板会写明没算进来；只用过这些的，打开就会看到现在支持哪些工具，可以直接去提需求 |
 
 额度由 Orca 提供，Orca 能读到哪些账号的额度，这里就显示哪些。想要支持别的工具，[提个 issue](https://github.com/CherryLover/orca-usage-panel/issues/new/choose)。
 
@@ -138,7 +138,7 @@ Claude Code 等工具会清理旧的会话记录。插件每次读完，都会�
 - **复制图片**用的是系统自带的命令（见下面），Linux 上需要有 `wl-copy` 或 `xclip`。没复制成会直接说，可以改用保存图片。
 - **Linux**：在 Ubuntu 24.04（arm64、X11）上用虚构记录试过统计、面板、通知、复制和保存图片。别的发行版、完整的 Wayland 桌面、真实额度和远程设备还没试过。那里调用的 Orca 命令是 `orca-ide`，绝不用裸的 `orca`，那通常是 GNOME 的读屏软件。
 - **Windows**：在 Windows Server 2022 上用虚构记录试过统计、面板、复制和保存图片。真实额度、通知，以及读取 Windows 远程设备和 WSL，我们还没有实机试过；遇到问题请[提 issue](https://github.com/CherryLover/orca-usage-panel/issues/new/choose)。
-- **数据去向**：远程设备的用量摘要（含会话标题、项目目录名、额度百分比）经 Orca 自己的连接传回 Orca 主机，存在插件自己的存储里，不发给任何第三方。插件自己发起的联网请求只有两种：每天拉一次上面列出的价格表；每 6 小时问一次 `https://github.com/CherryLover/orca-usage-panel/releases/latest` 有没有新版本（读跳转地址，拿不到时再回退到 `https://api.github.com/repos/CherryLover/orca-usage-panel/releases/latest`）。查新版本的请求不带任何用量、设备或账号信息，插件也不会自己下载或安装更新。只有你点了「分享到 X」才会打开 X，链接里只带你看到的那段文字。文案末尾带了 `#VibeCoding`，可以删掉。GitHub 按钮和新版本那一行会在浏览器里打开本仓库。点「反馈」会在浏览器里打开 GitHub 的新 issue 页，只预填插件版本、Orca 版本和系统类型，你在网页上提交之前什么都不会发出去。
+- **数据去向**：远程设备的用量摘要（含会话标题、项目目录名、额度百分比）经 Orca 自己的连接传回 Orca 主机，存在插件自己的存储里，不发给任何第三方。插件自己发起的联网请求只有两种：每天拉一次上面列出的价格表；每 6 小时问一次 `https://github.com/CherryLover/orca-usage-panel/releases/latest` 有没有新版本（读跳转地址，拿不到时再回退到 `https://api.github.com/repos/CherryLover/orca-usage-panel/releases/latest`）。查新版本的请求不带任何用量、设备或账号信息，插件也不会自己下载或安装更新。只有你点了「分享到 X」才会打开 X，链接里只带你看到的那段文字。文案末尾带了 `#VibeCoding`，可以删掉。GitHub 按钮和新版本那一行会在浏览器里打开本仓库。点「反馈」或「提个需求」会在浏览器里打开 GitHub 的新 issue 页，只预填插件版本、Orca 版本和系统类型（提需求时再加上还不能统计的工具名），你在网页上提交之前什么都不会发出去。
 
 ## 读写哪些文件
 
@@ -203,7 +203,7 @@ Orca 会话记录里登记的其他账号目录，也按同样的结构读取。
 | --- | --- | --- |
 | `orca host list --include-wsl --json`（回退：`orca environment list --json`） | 本机 | 配对设备与 WSL 实例的名字、ID 和平台 |
 | `orca terminal create/send/read/close --environment` | 本机 | 在已开启的远程设备后台终端里运行采集脚本（Windows 上使用 `--shell powershell.exe` 并通过 `terminal send` 分片上传）并读回 gzip+base64 结果 |
-| `orca status --json` | 本机 | Orca 的版本号，点「反馈」时预填 |
+| `orca status --json` | 本机 | Orca 的版本号，点「反馈」或「提个需求」时预填 |
 | `orca plugin open <key> --panel usage --json` | 本机，只在你点状态栏「今日」时 | 什么都不留；把右侧边栏切到本面板 |
 | `orca account list --json` | 本机和已开启的远程设备 | 每个来源的名字、状态、失败代号、读取时间，每个额度窗口的名字、管哪一组模型、已用百分比、时长、重置时间，以及预付账户的币种和余额数字。返回里还有账号邮箱和 ID，在那台机器上就丢掉，不传回、不存、不写日志。不带刷新参数，不读登录凭据。 |
 | `zstd -dcq` | 本机和已开启的远程设备，只在那台的 Node 自己解不开压缩过的会话时：低于 22.15，或者自带的 zstd 没通过插件的自检（22.18、24.11 上见过，24.22.1 起正常） | 什么都不留；直接解到内存，不写解开后的文件 |

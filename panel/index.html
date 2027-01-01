@@ -178,6 +178,8 @@ i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: no
 .blank-say b { font-size: 20px; font-weight: 600; line-height: 1.35; }
 .blank-say span { font-size: 14px; color: var(--soft); }
 .blank { padding: 24px 16px; align-items: flex-start; }
+.start { gap: 14px; }
+.start .blank-say { padding: 0; }
 .kind-cr { background: var(--cr); } .kind-cw { background: var(--cw); } .kind-in { background: var(--in); } .kind-out { background: var(--out); }
 .mix { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 8px; align-items: center; }
 .krow { display: grid; grid-template-columns: 8px minmax(0, 1fr) 56px 36px 62px 36px; gap: 6px; align-items: center; text-align: right; }
@@ -233,6 +235,7 @@ i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: no
 .legend i { width: 10px; height: 10px; }
 .stats { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 12px; }
 .stats > div { display: flex; flex-direction: column; }
+.stats > :nth-child(2):last-child { grid-column: 2 / -1; }
 .stats b { font-size: 18px; font-weight: 600; }
 .hours { display: flex; flex-direction: column; gap: 2px; }
 .hrow { display: grid; grid-template-columns: 36px repeat(24, minmax(0, 1fr)); gap: 2px; align-items: center; }
@@ -666,7 +669,7 @@ const zh = {
   allTime: '全部时间',
   titleAll: (day) => `全部时间 · ${day} 起`,
   stale: '连不上，显示上次数据',
-  staleLocal: '这次没读到，显示上次数据',
+  staleLocal: '显示上次数据',
 
   busiest: (a, b, pct) => `最忙时段 ${a}:00–${b}:00，占 ${pct}%`,
   less: '少',
@@ -771,6 +774,13 @@ const zh = {
   noMatch: '按现在的筛选没有用量',
   backAll: '把设备和来源都加回来',
   see7: '看最近 7 天',
+  // 从来没有用量时：支持哪些工具来自读取器，名单不写在这里
+  start: {
+    none: '还没有读到用量', noneSub: '下面这些工具，用过以后，这里就会有数字。',
+    found: (names, all) => `发现了${spZh(names.join('、'))}${all > names.length ? ` 等 ${all} 个工具` : ''}，还不能统计${all > 1 ? '它们' : '它'}的用量`, foundSub: '现在能统计的是这些：',
+    ask: '提个需求', askTip: '在浏览器里打开 GitHub，说说想支持的工具',
+    issue: (names, env) => `**想支持的工具：${names.join('、')}**\n\n它的记录存在哪里、有哪些字段，知道的话写几句就行（不要贴对话内容）。\n\n\n---\n${env}`
+  },
   lastUse: (day, proj) => `上一次用是 ${day}${proj ? `，在忙 ${proj}` : ''}`,
 
   // ---- 概览 ----
@@ -1072,7 +1082,7 @@ const en = {
   allTime: 'All time',
   titleAll: (day) => `All time · since ${day}`,
   stale: 'can’t connect, showing last data',
-  staleLocal: 'couldn’t read, showing last data',
+  staleLocal: 'last data',
 
   busiest: (a, b, pct) => `Busiest ${a}:00–${b}:00 (${pct}%)`,
   less: 'Less',
@@ -1173,6 +1183,12 @@ const en = {
   noMatch: 'No usage with these filters',
   backAll: 'Add back all machines and providers',
   see7: 'See the last 7 days',
+  start: {
+    none: 'No usage found yet', noneSub: 'Use any of these tools and the numbers show up here.',
+    found: (names, all) => `Found ${names.join(', ')}${all > names.length ? ` and ${all - names.length} more` : ''}. ${all > 1 ? 'Their' : 'Its'} usage can’t be counted yet`, foundSub: 'These tools are supported:',
+    ask: 'Ask for support', askTip: 'Open GitHub in your browser to ask for a tool',
+    issue: (names, env) => `**Tool I’d like supported: ${names.join(', ')}**\n\nIf you know where it keeps its records and which fields it uses, a few words help. Please don’t paste conversations.\n\n\n---\n${env}`
+  },
   lastUse: (day, proj) => `Last used ${day}${proj ? `, working on ${proj}` : ''}`,
 
   spanName: spanEn,
@@ -1555,6 +1571,15 @@ function visibleMachines(R, S, P) {
   const providerOn = new Set(R.providers.filter((p) => p.included && !offSrc[p.id]).map((p) => p.id))
   const keys = Object.keys(R.combos).filter((k) => providerOn.has(splitKey(k)[1]))
   return countedMachines(R).filter((m) => !m.archived || byMachine(R, keys, m.id, P.from, P.to, 'tok') > 0)
+}
+
+// 从来没有过用量（不是选的这段没有）；这时该说的是支持哪些工具，不是「歇着」
+const neverUsed = (R) => Object.values(R.combos).every((c) => !c.tok.some((t) => t > 0))
+
+// 计入的设备上有记录、但还不会读的工具，最近用过的在前
+function unreadTools(R) {
+  const on = new Set(countedMachines(R).map((m) => m.id))
+  return R.providers.filter((p) => p.included && p.status === 'no-reader' && p.machines.some((id) => on.has(id))).sort((a, b) => (b.last || 0) - (a.last || 0))
 }
 
 function isFiltered(R, S, P) {
@@ -2806,12 +2831,12 @@ function header(R, S) {
     <button class="icon" data-act="view" data-v="settings" title="${L.settings}" aria-label="${L.settings}">${GEAR}</button></div></header>`
 }
 
-// ---- 反馈：在系统浏览器里打开 GitHub 的新 issue。预填的只有版本和系统，发不发、写什么都在网页上由用户决定 ----
+// ---- 反馈：在系统浏览器里打开 GitHub 的新 issue。预填的只有版本和系统（提需求时多一个工具名），发不发、写什么都在网页上由用户决定 ----
 const REPO_URL = 'https://github.com/CherryLover/orca-usage-panel'
 const ISSUE_URL = `${REPO_URL}/issues/new`
-function issueUrl({ plugin, orca, os } = {}) {
+function issueUrl({ plugin, orca, os } = {}, tools = []) {
   const env = [plugin && `Multi-Machine Usage ${plugin}`, orca && `Orca ${orca}`, os].filter(Boolean).join(' · ')
-  return `${ISSUE_URL}?body=${encodeURIComponent(L.feedback.body(env))}`
+  return `${ISSUE_URL}?body=${encodeURIComponent(tools.length ? L.start.issue(tools, env) : L.feedback.body(env))}`
 }
 
 // Orca 第一次会问要不要打开 github.com；用户点了取消不算失败
@@ -2824,6 +2849,7 @@ const feedbackLink = () => `<button class="feedback" data-act="feedback" title="
 const linkFailure = (S) => (S.linkFailed ? `<div class="foot note warn">${L.linkFailed(`<span class="mono">${esc(S.linkFailed)}</span>`)}</div>` : '')
 const updateRow = (S) => (S.update ? `<div class="update"><span>${L.update.found(`<b>${esc(S.update.version)}</b>`)}</span><button data-act="update">${L.update.open} ↗</button></div>` : '')
 
+const MAX_NAMED = 4 // 一句话里最多点几个工具的名
 const TABS = ['overview', 'activity', 'quota']
 const tabBar = (S) => `<div class="tabs" role="tablist">${TABS.map((t) => `<button role="tab" data-act="tab" data-v="${t}" aria-selected="${S.tab === t}">${L.tabs[t]}</button>`).join('')}</div>`
 
@@ -3186,11 +3212,30 @@ const BAD = ['error', 'no-workspace']
 const readingPage = () => `<section class="blank"><span class="spin">${REFRESH}</span><span>${L.loading}</span></section>`
 const failedPage = (bad) => `<section class="blank"><span>${L.nothingRead}</span>${bad.map((m) => `<span class="mut">${esc(m.name)} · ${m.status === 'error' ? errorText(m.error) : L.noWorkspace}</span>`).join('')}<button class="btn" data-act="refresh">${L.refreshUsage}</button></section>`
 
+// 没读出来的会话或数据库：说明是哪台、哪个工具、少了几个
+const LOST = { 'no-zstd': 'lostNoTool', 'bad-zstd': 'lostBroken', 'no-sqlite': 'lostNoSqlite', 'bad-db': 'lostDb', unreadable: 'lostFile' }
+function lostNote(R, S) {
+  const known = new Map(R.providers.filter((p) => p.included).map((p) => [p.id, p.name]))
+  return shownMachines(R, S).flatMap((m) => Object.entries(m.providers).filter(([id, x]) => x.lost && known.has(id))
+    .map(([id, x]) => `<div class="warn">${esc(m.name)} · ${L[LOST[x.lost.why] || 'lostBroken'](esc(known.get(id)), x.lost.n)}</div>`)).join('')
+}
+
+// ---- 从来没有用量：发现了不支持的工具就说是哪个、能去哪儿提；什么都没有就说支持哪些 ----
+function startPage(R, S) {
+  const lost = lostNote(R, S)
+  if (lost) return `<section class="blank"><span>${L.nothingRead}</span>${lost}<button class="btn" data-act="refresh">${L.refreshUsage}</button></section>`
+  const w = L.start, found = unreadTools(R).map((p) => esc(p.name))
+  const [title, sub] = found.length ? [w.found(found.slice(0, MAX_NAMED), found.length), w.foundSub] : [w.none, w.noneSub]
+  return `<section class="blank start"><div class="blank-say"><b>${title}</b><span>${sub}</span></div><div class="chips">${R.supported.map((n) => `<span class="chip">${esc(n)}</span>`).join('')}</div>
+    ${found.length ? `<button class="btn" data-act="wish" title="${w.askTip}">${w.ask} ↗</button>` : ''}</section>`
+}
+
 // ---- 整页空着：没用就不画空图表。是筛选造成的就说筛选，不说休息 ----
 function emptyPage(R, S, keys, P) {
   if (S.reading) return readingPage()
   const bad = P.to === R.days.length - 1 ? shownMachines(R, S) : []
   if (bad.length && bad.every((m) => BAD.includes(m.status))) return failedPage(bad)
+  if (neverUsed(R)) return startPage(R, S)
   const note = care(R, S, keys, P)
   if (!note) return `<section class="blank"><span>${L.noMatch}</span><button class="btn" data-act="backAll">${L.backAll}</button></section>`
   const words = S.care ? `${picture('0 0 360 150', careArt(note.art))}<div class="blank-say"><b>${note.title}</b><span>${note.text}</span></div>` : `<div class="blank-say"><b>${note.title}</b></div>`
@@ -3440,7 +3485,7 @@ function projects(R, S, keys, P) {
 function activityTab(R, S, keys, P) {
   const used = total(R, keys, P.from, P.to, 'tok')
   const below = used ? `${hours(R, keys, P)}${projects(R, S, keys, P)}${sessionList(R, S, keys, P)}` : emptyPage(R, S, keys, P)
-  return calendarYear(R, S, keys, P) + below
+  return (neverUsed(R) ? '' : calendarYear(R, S, keys, P)) + below // 从来没有用量，就不画全空的日历
 }
 
 // ---- src/panel/views/quota.js
@@ -3770,7 +3815,6 @@ function settingsView(R, S) {
 // ============================================================================
 
 // 有会话记录、但还不会读的工具：一台设备一行。设置里取消勾选的不再提
-const MAX_NAMED = 4
 function unreadNote(R, S) {
   const known = new Map(R.providers.filter((p) => p.included && p.status === 'no-reader').map((p) => [p.id, p.name]))
   const line = (m) => {
@@ -3783,14 +3827,6 @@ function unreadNote(R, S) {
   return shownMachines(R, S).map(line).join('')
 }
 
-// 没读出来的会话或数据库：说明是哪台、哪个工具、少了几个
-const LOST = { 'no-zstd': 'lostNoTool', 'bad-zstd': 'lostBroken', 'no-sqlite': 'lostNoSqlite', 'bad-db': 'lostDb', unreadable: 'lostFile' }
-function lostNote(R, S) {
-  const known = new Map(R.providers.filter((p) => p.included).map((p) => [p.id, p.name]))
-  return shownMachines(R, S).flatMap((m) => Object.entries(m.providers).filter(([id, x]) => x.lost && known.has(id))
-    .map(([id, x]) => `<div class="warn">${esc(m.name)} · ${L[LOST[x.lost.why] || 'lostBroken'](esc(known.get(id)), x.lost.n)}</div>`)).join('')
-}
-
 const newsBlock = (S) => (S.alerts && S.alerts.news ? `<div class="news" data-key="news"><b>${L.news.title}</b><span>${L.news.body(quotaModeOf(S.quotaMode))}</span><div class="actions"><button class="btn primary" data-act="newsOk">${L.news.ok}</button><button class="btn" data-act="newsSettings">${L.news.settings}</button></div></div>` : goodsNews(S))
 const goodsPage = (R, S) => goodsView(R, S, spanName(R, period(R, S)))
 const topBar = (R, S) => header(R, S) + tabBar(S) + linkFailure(S)
@@ -3801,7 +3837,7 @@ function mainView(R, S) {
   const body = { overview: overviewTab, activity: activityTab, quota: quotaTab }[S.tab](R, S, keys, P)
   return `<div class="stick">${topBar(R, S)}</div>${newsBlock(S)}${S.tab === 'quota' ? '' : filterBar(R, S, P, keys)}
     <div class="rise" data-key="${S.tab}">${body}</div>${updateRow(S)}
-    <div class="foot pad">${S.historyError ? `<div class="warn">${L.historyFailed}</div>` : ''}${S.tab === 'quota' ? '' : lostNote(R, S) + unreadNote(R, S)}${L.mainFoot}<div>${feedbackLink()}</div></div>${S.share ? shareDialog(R, S, keys, P) : ''}`
+    <div class="foot pad">${S.historyError ? `<div class="warn">${L.historyFailed}</div>` : ''}${S.tab === 'quota' ? '' : (neverUsed(R) ? '' : lostNote(R, S)) + unreadNote(R, S)}${L.mainFoot}<div>${feedbackLink()}</div></div>${S.share ? shareDialog(R, S, keys, P) : ''}`
 }
 
 // ---- src/panel/app.js
@@ -4069,6 +4105,7 @@ const ACTIONS = {
   github: () => visit(REPO_URL),
   update: () => visit(S.update.url),
   feedback: () => visit(issueUrl(S.about), ISSUE_URL),
+  wish: () => visit(issueUrl(S.about, unreadTools(R).map((p) => p.name)), ISSUE_URL),
   include: async (v, el) => { await request('filter.set', { key: v, included: el.checked }); await load() },
   forgetMachine: async (v) => { await request('machine.forget', { id: v }); await load() },
   edit: (v) => { S.editing = v },

@@ -43,12 +43,12 @@ export function header(R, S) {
     <button class="icon" data-act="view" data-v="settings" title="${L.settings}" aria-label="${L.settings}">${GEAR}</button></div></header>`
 }
 
-// ---- 反馈：在系统浏览器里打开 GitHub 的新 issue。预填的只有版本和系统，发不发、写什么都在网页上由用户决定 ----
+// ---- 反馈：在系统浏览器里打开 GitHub 的新 issue。预填的只有版本和系统（提需求时多一个工具名），发不发、写什么都在网页上由用户决定 ----
 export const REPO_URL = 'https://github.com/CherryLover/orca-usage-panel'
 export const ISSUE_URL = `${REPO_URL}/issues/new`
-export function issueUrl({ plugin, orca, os } = {}) {
+export function issueUrl({ plugin, orca, os } = {}, tools = []) {
   const env = [plugin && `Multi-Machine Usage ${plugin}`, orca && `Orca ${orca}`, os].filter(Boolean).join(' · ')
-  return `${ISSUE_URL}?body=${encodeURIComponent(L.feedback.body(env))}`
+  return `${ISSUE_URL}?body=${encodeURIComponent(tools.length ? L.start.issue(tools, env) : L.feedback.body(env))}`
 }
 
 // Orca 第一次会问要不要打开 github.com；用户点了取消不算失败
@@ -61,6 +61,7 @@ export const feedbackLink = () => `<button class="feedback" data-act="feedback" 
 export const linkFailure = (S) => (S.linkFailed ? `<div class="foot note warn">${L.linkFailed(`<span class="mono">${esc(S.linkFailed)}</span>`)}</div>` : '')
 export const updateRow = (S) => (S.update ? `<div class="update"><span>${L.update.found(`<b>${esc(S.update.version)}</b>`)}</span><button data-act="update">${L.update.open} ↗</button></div>` : '')
 
+export const MAX_NAMED = 4 // 一句话里最多点几个工具的名
 export const TABS = ['overview', 'activity', 'quota']
 export const tabBar = (S) => `<div class="tabs" role="tablist">${TABS.map((t) => `<button role="tab" data-act="tab" data-v="${t}" aria-selected="${S.tab === t}">${L.tabs[t]}</button>`).join('')}</div>`
 

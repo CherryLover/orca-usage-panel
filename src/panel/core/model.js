@@ -38,6 +38,15 @@ export function visibleMachines(R, S, P) {
   return countedMachines(R).filter((m) => !m.archived || byMachine(R, keys, m.id, P.from, P.to, 'tok') > 0)
 }
 
+// 从来没有过用量（不是选的这段没有）；这时该说的是支持哪些工具，不是「歇着」
+export const neverUsed = (R) => Object.values(R.combos).every((c) => !c.tok.some((t) => t > 0))
+
+// 计入的设备上有记录、但还不会读的工具，最近用过的在前
+export function unreadTools(R) {
+  const on = new Set(countedMachines(R).map((m) => m.id))
+  return R.providers.filter((p) => p.included && p.status === 'no-reader' && p.machines.some((id) => on.has(id))).sort((a, b) => (b.last || 0) - (a.last || 0))
+}
+
 export function isFiltered(R, S, P) {
   const ms = P ? visibleMachines(R, S, P) : countedMachines(R)
   return ms.some((m) => S.offDev[m.id]) || R.providers.some((p) => p.included && S.offSrc[p.id])

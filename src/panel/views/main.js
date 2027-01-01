@@ -5,17 +5,16 @@ import { L } from '../../shared/i18n.js'
 import { quotaModeOf } from '../../shared/quota.js'
 import { tip } from '../core/dom.js'
 import { esc, shortDate } from '../core/format.js'
-import { comboKeys, period, shownMachines } from '../core/model.js'
+import { comboKeys, neverUsed, period, shownMachines } from '../core/model.js'
 import { shareDialog } from '../share/dialog.js'
 import { activityTab } from './activity.js'
 import { filterBar } from './filters.js'
 import { goodsNews, goodsView } from './goods.js'
-import { feedbackLink, header, linkFailure, tabBar, updateRow } from './frame.js'
-import { overviewTab, spanName } from './overview.js'
+import { feedbackLink, header, linkFailure, MAX_NAMED, tabBar, updateRow } from './frame.js'
+import { lostNote, overviewTab, spanName } from './overview.js'
 import { quotaTab } from './quota.js'
 
 // 有会话记录、但还不会读的工具：一台设备一行。设置里取消勾选的不再提
-const MAX_NAMED = 4
 function unreadNote(R, S) {
   const known = new Map(R.providers.filter((p) => p.included && p.status === 'no-reader').map((p) => [p.id, p.name]))
   const line = (m) => {
@@ -28,14 +27,6 @@ function unreadNote(R, S) {
   return shownMachines(R, S).map(line).join('')
 }
 
-// 没读出来的会话或数据库：说明是哪台、哪个工具、少了几个
-const LOST = { 'no-zstd': 'lostNoTool', 'bad-zstd': 'lostBroken', 'no-sqlite': 'lostNoSqlite', 'bad-db': 'lostDb', unreadable: 'lostFile' }
-function lostNote(R, S) {
-  const known = new Map(R.providers.filter((p) => p.included).map((p) => [p.id, p.name]))
-  return shownMachines(R, S).flatMap((m) => Object.entries(m.providers).filter(([id, x]) => x.lost && known.has(id))
-    .map(([id, x]) => `<div class="warn">${esc(m.name)} · ${L[LOST[x.lost.why] || 'lostBroken'](esc(known.get(id)), x.lost.n)}</div>`)).join('')
-}
-
 const newsBlock = (S) => (S.alerts && S.alerts.news ? `<div class="news" data-key="news"><b>${L.news.title}</b><span>${L.news.body(quotaModeOf(S.quotaMode))}</span><div class="actions"><button class="btn primary" data-act="newsOk">${L.news.ok}</button><button class="btn" data-act="newsSettings">${L.news.settings}</button></div></div>` : goodsNews(S))
 export const goodsPage = (R, S) => goodsView(R, S, spanName(R, period(R, S)))
 export const topBar = (R, S) => header(R, S) + tabBar(S) + linkFailure(S)
@@ -46,5 +37,5 @@ export function mainView(R, S) {
   const body = { overview: overviewTab, activity: activityTab, quota: quotaTab }[S.tab](R, S, keys, P)
   return `<div class="stick">${topBar(R, S)}</div>${newsBlock(S)}${S.tab === 'quota' ? '' : filterBar(R, S, P, keys)}
     <div class="rise" data-key="${S.tab}">${body}</div>${updateRow(S)}
-    <div class="foot pad">${S.historyError ? `<div class="warn">${L.historyFailed}</div>` : ''}${S.tab === 'quota' ? '' : lostNote(R, S) + unreadNote(R, S)}${L.mainFoot}<div>${feedbackLink()}</div></div>${S.share ? shareDialog(R, S, keys, P) : ''}`
+    <div class="foot pad">${S.historyError ? `<div class="warn">${L.historyFailed}</div>` : ''}${S.tab === 'quota' ? '' : (neverUsed(R) ? '' : lostNote(R, S)) + unreadNote(R, S)}${L.mainFoot}<div>${feedbackLink()}</div></div>${S.share ? shareDialog(R, S, keys, P) : ''}`
 }

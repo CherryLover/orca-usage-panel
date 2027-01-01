@@ -4,6 +4,7 @@
 //  模型（带五类 Token）、项目、会话按天稀疏存，面板按选中的范围和筛选自己求和
 // ============================================================================
 import { costOf, totalOf } from '../shared/cost.js'
+import { READERS } from '../collect/readers/index.mjs'
 import { normalize } from './prices.mjs'
 
 const COLORS = ['#5b9cf5', '#f0a04b', '#b892f5', '#5ec4b6', '#e8b339', '#ef7d95', '#8fd16a', '#c4c7cd']
@@ -88,6 +89,7 @@ export function buildReport({ machines: found, price, tz, now = Date.now(), excl
 
   return {
     generatedAt: now, tz, today, days,
+    supported: Object.keys(READERS).map(providerName), // 能统计哪些工具：登记了读取器的就是
     machines: machines.map((m, i) => ({
       id: m.id, name: m.name || (m.summary && m.summary.machine.hostname) || m.id, local: m.kind === 'local', archived: !!m.archived, wsl: !!m.wsl,
       color: COLORS[i % COLORS.length], status: m.status, error: m.error || null, syncedAt: m.syncedAt || null,

@@ -3,11 +3,12 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import vm from 'node:vm'
-import { comboKeys, period } from '../src/panel/core/model.js'
+import { READERS } from '../src/collect/readers/index.mjs'
+import { period } from '../src/panel/core/model.js'
 import { kindFor, newShare } from '../src/panel/share/dialog.js'
 import { goodsPage, mainView } from '../src/panel/views/main.js'
 import { L, useLang } from '../src/shared/i18n.js'
-import { buildReport } from '../src/worker/report.mjs'
+import { buildReport, providerName } from '../src/worker/report.mjs'
 
 const NOW = Date.parse('2027-01-01T12:00:00Z')
 const day = (n) => new Date(NOW - n * 86400000).toISOString().slice(0, 10)
@@ -158,4 +159,68 @@ test('点 › 走过今年就回到最近 12 个月', async () => {
   const seen = [title()]
   for (const v of ['2027', '2026', '2027', '']) { await p.press('year', v); seen.push(title()) }
   assert.deepEqual(seen, ['最近 12 个月', '2027 年', '2026 年', '2027 年', '最近 12 个月'])
+})
+
+// ---------------------------------------------------------------- 一点用量都没有 ----
+const NAMES = Object.keys(READERS).map(providerName)
+const cursor = { cursor: { status: 'no-reader', last: NOW - 86400000 } }
+
+test('支持的工具来自读取器登记处，不是另写的名单', () => {
+  assert.deepEqual(report({}).supported, NAMES)
+  assert.ok(NAMES.includes('Claude') && NAMES.length === Object.keys(READERS).length)
+  READERS.demo = { id: 'demo' }
+  try { assert.ok(report({}).supported.includes('demo')) } finally { delete READERS.demo }
+})
+
+test('只用不支持的工具：说清发现了什么、还不能统计、支持哪些，给提需求的入口；不说休息', () => {
+  const says = { zh: /发现了 Cursor，还不能统计它的用量/, en: /Found Cursor\. Its usage can’t be counted yet/ }
+  for (const lang of ['zh', 'en']) {
+    useLang(lang)
+    const R = report({}, { providers: cursor })
+    for (const [tab, range] of [['overview', null], ['activity', null], ['overview', 'today'], ['overview', '30']]) {
+      const html = view(R, { tab, range })
+      assert.match(html, says[lang])
+      assert.match(html, /data-act="wish"/)
+      for (const n of NAMES) assert.ok(html.includes(n), n)
+      assert.doesNotMatch(html, /class="rest"|class="year"|undefined|NaN/)
+      for (const words of [L.careTitle.restToday(), L.careTitle.restSpan(), ...L.careText.restToday]) assert.ok(!html.includes(words), words)
+    }
+  }
+  useLang('zh')
+  const many = report({}, { providers: Object.fromEntries(['cursor', 'copilot', 'openclaw', 'droid', 'cline', 'kimi'].map((id, i) => [id, { status: 'no-reader', last: NOW - i }])) })
+  assert.match(view(many), /发现了 Cursor、Copilot、OpenClaw、Droid 等 6 个工具，还不能统计它们的用量/)
+})
+
+test('什么都没发现：说支持哪些工具、用过以后就有数字；没有提需求的按钮，也不说休息', () => {
+  for (const [lang, says] of [['zh', /还没有读到用量[^]*用过以后，这里就会有数字/], ['en', /No usage found yet[^]*the numbers show up here/]]) {
+    useLang(lang)
+    for (const providers of [{}, { claude: { status: 'no-data' } }]) {
+      const html = view(report({}, { providers }))
+      assert.match(html, says)
+      assert.ok(NAMES.every((n) => html.includes(n)))
+      assert.doesNotMatch(html, /data-act="wish"|class="rest"/)
+    }
+  }
+  useLang('zh')
+})
+
+test('有历史、只是这段没用量：保留关心的话；设置里不计入的不提；没读出来的先说没读出来', () => {
+  assert.match(view(report({ 40: 1e6 }, { providers: { claude: { status: 'ok' }, ...cursor } }), { range: '7' }), /class="rest"/)
+  assert.doesNotMatch(view(report({}, { providers: cursor, excluded: { 'p:cursor': true } })), /发现了/)
+  const lost = view(report({}, { providers: { claude: { status: 'ok', lost: { n: 2, why: 'unreadable' } } } }))
+  assert.match(lost, /这次没读到用量[^]*Claude 有 2 个会话文件读不出来/)
+  assert.equal(lost.split('会话文件读不出来').length, 2, '正文说过了，底部不再重复')
+  assert.doesNotMatch(lost, /class="rest"|用过以后/)
+  assert.match(view(report({}), { reading: true }), /正在读取用量/)
+  assert.match(view(report({}, { status: 'error' })), /这次没读到用量/)
+})
+
+test('提需求：在浏览器里打开 GitHub 的新 issue，只预填工具名、版本和系统', async () => {
+  const p = await panel([report({}, { providers: cursor })])
+  await p.press('wish')
+  const url = new URL(p.sent[0])
+  assert.equal(url.origin + url.pathname, 'https://github.com/CherryLover/orca-usage-panel/issues/new')
+  assert.deepEqual([...url.searchParams.keys()], ['body'])
+  assert.match(url.searchParams.get('body'), /想支持的工具：Cursor[^]*Multi-Machine Usage 1\.2\.3 · Orca 9\.9 · macOS$/)
+  assert.doesNotMatch(p.sent[0], /demo-pc/)
 })

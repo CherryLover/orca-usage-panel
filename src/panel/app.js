@@ -7,7 +7,7 @@ import { L, LANGS, langOf, useLang } from '../shared/i18n.js'
 import { alertOf, quotaModeOf } from '../shared/quota.js'
 import { paint, resetTips, settle, watchTips } from './core/dom.js'
 import { choice, measure } from './core/goods.js'
-import { comboKeys, period, total } from './core/model.js'
+import { comboKeys, period, total, unreadTools } from './core/model.js'
 import { createSaver } from './core/save.js'
 import { createSlider } from './core/slider.js'
 import { shareData } from './share/card.js'
@@ -277,6 +277,7 @@ const ACTIONS = {
   github: () => visit(REPO_URL),
   update: () => visit(S.update.url),
   feedback: () => visit(issueUrl(S.about), ISSUE_URL),
+  wish: () => visit(issueUrl(S.about, unreadTools(R).map((p) => p.name)), ISSUE_URL),
   include: async (v, el) => { await request('filter.set', { key: v, included: el.checked }); await load() },
   forgetMachine: async (v) => { await request('machine.forget', { id: v }); await load() },
   edit: (v) => { S.editing = v },
