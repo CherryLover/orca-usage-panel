@@ -595,6 +595,7 @@ const dayEn = (p) => (p.day ? `on ${p.day}` : 'today')
 const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const spanZh = (p) => ({ today: '今天', day: p.day, span: `近 ${p.n} 天`, all: '全部时间' })[p.who]
 const spanEn = (p) => ({ today: 'Today', day: p.day, span: `The last ${p.n} days`, all: 'All time' })[p.who]
+const laterEn = (p) => spanEn(p).replace(/^[AT]/, (c) => c.toLowerCase()) // 放在句子中间
 const subjectZh = (p) => spanZh(p) + (p.who === 'day' ? ' ' : '') // 日期和汉字之间空一格
 const refZh = (p) => ({ today: '平时这个时候', day: '平时' })[p.who] || '上一段'
 const refEn = (p) => ({ today: 'your average by this time', day: 'your daily average' })[p.who] || `the ${p.n} days before`
@@ -649,6 +650,7 @@ const zh = {
   today: '今天',
   ranges: { 7: '7 天', 30: '30 天', all: '全部' },
   pickDay: '选日期',
+  moved: (p) => `今天还没用，先看${spanZh(p)}`, movedUnread: (p) => `今天的还没读到，先看${spanZh(p)}`, // 没选过时间段时替用户往前放宽了
   invite: {
     wsl: (n) => `还有 ${n} 台 WSL 设备默认未开启，去设置里开启 ›`,
     mixed: (n) => `还有 ${n} 台远程 / WSL 设备默认未开启，去设置里开启 ›`,
@@ -1054,6 +1056,7 @@ const en = {
   today: 'Today',
   ranges: { 7: '7d', 30: '30d', all: 'All' },
   pickDay: 'Pick a day',
+  moved: (p) => `No usage yet today, so this is ${laterEn(p)}`, movedUnread: (p) => `Today hasn’t been read yet, so this is ${laterEn(p)}`,
   invite: {
     wsl: (n) => (n === 1 ? '1 WSL instance is off by default. Turn it on in settings ›' : `${n} WSL instances are off by default. Turn them on in settings ›`),
     mixed: (n) => `${n} remote / WSL machines are off by default. Turn them on in settings ›`,
@@ -1520,7 +1523,7 @@ const dayWeek = (day) => L.dateWeek(dayLabel(day), L.week[weekday(day)])
 //  面板的数据运算：筛选、时间段、时间桶、汇总。纯函数，输入是 worker 给的报表 R 和面板状态 S
 //  combos 的 key 是 "<设备 id>|<provider>"；heat 每项是 [天序号, 小时, Token, 费用]
 //
-//  时间段由 S.range 决定：today（默认）/ day（S.day = 'YYYY-MM-DD'）/ 7 / 30 / all
+//  时间段由 S.range 决定：today / day（S.day = 'YYYY-MM-DD'）/ 7 / 30 / all；null 是用户还没选过，由 rangeOf 挑
 //  概览、活动、分享全部读同一个 period() 和同一组 keys，筛选只有一个真相源
 // ============================================================================
 
@@ -1559,14 +1562,24 @@ function isFiltered(R, S, P) {
   return ms.some((m) => S.offDev[m.id]) || R.providers.some((p) => p.included && S.offSrc[p.id])
 }
 
+// 用户没选过时看哪一段：今天没用就往前放宽，直到有用量；哪天都没有、或者还没读完，就是今天。
+// 只看设置里计入的，不看临时点掉的设备和来源：点一下筛选，时间段不能跟着跳
+function rangeOf(R, S) {
+  if (S.range) return S.range
+  const last = R.days.length - 1, keys = comboKeys(R, { offDev: {}, offSrc: {} })
+  const used = (n) => total(R, keys, last - n + 1, last, 'tok') > 0
+  const first = S.reading ? null : [['today', 1], ['7', 7], ['30', 30], ['all', last + 1]].find(([, n]) => used(n))
+  return first ? first[0] : 'today'
+}
+
 function period(R, S) {
-  const last = R.days.length - 1
+  const last = R.days.length - 1, range = rangeOf(R, S)
   const span = (from, to, who) => ({ from: Math.max(0, from), to, who, single: who === 'today' || who === 'day', len: to - from + 1 })
-  const picked = S.range === 'day' ? R.days.indexOf(S.day) : -1
+  const picked = range === 'day' ? R.days.indexOf(S.day) : -1
   if (picked >= 0 && picked !== last) return span(picked, picked, 'day')
-  if (S.range === 'today' || S.range === 'day') return span(last, last, 'today')
-  if (S.range === 'all') return span(0, last, 'all')
-  return span(last - Number(S.range) + 1, last, 'span')
+  if (range === 'today' || range === 'day') return span(last, last, 'today')
+  if (range === 'all') return span(0, last, 'all')
+  return span(last - Number(range) + 1, last, 'span')
 }
 
 // 趋势的桶：单日 24 小时；多天按日；「全部」太长就按周（从今天往回每 7 天一桶）
@@ -2772,7 +2785,7 @@ function header(R, S) {
   const syncing = !!S.sync.syncing
   const included = S.tab === 'quota'
     ? countedMachines(R).filter((m) => !m.archived)
-    : S.range ? visibleMachines(R, S, period(R, S)) : countedMachines(R)
+    : visibleMachines(R, S, period(R, S))
   const live = new Map((S.sync.machines || []).map((m) => [m.id, m]))
   const bad = included.filter((m) => ['error', 'no-workspace'].includes((live.get(m.id) || m).status)).length
   const sub = S.modeError ? L.modeFailed : syncing ? L.refreshing : S.refreshError ? L.refreshFailed
@@ -2830,10 +2843,10 @@ function xLen(text) {
 const xLeft = (text) => X_MAX - xLen(text)
 
 // 打开时按当前看的范围选周期：看着「全部」就给今年
-const kindFor = (S) => ({ 7: '7', 30: '30', all: 'year' })[S.range] || '1'
+const kindFor = (P) => (P.who === 'all' ? 'year' : P.who === 'span' ? String(P.len) : '1')
 // 每次打开、每次换周期，都随机从一句开始。两个开关是记住的；like 是这次单独换的等价物，关掉就忘
 const LINES = 6
-const newShare = (S, kind = kindFor(S)) => ({ cost: true, goods: true, ...S.shareShow, ...S.share, kind, line: Math.floor(Math.random() * LINES), text: null, sent: null, busy: false })
+const newShare = (S, kind) => ({ cost: true, goods: true, ...S.shareShow, ...S.share, kind, line: Math.floor(Math.random() * LINES), text: null, sent: null, busy: false })
 
 // ---- 挑哪一句 ----
 // 一个 Token 都没用的时候，只有这几句还说得通
@@ -2996,8 +3009,10 @@ function inviteText(R) {
 function filterBar(R, S, P, keys) {
   const offSrc = R.providers.filter((p) => p.included && S.offSrc[p.id]).length
   const invite = inviteText(R)
-  const cur = P.who === 'day' ? null : P.who === 'today' ? 'today' : S.range
-  return `<div class="filters"><div class="row-b">${seg([['today', L.today], ['7', L.ranges[7]], ['30', L.ranges[30]], ['all', L.ranges.all]], cur, 'range')}${dayPicker(R, S, P)}</div>
+  const cur = P.who === 'day' ? null : P.who === 'today' ? 'today' : rangeOf(R, S)
+  const moved = !S.range && P.who !== 'today' // 替用户挑的，说一句为什么不是今天；没读成的电脑，不能说成没用
+  const unread = countedMachines(R).some((m) => ['error', 'no-workspace'].includes(m.status))
+  return `<div class="filters"><div class="row-b">${seg([['today', L.today], ['7', L.ranges[7]], ['30', L.ranges[30]], ['all', L.ranges.all]], cur, 'range')}${dayPicker(R, S, P)}</div>${moved ? `<div class="foot">${(unread ? L.movedUnread : L.moved)({ who: P.who, n: P.len })}</div>` : ''}
     ${S.calOpen ? calendar(R, S, P, keys) : ''}
     <div class="chips">${machineChips(R, S, P)}<button class="chip ghost" data-act="srcOpen" aria-expanded="${!!S.srcOpen}">${L.providersCap(offSrc)} <b class="turn">›</b></button></div>
     ${S.srcOpen ? sourceChips(R, S, P) : ''}
@@ -3225,7 +3240,7 @@ function trend(R, S, keys, P) {
   const fmt = usd ? fmtUsd : fmtTok
   const ctx = { ms, split, top, fmt, drill, n: B.length }
   return `<section><div class="row-b"><div><h2>${L.trend}</h2><div class="mut">${P.single ? L.byHour : drill ? L.byDay : L.byWeek}</div></div>${seg([['tok', L.token], ['usd', L.cost]], S.unit, 'unit')}</div>
-    <div class="chart" data-key="chart-${P.single ? 'h' : S.range}"><div class="yaxis num"><span>${fmt(top)}</span><span>${fmt(top / 2)}</span><span>0</span></div>
+    <div class="chart" data-key="chart-${P.single ? 'h' : P.who + P.len}"><div class="yaxis num"><span>${fmt(top)}</span><span>${fmt(top / 2)}</span><span>0</span></div>
       <div class="plot" style="gap:${B.length > 26 ? 2 : 3}px"><div class="grid g0"></div><div class="grid g1"></div>${B.map((b, i) => bar(R, S, b, i, ctx)).join('')}</div>
       <span></span>${axis(R, P, B)}</div></section>`
 }
@@ -3791,8 +3806,8 @@ const app = document.getElementById('app')
 const PREFS = 'orca-usage-panel.prefs.v1'
 
 const S = {
-  // 时间段每次打开都从「今天」开始，不记忆；day 是 'YYYY-MM-DD'，calMonth 是月历正在看的 'YYYY-MM'，year 是年历正在看的年
-  view: 'main', tab: 'overview', unit: 'tok', range: 'today', day: null, calOpen: false, calMonth: null, year: null,
+  // 时间段不记忆；每次打开都是 null，由 model.js 的 rangeOf 挑一段有用量的，用户点过才固定。day 是 'YYYY-MM-DD'，calMonth 是月历正在看的 'YYYY-MM'，year 是年历正在看的年
+  view: 'main', tab: 'overview', unit: 'tok', range: null, day: null, calOpen: false, calMonth: null, year: null,
   offDev: {}, offSrc: {}, srcOpen: false, kind: 'all', sortBy: 'use', sortDir: -1, more: false,
   sync: { syncing: false, machines: [], syncedAt: null }, refreshError: false, historyError: false,
   quotaMode: 'remaining', modeError: false,
@@ -4018,7 +4033,7 @@ const ACTIONS = {
     S.goodsForm = null
   },
   // ---- 分享 ----
-  share: () => { S.share = newShare(S) },
+  share: () => { S.share = newShare(S, kindFor(period(R, S))) },
   shareClose: () => { S.share = null },
   shareVeil: (v, el, ev) => { if (ev.target === el) S.share = null }, // 点到弹层外面
   shareKind: (v) => { S.share = newShare(S, v) },

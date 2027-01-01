@@ -12,7 +12,7 @@ import { createSaver } from './core/save.js'
 import { createSlider } from './core/slider.js'
 import { shareData } from './share/card.js'
 import { saveImage, sendToX } from './share/deliver.js'
-import { leftText, nameFont, newShare, nextLine, xLeft } from './share/dialog.js'
+import { kindFor, leftText, nameFont, newShare, nextLine, xLeft } from './share/dialog.js'
 import { sliderState } from './views/alerts.js'
 import { errorText, ISSUE_URL, issueUrl, openLink, REPO_URL, TABS } from './views/frame.js'
 import { goodsPage, mainView, topBar } from './views/main.js'
@@ -23,8 +23,8 @@ const app = document.getElementById('app')
 const PREFS = 'orca-usage-panel.prefs.v1'
 
 const S = {
-  // 时间段每次打开都从「今天」开始，不记忆；day 是 'YYYY-MM-DD'，calMonth 是月历正在看的 'YYYY-MM'，year 是年历正在看的年
-  view: 'main', tab: 'overview', unit: 'tok', range: 'today', day: null, calOpen: false, calMonth: null, year: null,
+  // 时间段不记忆；每次打开都是 null，由 model.js 的 rangeOf 挑一段有用量的，用户点过才固定。day 是 'YYYY-MM-DD'，calMonth 是月历正在看的 'YYYY-MM'，year 是年历正在看的年
+  view: 'main', tab: 'overview', unit: 'tok', range: null, day: null, calOpen: false, calMonth: null, year: null,
   offDev: {}, offSrc: {}, srcOpen: false, kind: 'all', sortBy: 'use', sortDir: -1, more: false,
   sync: { syncing: false, machines: [], syncedAt: null }, refreshError: false, historyError: false,
   quotaMode: 'remaining', modeError: false,
@@ -250,7 +250,7 @@ const ACTIONS = {
     S.goodsForm = null
   },
   // ---- 分享 ----
-  share: () => { S.share = newShare(S) },
+  share: () => { S.share = newShare(S, kindFor(period(R, S))) },
   shareClose: () => { S.share = null },
   shareVeil: (v, el, ev) => { if (ev.target === el) S.share = null }, // 点到弹层外面
   shareKind: (v) => { S.share = newShare(S, v) },

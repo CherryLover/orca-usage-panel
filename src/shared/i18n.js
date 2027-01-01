@@ -16,6 +16,7 @@ const dayEn = (p) => (p.day ? `on ${p.day}` : 'today')
 const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const spanZh = (p) => ({ today: '今天', day: p.day, span: `近 ${p.n} 天`, all: '全部时间' })[p.who]
 const spanEn = (p) => ({ today: 'Today', day: p.day, span: `The last ${p.n} days`, all: 'All time' })[p.who]
+const laterEn = (p) => spanEn(p).replace(/^[AT]/, (c) => c.toLowerCase()) // 放在句子中间
 const subjectZh = (p) => spanZh(p) + (p.who === 'day' ? ' ' : '') // 日期和汉字之间空一格
 const refZh = (p) => ({ today: '平时这个时候', day: '平时' })[p.who] || '上一段'
 const refEn = (p) => ({ today: 'your average by this time', day: 'your daily average' })[p.who] || `the ${p.n} days before`
@@ -70,6 +71,7 @@ const zh = {
   today: '今天',
   ranges: { 7: '7 天', 30: '30 天', all: '全部' },
   pickDay: '选日期',
+  moved: (p) => `今天还没用，先看${spanZh(p)}`, movedUnread: (p) => `今天的还没读到，先看${spanZh(p)}`, // 没选过时间段时替用户往前放宽了
   invite: {
     wsl: (n) => `还有 ${n} 台 WSL 设备默认未开启，去设置里开启 ›`,
     mixed: (n) => `还有 ${n} 台远程 / WSL 设备默认未开启，去设置里开启 ›`,
@@ -475,6 +477,7 @@ const en = {
   today: 'Today',
   ranges: { 7: '7d', 30: '30d', all: 'All' },
   pickDay: 'Pick a day',
+  moved: (p) => `No usage yet today, so this is ${laterEn(p)}`, movedUnread: (p) => `Today hasn’t been read yet, so this is ${laterEn(p)}`,
   invite: {
     wsl: (n) => (n === 1 ? '1 WSL instance is off by default. Turn it on in settings ›' : `${n} WSL instances are off by default. Turn them on in settings ›`),
     mixed: (n) => `${n} remote / WSL machines are off by default. Turn them on in settings ›`,

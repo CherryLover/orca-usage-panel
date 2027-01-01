@@ -24,10 +24,10 @@ export function xLen(text) {
 export const xLeft = (text) => X_MAX - xLen(text)
 
 // 打开时按当前看的范围选周期：看着「全部」就给今年
-export const kindFor = (S) => ({ 7: '7', 30: '30', all: 'year' })[S.range] || '1'
+export const kindFor = (P) => (P.who === 'all' ? 'year' : P.who === 'span' ? String(P.len) : '1')
 // 每次打开、每次换周期，都随机从一句开始。两个开关是记住的；like 是这次单独换的等价物，关掉就忘
 const LINES = 6
-export const newShare = (S, kind = kindFor(S)) => ({ cost: true, goods: true, ...S.shareShow, ...S.share, kind, line: Math.floor(Math.random() * LINES), text: null, sent: null, busy: false })
+export const newShare = (S, kind) => ({ cost: true, goods: true, ...S.shareShow, ...S.share, kind, line: Math.floor(Math.random() * LINES), text: null, sent: null, busy: false })
 
 // ---- 挑哪一句 ----
 // 一个 Token 都没用的时候，只有这几句还说得通

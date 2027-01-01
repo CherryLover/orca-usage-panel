@@ -2,7 +2,7 @@
 //  面板的数据运算：筛选、时间段、时间桶、汇总。纯函数，输入是 worker 给的报表 R 和面板状态 S
 //  combos 的 key 是 "<设备 id>|<provider>"；heat 每项是 [天序号, 小时, Token, 费用]
 //
-//  时间段由 S.range 决定：today（默认）/ day（S.day = 'YYYY-MM-DD'）/ 7 / 30 / all
+//  时间段由 S.range 决定：today / day（S.day = 'YYYY-MM-DD'）/ 7 / 30 / all；null 是用户还没选过，由 rangeOf 挑
 //  概览、活动、分享全部读同一个 period() 和同一组 keys，筛选只有一个真相源
 // ============================================================================
 import { ratesOf } from '../../shared/cost.js'
@@ -43,14 +43,24 @@ export function isFiltered(R, S, P) {
   return ms.some((m) => S.offDev[m.id]) || R.providers.some((p) => p.included && S.offSrc[p.id])
 }
 
+// 用户没选过时看哪一段：今天没用就往前放宽，直到有用量；哪天都没有、或者还没读完，就是今天。
+// 只看设置里计入的，不看临时点掉的设备和来源：点一下筛选，时间段不能跟着跳
+export function rangeOf(R, S) {
+  if (S.range) return S.range
+  const last = R.days.length - 1, keys = comboKeys(R, { offDev: {}, offSrc: {} })
+  const used = (n) => total(R, keys, last - n + 1, last, 'tok') > 0
+  const first = S.reading ? null : [['today', 1], ['7', 7], ['30', 30], ['all', last + 1]].find(([, n]) => used(n))
+  return first ? first[0] : 'today'
+}
+
 export function period(R, S) {
-  const last = R.days.length - 1
+  const last = R.days.length - 1, range = rangeOf(R, S)
   const span = (from, to, who) => ({ from: Math.max(0, from), to, who, single: who === 'today' || who === 'day', len: to - from + 1 })
-  const picked = S.range === 'day' ? R.days.indexOf(S.day) : -1
+  const picked = range === 'day' ? R.days.indexOf(S.day) : -1
   if (picked >= 0 && picked !== last) return span(picked, picked, 'day')
-  if (S.range === 'today' || S.range === 'day') return span(last, last, 'today')
-  if (S.range === 'all') return span(0, last, 'all')
-  return span(last - Number(S.range) + 1, last, 'span')
+  if (range === 'today' || range === 'day') return span(last, last, 'today')
+  if (range === 'all') return span(0, last, 'all')
+  return span(last - Number(range) + 1, last, 'span')
 }
 
 // 趋势的桶：单日 24 小时；多天按日；「全部」太长就按周（从今天往回每 7 天一桶）

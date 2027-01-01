@@ -26,7 +26,7 @@ Three tabs:
 
 And around them:
 
-- **Time and machine filters**: today (default), 7 days, 30 days, all time, or any single day. Click a machine or provider to exclude it. Overview and Activity both follow.
+- **Time and machine filters**: today (default), 7 days, 30 days, all time, or any single day. If there's no usage yet today, the panel opens on the last 7 days, then 30 days, then all time. Once you pick a period, it stays on that. Click a machine or provider to exclude it. Overview and Activity both follow.
 - **Kind words**: a short note when you rested, stayed up late or worked a lot, one a day at most. Turn it off in settings.
 - **Equivalents**: click "That would buy" on the overview. Pin the thing you want to measure with, or add your own with a price. When your all-time cost reaches the price of something, it lights up, and you never lose it. The amounts come from API list prices, not what you paid.
 - **Share**: a picture of today, 7 days, 30 days or the year. It shows usage, the cost and what it would buy (each has its own switch, and you can change the item just for that picture), and a name you can edit or clear. It never shows machines, projects or sessions. **Share on X** copies the picture and opens X with the text filled in, ending with `#VibeCoding` and a link to [the website](https://cherrylover.github.io/orca-usage-panel/); you paste the picture and post it yourself. You can also save the picture.

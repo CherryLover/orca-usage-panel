@@ -118,7 +118,7 @@ function trend(R, S, keys, P) {
   const fmt = usd ? fmtUsd : fmtTok
   const ctx = { ms, split, top, fmt, drill, n: B.length }
   return `<section><div class="row-b"><div><h2>${L.trend}</h2><div class="mut">${P.single ? L.byHour : drill ? L.byDay : L.byWeek}</div></div>${seg([['tok', L.token], ['usd', L.cost]], S.unit, 'unit')}</div>
-    <div class="chart" data-key="chart-${P.single ? 'h' : S.range}"><div class="yaxis num"><span>${fmt(top)}</span><span>${fmt(top / 2)}</span><span>0</span></div>
+    <div class="chart" data-key="chart-${P.single ? 'h' : P.who + P.len}"><div class="yaxis num"><span>${fmt(top)}</span><span>${fmt(top / 2)}</span><span>0</span></div>
       <div class="plot" style="gap:${B.length > 26 ? 2 : 3}px"><div class="grid g0"></div><div class="grid g1"></div>${B.map((b, i) => bar(R, S, b, i, ctx)).join('')}</div>
       <span></span>${axis(R, P, B)}</div></section>`
 }

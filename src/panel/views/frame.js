@@ -29,7 +29,7 @@ export function header(R, S) {
   const syncing = !!S.sync.syncing
   const included = S.tab === 'quota'
     ? countedMachines(R).filter((m) => !m.archived)
-    : S.range ? visibleMachines(R, S, period(R, S)) : countedMachines(R)
+    : visibleMachines(R, S, period(R, S))
   const live = new Map((S.sync.machines || []).map((m) => [m.id, m]))
   const bad = included.filter((m) => ['error', 'no-workspace'].includes((live.get(m.id) || m).status)).length
   const sub = S.modeError ? L.modeFailed : syncing ? L.refreshing : S.refreshError ? L.refreshFailed

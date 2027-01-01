@@ -382,7 +382,7 @@ test('分享弹层：等价物关掉，「换一个」和提示一起收起；�
   assert.match(swapped, /只在这次分享里用/)
   assert.doesNotMatch(swapped, /like-far/)
   assert.match(swapped, /goods-tag on/, '概览还是固定着的那件')
-  assert.deepEqual([newShare(base).cost, newShare(base).goods, newShare({ ...base, shareShow: { cost: false, goods: true } }).cost], [true, true, false], '开关是记住的')
+  assert.deepEqual([newShare(base, '1').cost, newShare(base, '1').goods, newShare({ ...base, shareShow: { cost: false, goods: true } }, '1').cost], [true, true, false], '开关是记住的')
 })
 
 test('送出去以后说的话都是文字：没画成、没打开、取消、存好', async () => {
