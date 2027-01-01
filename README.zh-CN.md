@@ -4,7 +4,7 @@
 
 **在 [Orca](https://www.onorca.dev) 的一个面板里看 AI 用量、费用和额度：Claude Code、Codex、OpenCode、Antigravity 等工具都算。** 各种工具、你开启的几台电脑合成一个总数，额度快用完会提醒，原始记录清掉了历史还在。只有一台电脑也能用。今天的用量常驻状态栏。
 
-Orca 设置里自带一个 **统计和使用情况** 页，能看 Claude Code、Codex、OpenCode 和 Muse Code 的 Token 和估算费用，一次看一台电脑。这个插件多了：
+Orca 设置里自带一个 **统计和使用情况** 页，能看 Claude Code、Codex、OpenCode 的 Token 和估算费用，Muse Code 只有 Token，一次看一台电脑。这个插件多了：
 
 - **更多工具**：Antigravity、Gemini CLI、Grok Build、Hermes、Pi、DeepSeek Harness 也算进来。（Muse Code 还不支持。）
 - **几台电脑一个总数**：你开启的设备都加在一起。

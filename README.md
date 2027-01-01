@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 **Token usage, cost and usage limits for Claude Code, Codex, OpenCode, Antigravity and more, in one [Orca](https://www.onorca.dev) panel.** Every tool and every computer you turn on adds up to one total, with quota alerts and history that stays after old records are cleaned up. It works on a single computer too. Today's total stays in the status bar.
 
-Orca has its own **Stats & usage** page in settings, with tokens and estimated cost for Claude Code, Codex, OpenCode and Muse Code, one computer at a time. This plugin adds:
+Orca has its own **Stats & usage** page in settings, with tokens and estimated cost for Claude Code, Codex and OpenCode, and tokens only for Muse Code, one computer at a time. This plugin adds:
 
 - **More tools**: Antigravity, Gemini CLI, Grok Build, Hermes, Pi and DeepSeek Harness are counted as well. (Muse Code isn't yet.)
 - **One total** for all the computers you turn on.
