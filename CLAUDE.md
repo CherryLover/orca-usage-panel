@@ -167,7 +167,7 @@ images/                 README 截图（演示数据，*.zh.png 是中文版）�
 2. 逐条打开下面的来源核对，改 `goods.js` 和这里；顺序必须从便宜到贵（测试守着）。
 3. 换了商品：用新编号，旧编号别再用；在 `share/goods.js` 或 `share/rides.js` 补图，跑 `test/views.test.mjs`（名字太长、没有图、挤成一档都会失败）。
 
-2026-12-24 逐条核对过；12-29 发 0.4.1 前复查，汇率换成 12-29 的，价格都没变。37 样重新打开来源对上了。肯德基 V50：[游民星空](https://www.gamersky.com/news/202608/2192833.shtml) 说 2026 年 8 月的套餐仍是 50 元，49.99 是用户定的写法。没能重新打开的只有 Stanley（官网拦截），沿用 12-24 在官网看到的 $50；多家零售商把 40 oz 标成 $45（Target、SCHEELS、[DealNews](https://www.dealnews.com/products/Stanley-1913/Stanley-40-oz-H2-0-Flowstate-Quencher-Tumbler/538750.html)），要不要改等用户定：
+2026-12-24 逐条核对过；2027-01-01 发 0.4.4 前复查：汇率换成 2026-12-31 的 6.6988（元旦不公布，取最近一天），39 样的来源全部重新打开，价格都没变。肯德基 V50：[游民星空](https://www.gamersky.com/news/202608/2192833.shtml) 说 2026 年 8 月的套餐仍是 50 元，49.99 是用户定的写法。Stanley 官网这次打开了，40 oz 标 $50；12-29 时多家零售商标成 $45（Target、SCHEELS、[DealNews](https://www.dealnews.com/products/Stanley-1913/Stanley-40-oz-H2-0-Flowstate-Quencher-Tumbler/538750.html)），这次没再查，要不要改等用户定：
 
 | 中文 | 售价 | 口径 | 来源 |
 | --- | --- | --- | --- |
