@@ -193,12 +193,19 @@ export function liveSessions(R, keys, P) {
 }
 
 // ---------------------------------------------------------------- 年历 ----
-// 一年排成 53～54 列，每列从周一到周日；不在这一年的格子是 null。i 是天序号，没有数据的日子是 -1
-export function yearWeeks(R, year) {
+// 一年排成 53～54 列，每列从周一到周日；不在这一段的格子是 null。i 是天序号，没有数据的日子是 -1
+export const yearWeeks = (R, year) => weeksOf(R, Date.UTC(year, 0, 1), Date.UTC(year + 1, 0, 1))
+
+// 截止今天的最近 12 个月：去年的明天到今天
+export function recentWeeks(R) {
+  const [y, m, d] = R.today.split('-').map(Number)
+  return weeksOf(R, Date.UTC(y - 1, m - 1, d + 1), Date.UTC(y, m - 1, d + 1))
+}
+
+function weeksOf(R, first, end) {
   const index = new Map(R.days.map((d, i) => [d, i]))
-  const first = Date.UTC(year, 0, 1)
   const lead = (new Date(first).getUTCDay() + 6) % 7
-  const days = (Date.UTC(year + 1, 0, 1) - first) / DAY_MS
+  const days = (end - first) / DAY_MS
   return Array.from({ length: Math.ceil((lead + days) / 7) }, (_, w) => Array.from({ length: 7 }, (_, r) => {
     const n = w * 7 + r - lead
     if (n < 0 || n >= days) return null

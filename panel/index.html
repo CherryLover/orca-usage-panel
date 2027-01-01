@@ -853,12 +853,12 @@ const zh = {
   moreModels: (n, v) => `另外 ${n} 个模型共 ${v}`,
 
   // ---- 活动 ----
-  year: (y) => `${y} 年`,
-  prevYear: '上一年',
-  nextYear: '下一年',
+  year: (y) => `${y} 年`, recentYear: '最近 12 个月',
+  prevYear: '往前',
+  nextYear: '往后',
   yearHint: '点一天，下面就只看那天',
-  yearAria: (y) => `${y} 年每天的用量，可以左右滑动`,
-  yearFoot: (day) => `左右滑动看全年 · 最早的记录是 ${day}`,
+  yearAria: (span) => `${span}每天的用量，可以左右滑动`,
+  yearFoot: (day) => `左右滑动看更多 · 最早的记录是 ${day}`,
   shortMonth: (m) => `${m}月`,
   clearTip: '再点一下清除',
   nDays: (n) => `${n} 天`,
@@ -1250,12 +1250,12 @@ const en = {
   colorNote: 'Colors show the machine',
   moreModels: (n, v) => `${s(n, 'more model')}, ${v} in total`,
 
-  year: (y) => String(y),
-  prevYear: 'Previous year',
-  nextYear: 'Next year',
+  year: (y) => String(y), recentYear: 'Last 12 months',
+  prevYear: 'Earlier',
+  nextYear: 'Later',
   yearHint: 'Click a day to see only that day',
-  yearAria: (y) => `Usage for each day of ${y}, scrolls sideways`,
-  yearFoot: (day) => `Scroll for the full year · records start ${day}`,
+  yearAria: (span) => `Usage for each day, ${span}, scrolls sideways`,
+  yearFoot: (day) => `Scroll for more · records start ${day}`,
   shortMonth: (m) => MON[m - 1],
   clearTip: 'Click again to clear',
   nDays: (n) => s(n, 'day'),
@@ -1712,12 +1712,19 @@ function liveSessions(R, keys, P) {
 }
 
 // ---------------------------------------------------------------- 年历 ----
-// 一年排成 53～54 列，每列从周一到周日；不在这一年的格子是 null。i 是天序号，没有数据的日子是 -1
-function yearWeeks(R, year) {
+// 一年排成 53～54 列，每列从周一到周日；不在这一段的格子是 null。i 是天序号，没有数据的日子是 -1
+const yearWeeks = (R, year) => weeksOf(R, Date.UTC(year, 0, 1), Date.UTC(year + 1, 0, 1))
+
+// 截止今天的最近 12 个月：去年的明天到今天
+function recentWeeks(R) {
+  const [y, m, d] = R.today.split('-').map(Number)
+  return weeksOf(R, Date.UTC(y - 1, m - 1, d + 1), Date.UTC(y, m - 1, d + 1))
+}
+
+function weeksOf(R, first, end) {
   const index = new Map(R.days.map((d, i) => [d, i]))
-  const first = Date.UTC(year, 0, 1)
   const lead = (new Date(first).getUTCDay() + 6) % 7
-  const days = (Date.UTC(year + 1, 0, 1) - first) / DAY_MS
+  const days = (end - first) / DAY_MS
   return Array.from({ length: Math.ceil((lead + days) / 7) }, (_, w) => Array.from({ length: 7 }, (_, r) => {
     const n = w * 7 + r - lead
     if (n < 0 || n >= days) return null
@@ -3334,8 +3341,8 @@ function sessionList(R, S, keys, P) {
 
 // ---- src/panel/views/activity.js
 // ============================================================================
-//  活动：自然年热力图（一屏半年，可以左右滑）→ 什么时候在用 → 项目 → 会话与 Bot
-//  年历总是整年的；点一天，下面三块只看那天
+//  活动：最近 12 个月的热力图（一屏半年，可以左右滑；‹ › 切到自然年）→ 什么时候在用 → 项目 → 会话与 Bot
+//  日历不跟着选的时间段变；点一天，下面三块只看那天
 // ============================================================================
 
 const TOP_PROJECTS = 6
@@ -3353,35 +3360,37 @@ function dayCell(R, c, P, ctx) {
   return `<button class="cell heat${level(v, ctx.max)}${picked ? ' picked' : inside ? ' inside' : ''}" data-act="day" data-v="${c.day}" tabindex="-1" aria-label="${dayWeek(c.day)} ${v ? fmtTok(v) : L.noUse}" ${tip(dayWeek(c.day), value, rows, picked && P.who === 'day' ? L.clearTip : L.drill)}></button>`
 }
 
+// 从左到右：最早有记录的那年 … 今年、最近 12 个月（默认，year 是 null）。data-v 空着就是回到最近 12 个月
 function yearSwitch(R, year) {
   const [first, last] = [Number(R.days[0].slice(0, 4)), Number(R.today.slice(0, 4))]
-  if (first === last) return `<h2>${L.year(year)}</h2>`
-  const go = (y, label, text) => `<button class="icon small" data-act="year" data-v="${y}" aria-label="${label}" ${y < first || y > last ? 'disabled' : ''}>${text}</button>`
-  return `<div class="years">${go(year - 1, L.prevYear, '‹')}<h2>${L.year(year)}</h2>${go(year + 1, L.nextYear, '›')}</div>`
+  const at = year || last + 1
+  const go = (y, label, text) => `<button class="icon small" data-act="year" data-v="${y > last ? '' : y}" aria-label="${label}" ${y < first || y > last + 1 ? 'disabled' : ''}>${text}</button>`
+  return `<div class="years">${go(at - 1, L.prevYear, '‹')}<h2>${year ? L.year(year) : L.recentYear}</h2>${go(at + 1, L.nextYear, '›')}</div>`
 }
 
 function calendarYear(R, S, keys, P) {
-  const year = S.year || Number(R.today.slice(0, 4))
-  const weeks = yearWeeks(R, year)
+  const { year } = S
+  const weeks = year ? yearWeeks(R, year) : recentWeeks(R)
   const tok = daily(R, keys, 'tok')
   const ms = shownMachines(R, S)
   const ctx = { tok, usd: daily(R, keys, 'usd'), max: Math.max(1, ...tok), ms, split: bucketSplit(R, keys, ms, R.days.map((_, i) => ({ from: i, to: i })), 'tok') }
   // 每个月的第一天落在哪一列，月份就标在哪一列上
   const month = (w) => { const d = w.find((c) => c && c.day.endsWith('-01')); return d ? L.shortMonth(Number(d.day.slice(5, 7))) : '' }
   const now = weeks.findIndex((w) => w.some((c) => c && c.day === R.today))
-  const end = now < 0 ? 1 : (now + 2) / weeks.length // 打开时停在今天，左边是前半年
+  const end = now < 0 ? 1 : Math.min(1, (now + 2) / weeks.length) // 打开时停在今天，左边是前半年
   const right = P.who === 'day' ? `<span class="picked-day num">${L.onlyDay(dayWeek(R.days[P.to]))}<button data-act="clearDay">${L.clearDay}</button></span>` : `<span class="mut">${L.yearHint}</span>`
   return `<section><div class="row-b wrap">${yearSwitch(R, year)}${right}</div>
-    <div class="year" tabindex="0" role="group" aria-label="${L.yearAria(year)}" data-scroll="${end}" data-key="year-${year}">${weeks.map((w) => `<div class="week"><span>${month(w)}</span>${w.map((c) => dayCell(R, c, P, ctx)).join('')}</div>`).join('')}</div>
+    <div class="year" tabindex="0" role="group" aria-label="${L.yearAria(year ? L.year(year) : L.recentYear)}" data-scroll="${end}" data-key="year-${year || 'recent'}">${weeks.map((w) => `<div class="week"><span>${month(w)}</span>${w.map((c) => dayCell(R, c, P, ctx)).join('')}</div>`).join('')}</div>
     <div class="row-b mut"><span>${L.yearFoot(dayLabel(R.days[0]))}</span><span class="legend">${L.less}${[0, 1, 2, 3, 4].map((n) => `<i class="heat${n}"></i>`).join('')}${L.more}</span></div>
-    ${stats(R, tok)}</section>`
+    ${stats(R, tok, weeks.flat().filter((c) => c && c.i >= 0).map((c) => c.i), !year)}</section>`
 }
 
-function stats(R, tok) {
-  const run = streak(tok)
-  const best = tok.indexOf(Math.max(...tok))
+// 只数画出来的那些天；连着用了几天说的是现在，只放在最近 12 个月下面
+function stats(R, tok, shown, recent) {
+  const run = streak(shown.map((i) => tok[i]))
+  const best = shown.reduce((a, i) => (tok[i] > tok[a] ? i : a), shown[0])
   const one = (v, k) => `<div><b class="num">${v}</b><span class="mut">${k}</span></div>`
-  return `<div class="stats">${one(L.nDays(tok.filter((x) => x > 0).length), L.statUsed)}${one(L.nDays(run.days), L.statStreak(run.today))}${one(fmtTok(tok[best]), L.statMost(dayLabel(R.days[best])))}</div>`
+  return `<div class="stats">${one(L.nDays(shown.filter((i) => tok[i] > 0).length), L.statUsed)}${recent ? one(L.nDays(run.days), L.statStreak(run.today)) : ''}${tok[best] ? one(fmtTok(tok[best]), L.statMost(dayLabel(R.days[best]))) : ''}</div>`
 }
 
 // ---------------------------------------------------------------- 时段 ----
@@ -3806,7 +3815,7 @@ const app = document.getElementById('app')
 const PREFS = 'orca-usage-panel.prefs.v1'
 
 const S = {
-  // 时间段不记忆；每次打开都是 null，由 model.js 的 rangeOf 挑一段有用量的，用户点过才固定。day 是 'YYYY-MM-DD'，calMonth 是月历正在看的 'YYYY-MM'，year 是年历正在看的年
+  // 时间段不记忆；每次打开都是 null，由 model.js 的 rangeOf 挑一段有用量的，用户点过才固定。day 是 'YYYY-MM-DD'，calMonth 是月历正在看的 'YYYY-MM'，year 是年历正在看的自然年，null 是最近 12 个月
   view: 'main', tab: 'overview', unit: 'tok', range: null, day: null, calOpen: false, calMonth: null, year: null,
   offDev: {}, offSrc: {}, srcOpen: false, kind: 'all', sortBy: 'use', sortDir: -1, more: false,
   sync: { syncing: false, machines: [], syncedAt: null }, refreshError: false, historyError: false,
@@ -3985,7 +3994,7 @@ const ACTIONS = {
     Object.assign(S, { range: 'day', day: v, calMonth: v.slice(0, 7), more: false, calOpen: false })
   },
   clearDay: () => ACTIONS.range('today'),
-  year: (v) => { S.year = Number(v) },
+  year: (v) => { S.year = Number(v) || null },
   cal: () => { S.calOpen = !S.calOpen; if (!S.calMonth && R) S.calMonth = (S.day || R.days[R.days.length - 1]).slice(0, 7) },
   calMonth: (v) => {
     const [y, m] = S.calMonth.split('-').map(Number)

@@ -23,7 +23,7 @@ const app = document.getElementById('app')
 const PREFS = 'orca-usage-panel.prefs.v1'
 
 const S = {
-  // 时间段不记忆；每次打开都是 null，由 model.js 的 rangeOf 挑一段有用量的，用户点过才固定。day 是 'YYYY-MM-DD'，calMonth 是月历正在看的 'YYYY-MM'，year 是年历正在看的年
+  // 时间段不记忆；每次打开都是 null，由 model.js 的 rangeOf 挑一段有用量的，用户点过才固定。day 是 'YYYY-MM-DD'，calMonth 是月历正在看的 'YYYY-MM'，year 是年历正在看的自然年，null 是最近 12 个月
   view: 'main', tab: 'overview', unit: 'tok', range: null, day: null, calOpen: false, calMonth: null, year: null,
   offDev: {}, offSrc: {}, srcOpen: false, kind: 'all', sortBy: 'use', sortDir: -1, more: false,
   sync: { syncing: false, machines: [], syncedAt: null }, refreshError: false, historyError: false,
@@ -202,7 +202,7 @@ const ACTIONS = {
     Object.assign(S, { range: 'day', day: v, calMonth: v.slice(0, 7), more: false, calOpen: false })
   },
   clearDay: () => ACTIONS.range('today'),
-  year: (v) => { S.year = Number(v) },
+  year: (v) => { S.year = Number(v) || null },
   cal: () => { S.calOpen = !S.calOpen; if (!S.calMonth && R) S.calMonth = (S.day || R.days[R.days.length - 1]).slice(0, 7) },
   calMonth: (v) => {
     const [y, m] = S.calMonth.split('-').map(Number)

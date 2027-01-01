@@ -124,7 +124,7 @@ src/panel/              构建时按 build.mjs 里的顺序拼成一个脚本，
   share/                shapes 画图小件、goods + rides + generic 等价物插画（日常物件 / 车船飞机 / 自己加东西用的通用图标）、care 5 张关怀、card 分享图 SVG、dialog 弹层、挑哪句文案、文案长度、deliver 送出去
 test/                   units（解析、分页、费用）+ badfiles（坏文件只丢自己、分块读、超过 512 MB）+ readers（dsh、Claude 去重、漏统计提示、DeepSeek 价格）+ opencode（新旧表、-wal、分叉、读取失败）+ grok（分叉、子代理、xAI 价格）+ hermes（新旧库、差额、算在哪天）+ gemini（新旧文件、重写的消息）+ history（历史）+ quota（额度白名单）+ alerts（额度提醒、状态栏提示、点击打开面板）+ clipboard（剪贴板）+ limits（存储 / 应答 / 分页上限）
                         + views（结论、关怀、年历、额度页、分享）+ panel（运行面板成品、模拟点击）+ i18n（中英文案一致、不漏翻）
-                        + startup（启动时的读取状态、反馈链接）+ firstopen（没选过时看哪一段）+ slider（进位、换算、连着存、拖动中来新值）+ refresh（真浏览器里刷新不闪、不位移，拖动中重绘不打断，要 CHROME_BIN，没设就跳过）+ channel（Windows 远程通道）+ limits（应答的对象数）+ badges（等价物和勋章）+ twins（同一台机器的两个编号，和不该合并的反例）+ updates（新版本提醒、GitHub 入口）+ consent（远程默认关闭）+ build（提交的产物和源码一致）+ e2e（假宿主，真采集，真 sh 通道）
+                        + startup（启动时的读取状态、反馈链接）+ firstopen（没选过时看哪一段、年初的日历）+ slider（进位、换算、连着存、拖动中来新值）+ refresh（真浏览器里刷新不闪、不位移，拖动中重绘不打断，要 CHROME_BIN，没设就跳过）+ channel（Windows 远程通道）+ limits（应答的对象数）+ badges（等价物和勋章）+ twins（同一台机器的两个编号，和不该合并的反例）+ updates（新版本提醒、GitHub 入口）+ consent（远程默认关闭）+ build（提交的产物和源码一致）+ e2e（假宿主，真采集，真 sh 通道）
 .gstack/pregate.json     提交前检查：src/panel 挪走的旧文件由哪些测试接着守
 scripts/demo.mjs        虚构数据的演示页，README 截图用
 images/                 README 截图（演示数据，*.zh.png 是中文版）；hero*.png 是 README 主图；store/ 是官网插件页的图标、封面、截图，写在清单里，随版本 tag 生效（Orca 限制：封面和截图 ≤1 / 1.5 MB，说明 ≤120 字符，alt ≤160）
@@ -219,6 +219,8 @@ images/                 README 截图（演示数据，*.zh.png 是中文版）�
 先摆出存着的历史（`ready`），再问 Orca 有哪些设备、逐台读；第一轮读完（`fresh`，失败也算）之前，数字是 0 就显示「正在读取」，不说没用、不评价、不分享 0。
 
 时间段不记忆。用户没点过（`S.range` 是 null）时由 `model.js` 的 `rangeOf` 挑：今天 → 近 7 天 → 近 30 天 → 全部，取第一段有用量的，并用小字说明；今天开始有用量就回到今天。点过就照点的，点了今天就是今天的空页。概览、活动、等价物、分享都从 `period()` 拿，别直接读 `S.range`；状态栏一直是今天（`test/firstopen.test.mjs` 守着）。
+
+日历默认是截止今天的最近 12 个月（`S.year` 是 null），年初才不会几乎全空；‹ › 切到今年、去年这些自然年。一屏半年，左右滑。下面的天数、最多的一天只数画出来的格子；「连续到今天」只放在最近 12 个月下面。
 
 ## 已知的不确定
 

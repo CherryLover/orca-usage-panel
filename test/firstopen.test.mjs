@@ -116,3 +116,46 @@ test('分享默认给的周期和正在看的一样', async () => {
   assert.match(p.html(), /data-act="shareKind" data-v="7" aria-pressed="true"/)
   assert.equal(newShare(base, '30').kind, '30')
 })
+
+// ---------------------------------------------------------------- 日历 ----
+const cells = (html) => [...html.matchAll(/class="cell ([^"]*)"(?: data-act="day" data-v="([\d-]+)")?/g)]
+const calendar = (R, S) => view(R, { tab: 'activity', ...S }).match(/<div class="year"[^]*?<div class="stats">[^]*?<\/section>/)[0]
+
+test('年初打开日历：是截止今天的最近 12 个月，标题写清楚，滑到最右边就是今天', () => {
+  const use = Object.fromEntries(Array.from({ length: 396 }, (_, n) => [n, 1e6]))
+  const R = report(use) // 从 2025-12-02 起每天都有
+  for (const [lang, title, used] of [['zh', '最近 12 个月', '365 天'], ['en', 'Last 12 months', '365 days']]) {
+    useLang(lang)
+    const html = view(R, { tab: 'activity' })
+    assert.ok(html.includes(`<h2>${title}</h2>`))
+    const cal = calendar(R)
+    assert.match(cal, /data-scroll="1"/)
+    const days = cells(cal).map((m) => m[2]).filter(Boolean)
+    assert.deepEqual([days.length, days[0], days.at(-1)], [365, '2026-01-02', '2027-01-01'])
+    assert.ok(cal.includes(`<b class="num">${used}</b>`), '数字和画出来的一致，不把更早的 31 天算进来')
+    assert.doesNotMatch(cal, /cell later|undefined|NaN/, '今天以后的不画')
+  }
+  useLang('zh')
+})
+
+test('‹ › 照旧切到自然年，数字跟着那一年；从最近 12 个月往回是今年、去年、前年', () => {
+  const R = report({ 0: 1e6, 1: 5e6, 2: 1e6, 3: 1e6, 380: 9e6 }) // 2027 有 1 天，2026 有 3 天，2025 有 1 天
+  const go = (html) => [...html.matchAll(/data-act="year" data-v="(\d*)"[^>]*?(disabled)?>/g)].map((m) => (m[2] ? null : m[1]))
+  const at = (year) => { const html = view(R, { tab: 'activity', year }); return [html.match(/<div class="years">.*?<h2>(.*?)<\/h2>/)[1], ...go(html), calendar(R, { year }).match(/<b class="num">(\d+ 天)/)[1], calendar(R, { year }).match(/最多的一天 · ([\d/]+)/)[1]] }
+  assert.deepEqual(at(null), ['最近 12 个月', '2027', null, '4 天', '12/31'])
+  assert.deepEqual(at(2027), ['2027 年', '2026', '', '1 天', '01/01'])
+  assert.deepEqual(at(2026), ['2026 年', '2025', '2027', '3 天', '12/31'])
+  assert.deepEqual(at(2025), ['2025 年', null, '2026', '1 天', '12/17'])
+  assert.match(calendar(R), /连续到今天/)
+  assert.doesNotMatch(calendar(R, { year: 2025 }), /连续到/, '过去的年份里没有「连续到今天」')
+  assert.equal(cells(calendar(R, { year: 2026 })).filter((m) => !m[1].includes('gone')).length, 365)
+})
+
+test('点 › 走过今年就回到最近 12 个月', async () => {
+  const p = await panel([report({ 0: 1e6, 40: 1e6 })])
+  await p.press('tab', 'activity')
+  const title = () => p.html().match(/<div class="years">.*?<h2>(.*?)<\/h2>/)[1]
+  const seen = [title()]
+  for (const v of ['2027', '2026', '2027', '']) { await p.press('year', v); seen.push(title()) }
+  assert.deepEqual(seen, ['最近 12 个月', '2027 年', '2026 年', '2027 年', '最近 12 个月'])
+})
