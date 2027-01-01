@@ -2,9 +2,15 @@
 
 English | [简体中文](README.zh-CN.md)
 
-**See what your AI coding agents cost, and how much of each limit is left, without leaving [Orca](https://www.onorca.dev).** Tokens, estimated cost and limits for Claude Code, Codex, OpenCode and more, in one sidebar panel. Works on a single computer; add your Orca remote machines and they're merged in. Today's total stays in the status bar.
+**Token usage, cost and usage limits for Claude Code, Codex, OpenCode, Antigravity and more, in one [Orca](https://www.onorca.dev) panel.** Every tool and every computer you turn on adds up to one total, with quota alerts and history that stays after old records are cleaned up. It works on a single computer too. Today's total stays in the status bar.
 
-**[Install from the Orca plugin directory](https://orca.dev/plugins/cherrylover/orca-usage-panel)** and click **Open in Orca**. Other ways are under [Install](#install).
+Orca has its own **Stats & usage** page in settings, with tokens and estimated cost for Claude Code, Codex, OpenCode and Muse Code, one computer at a time. This plugin adds:
+
+- **More tools**: Antigravity, Gemini CLI, Grok Build, Hermes, Pi and DeepSeek Harness are counted as well. (Muse Code isn't yet.)
+- **One total** for all the computers you turn on.
+- **History that stays**: Orca's page is worked out from the records still on disk. The plugin keeps its own daily numbers, so they're still there after a tool cleans up its old records.
+
+**[Install from the Orca plugin directory](https://orca.dev/plugins/cherrylover/orca-usage-panel)** and click **Open in Orca**.
 
 **[Try the panel in your browser](https://cherrylover.github.io/orca-usage-panel/)**: the real panel with made-up data, nothing to install.
 
@@ -77,19 +83,7 @@ Every path, command and stored key is listed under [Files read and written](#fil
 
 Requires Orca 1.4.300 or later.
 
-**Recommended:** open [Multi-Machine Usage in the Orca plugin directory](https://orca.dev/plugins/cherrylover/orca-usage-panel) and click **Open in Orca**. Orca goes straight to the plugin, ready to install.
-
-A new release can take a while to reach the directory. To get it right away, install from Git instead: in Orca go to **Settings → Plugins**, add a plugin from a Git URL, and enter:
-
-```
-https://github.com/CherryLover/orca-usage-panel
-```
-
-Or from the command line:
-
-```sh
-orca plugin install https://github.com/CherryLover/orca-usage-panel --json
-```
+Open [Multi-Machine Usage in the Orca plugin directory](https://orca.dev/plugins/cherrylover/orca-usage-panel) and click **Open in Orca**. Orca goes straight to the plugin, ready to install.
 
 The plugin runs its own code, so Orca asks you to approve its access first: running Node code, its own storage, agent status events, and showing desktop notifications (for limit alerts only).
 
@@ -242,7 +236,7 @@ The computer's user name is read as the default name on share pictures. It stays
 
 To clean up, delete `~/.cache/orca-usage-panel/`.
 
-## Development
+## Development and troubleshooting
 
 ```sh
 node scripts/build.mjs          # bundle the collector and inline the panel (Node 22.15 or later)
@@ -250,6 +244,14 @@ node --test test/*.test.mjs     # unit and end-to-end tests (real collection, re
 node scripts/demo.mjs           # write demo pages to .orca/demo/*.html
 orca plugin dev watch . --check --json   # load this folder in Orca
 ```
+
+**Installing from Git.** For development, or if the plugin directory can't be reached. In Orca, go to **Settings → Plugins**, choose **Add plugin → From a Git URL…** and enter `https://github.com/CherryLover/orca-usage-panel`, or run:
+
+```sh
+orca plugin install https://github.com/CherryLover/orca-usage-panel --json
+```
+
+Orca's automatic updates only cover plugins installed from the directory. A copy installed from Git stays on its version until you update it: when the panel says a new version is out, run `orca plugin update cherrylover.multi-machine-usage`, which moves it to the newest version tag.
 
 The refresh test runs headless Chrome or Chromium with a temporary profile and sample data. Set `CHROME_BIN` to the browser executable if it’s missing from `PATH`. Without a browser, only this test is skipped.
 

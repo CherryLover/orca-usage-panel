@@ -4,7 +4,7 @@
   "name": "Multi-Machine Usage",
   "version": "0.4.4",
   "execution": "trusted-worker",
-  "description": "See what your AI coding agents cost and how much of each limit is left: tokens, spending and limits for Claude Code, Codex, OpenCode and more, on this computer and your Orca remote machines. 看清 AI 花了多少、额度还剩多少，单机多设备都能用。",
+  "description": "Token usage, cost and usage limits for Claude Code, Codex, OpenCode, Antigravity and more, in one Orca panel. Every tool and every computer you turn on adds up to one total, with quota alerts and history that stays after old records are cleaned up. 看 AI 用量、费用和额度：各种工具、几台电脑合成一个总数，额度快用完会提醒，原始记录清掉了历史还在。",
   "author": {
     "name": "CherryLover",
     "url": "https://github.com/CherryLover"

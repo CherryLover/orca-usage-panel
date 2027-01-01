@@ -2,9 +2,15 @@
 
 [English](README.md) | 简体中文
 
-**看清 AI 花了多少、额度还剩多少，不用离开 [Orca](https://www.onorca.dev)。** Claude Code、Codex、OpenCode 等工具的 Token、估算费用和额度，都在右侧边栏一个面板里。一台电脑就能用；有远程设备的，开启后会合并到一起。今天的用量常驻状态栏。
+**在 [Orca](https://www.onorca.dev) 的一个面板里看 AI 用量、费用和额度：Claude Code、Codex、OpenCode、Antigravity 等工具都算。** 各种工具、你开启的几台电脑合成一个总数，额度快用完会提醒，原始记录清掉了历史还在。只有一台电脑也能用。今天的用量常驻状态栏。
 
-**[从 Orca 官网的插件页安装](https://orca.dev/plugins/cherrylover/orca-usage-panel)**，点 **Open in Orca** 就行。其他装法见[安装](#安装)。
+Orca 设置里自带一个 **统计和使用情况** 页，能看 Claude Code、Codex、OpenCode 和 Muse Code 的 Token 和估算费用，一次看一台电脑。这个插件多了：
+
+- **更多工具**：Antigravity、Gemini CLI、Grok Build、Hermes、Pi、DeepSeek Harness 也算进来。（Muse Code 还不支持。）
+- **几台电脑一个总数**：你开启的设备都加在一起。
+- **历史不丢**：自带的页面按硬盘上还在的记录来算；插件自己存着每天的数字，工具清掉旧记录以后还看得到。
+
+**[从 Orca 官网的插件页安装](https://orca.dev/plugins/cherrylover/orca-usage-panel)**，点 **Open in Orca** 就行。
 
 **[先在网页上试玩](https://cherrylover.github.io/orca-usage-panel/zh/)**：真实的面板，装的是虚构数据，不用安装。
 
@@ -77,19 +83,7 @@
 
 需要 Orca 1.4.300 或更新的版本。
 
-**推荐**：打开 [Orca 官网的插件页](https://orca.dev/plugins/cherrylover/orca-usage-panel)，点 **Open in Orca**，会直接跳到 Orca 里的这个插件，点安装就行。
-
-新版本发布后，官网可能要过一阵才更新。想马上用上，也可以从 Git 安装：在 Orca 里打开 **设置 → 插件 → 添加插件 → 从 Git 地址**，填：
-
-```
-https://github.com/CherryLover/orca-usage-panel
-```
-
-或者用命令行：
-
-```sh
-orca plugin install https://github.com/CherryLover/orca-usage-panel --json
-```
+打开 [Orca 官网的插件页](https://orca.dev/plugins/cherrylover/orca-usage-panel)，点 **Open in Orca**，会直接跳到 Orca 里的这个插件，点安装就行。
 
 插件会运行自己的代码，Orca 会先让你确认它要的权限：运行 Node 代码、插件自己的存储、接收 agent 状态变化、显示桌面通知（只用来提醒额度）。
 
@@ -241,7 +235,7 @@ Orca 会话记录里登记的其他账号目录，也按同样的结构读取。
 
 不想用了，删掉 `~/.cache/orca-usage-panel/` 就清干净了。
 
-## 开发
+## 开发和排错
 
 ```sh
 node scripts/build.mjs          # 打包采集脚本、内联面板（需要 Node ≥ 22.15）
@@ -249,6 +243,14 @@ node --test test/*.test.mjs     # 单元测试 + 端到端测试（真实采集�
 node scripts/demo.mjs           # 生成演示页面 .orca/demo/*.html
 orca plugin dev watch . --check --json   # 在 Orca 里加载开发目录
 ```
+
+**从 Git 地址安装**：开发时用，或者打不开插件页时用。在 Orca 里打开 **设置 → 插件 → 添加插件 → 从 Git 地址**，填 `https://github.com/CherryLover/orca-usage-panel`；或者用命令行：
+
+```sh
+orca plugin install https://github.com/CherryLover/orca-usage-panel --json
+```
+
+Orca 只会自动更新从插件页装的插件。从 Git 装的会一直停在那个版本，要自己更新：面板上提示有新版本时，运行 `orca plugin update cherrylover.multi-machine-usage`，会换到最新的版本标签。
 
 刷新测试用临时配置目录和虚构数据运行无头 Chrome 或 Chromium。浏览器不在 `PATH` 里时，可将 `CHROME_BIN` 设为浏览器可执行文件的路径。找不到浏览器时只跳过这一项。
 

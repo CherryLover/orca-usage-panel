@@ -23,6 +23,15 @@ test('采集脚本是明文，不再有编码过的 src/worker/payload.mjs', () 
   assert.ok(!/[A-Za-z0-9+/=]{200}/.test(read('src/worker/collector.cjs')))
 })
 
+// Orca 里搜插件是拿整句搜索词在名字、描述这些字段里找一模一样的一段，不拆词：少一个词就搜不到
+test('插件描述：常搜的词都能原样搜到，开头就说清是什么，不超过 Orca 的上限', () => {
+  const { description } = JSON.parse(read('orca-plugin.json'))
+  for (const word of ['token usage', 'cost', 'usage limits', 'quota', 'claude code', 'codex', 'opencode', '用量', '费用', '额度']) assert.ok(description.toLowerCase().includes(word), `搜「${word}」找不到`)
+  assert.match(description, /^Token usage, cost and usage limits for Claude Code, Codex/)
+  assert.ok(description.length <= 4096) // Orca 清单规则：4096 个字符、一行、没有控制字符
+  assert.doesNotMatch(description, /\p{Cc}/u)
+})
+
 test('orca-plugin.json 指向的入口都在，只要三项权限', () => {
   const m = JSON.parse(read('orca-plugin.json'))
   for (const f of [m.main, ...m.contributes.panels.map((p) => p.entry)]) assert.ok(existsSync(join(root, f)), f)
