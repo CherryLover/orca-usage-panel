@@ -5,7 +5,8 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { test } from 'node:test'
-import { comboKeys, modelRows, projectRows, total } from '../src/panel/core/model.js'
+import { md } from '../src/panel/core/format.js'
+import { comboKeys, liveSessions, modelRows, period, projectRows, total } from '../src/panel/core/model.js'
 import { mainView } from '../src/panel/views/main.js'
 import { settingsView } from '../src/panel/views/settings.js'
 import { useLang } from '../src/shared/i18n.js'
@@ -114,12 +115,19 @@ test('本机 + 经终端的「远程」都能采到，面板能画出来', { tim
   const act = { ...S, tab: 'activity' }
   assert.equal((mainView(R, { ...act, range: '30' }).match(/class="hrow"/g) || []).length, 7)
   // 会话排序：换依据、反向，顺序都要对
-  const times = (sortBy, sortDir) => [...mainView(R, { ...act, range: '30', sortBy, sortDir }).matchAll(/<span class="num mut last">([^<]+)</g)].map((m) => m[1])
+  // 页面上只写 MM/DD，跨年时 01/01 会排在 12/31 前面，所以按行的编号找回会话，比真实的时间
+  const live = liveSessions(R, keys, period(R, { ...act, range: '30' }))
+  const lastOf = ([mid, kind, id]) => Math.max(...live.filter((s) => s.mid === mid && (kind === 'bot' ? s.bot === id : !s.bot && s.p === kind && s.sid === id)).map((s) => s.last))
+  const times = (sortBy, sortDir) => [...mainView(R, { ...act, range: '30', sortBy, sortDir }).matchAll(/<div class="sess" data-key="([^"]+)">[^]*?<span class="num mut last">([^<]+)</g)].map(([, key, shown]) => {
+    const last = lastOf(JSON.parse(key.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')))
+    assert.equal(shown, md(last), '这一行写的就是这个会话的时间')
+    return last
+  })
   const newest = times('last', -1)
   const oldest = times('last', 1)
   assert.ok(newest.length > 1)
-  assert.deepEqual(newest, [...newest].sort().reverse())
-  assert.deepEqual(oldest, [...oldest].sort())
+  assert.deepEqual(newest, [...newest].sort((a, b) => b - a))
+  assert.deepEqual(oldest, [...oldest].sort((a, b) => a - b))
   assert.ok(mainView(R, { ...act, range: '30', sortBy: 'use', sortDir: 1 }).includes('用量 ↑'))
   assert.ok(settingsView(R, { ...S, editing: R.prices[0].model }).includes('改价'))
   console.log('machines', R.machines.map((m) => `${m.name}:${m.status}`).join(', '), '| providers', R.providers.map((p) => p.id).join(','), '| prices', R.prices.slice(0, 5).map((p) => `${p.model}=${p.price ? p.price.src : 'none'}`).join(' '))
