@@ -214,8 +214,7 @@ i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: no
 
 /* ---- 活动 ---- */
 .heat0 { background: var(--h0); } .heat1 { background: var(--h1); } .heat2 { background: var(--h2); } .heat3 { background: var(--h3); } .heat4 { background: var(--h4); }
-.years { display: flex; align-items: center; gap: 4px; margin-left: -8px; }
-.picked-day { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.picked-day { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; white-space: nowrap; }
 .picked-day button { min-height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid var(--link); background: color-mix(in srgb, var(--link) 16%, transparent); color: var(--link); font-size: 12px; }
 .year { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 50px) / 26); gap: 2px; overflow-x: auto; padding: 2px 2px 10px; margin: 0 -2px; }
 .year::-webkit-scrollbar { height: 6px; } .year::-webkit-scrollbar-track { background: var(--h0); border-radius: 3px; } .year::-webkit-scrollbar-thumb { background: var(--off); border-radius: 3px; }

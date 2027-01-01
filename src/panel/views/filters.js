@@ -42,7 +42,7 @@ export function filterBar(R, S, P, keys) {
   const cur = P.who === 'day' ? null : P.who === 'today' ? 'today' : rangeOf(R, S)
   const moved = !S.range && P.who !== 'today' // 替用户挑的，说一句为什么不是今天；没读成的电脑，不能说成没用
   const unread = countedMachines(R).some((m) => ['error', 'no-workspace'].includes(m.status))
-  return `<div class="filters"><div class="row-b">${seg([['today', L.today], ['7', L.ranges[7]], ['30', L.ranges[30]], ['all', L.ranges.all]], cur, 'range')}${dayPicker(R, S, P)}</div>${moved ? `<div class="foot">${(unread ? L.movedUnread : L.moved)({ who: P.who, n: P.len })}</div>` : ''}
+  return `<div class="filters"><div class="row-b wrap">${seg([['today', L.today], ['7', L.ranges[7]], ['30', L.ranges[30]], ['all', L.ranges.all]], cur, 'range')}${dayPicker(R, S, P)}</div>${moved ? `<div class="foot">${(unread ? L.movedUnread : L.moved)({ who: P.who, n: P.len })}</div>` : ''}
     ${S.calOpen ? calendar(R, S, P, keys) : ''}
     <div class="chips">${machineChips(R, S, P)}<button class="chip ghost" data-act="srcOpen" aria-expanded="${!!S.srcOpen}">${L.providersCap(offSrc)} <b class="turn">›</b></button></div>
     ${S.srcOpen ? sourceChips(R, S, P) : ''}

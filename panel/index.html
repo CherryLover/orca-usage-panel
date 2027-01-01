@@ -220,8 +220,7 @@ i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: no
 
 /* ---- 活动 ---- */
 .heat0 { background: var(--h0); } .heat1 { background: var(--h1); } .heat2 { background: var(--h2); } .heat3 { background: var(--h3); } .heat4 { background: var(--h4); }
-.years { display: flex; align-items: center; gap: 4px; margin-left: -8px; }
-.picked-day { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.picked-day { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; white-space: nowrap; }
 .picked-day button { min-height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid var(--link); background: color-mix(in srgb, var(--link) 16%, transparent); color: var(--link); font-size: 12px; }
 .year { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 50px) / 26); gap: 2px; overflow-x: auto; padding: 2px 2px 10px; margin: 0 -2px; }
 .year::-webkit-scrollbar { height: 6px; } .year::-webkit-scrollbar-track { background: var(--h0); border-radius: 3px; } .year::-webkit-scrollbar-thumb { background: var(--off); border-radius: 3px; }
@@ -863,9 +862,7 @@ const zh = {
   moreModels: (n, v) => `另外 ${n} 个模型共 ${v}`,
 
   // ---- 活动 ----
-  year: (y) => `${y} 年`, recentYear: '最近 12 个月',
-  prevYear: '往前',
-  nextYear: '往后',
+  year: (y) => `${y} 年`, recentYear: '最近一年', calendar: '日历看哪一年',
   yearHint: '点一天，下面就只看那天',
   yearAria: (span) => `${span}每天的用量，可以左右滑动`,
   yearFoot: (day) => `左右滑动看更多 · 最早的记录是 ${day}`,
@@ -1266,9 +1263,7 @@ const en = {
   colorNote: 'Colors show the machine',
   moreModels: (n, v) => `${s(n, 'more model')}, ${v} in total`,
 
-  year: (y) => String(y), recentYear: 'Last 12 months',
-  prevYear: 'Earlier',
-  nextYear: 'Later',
+  year: (y) => String(y), recentYear: 'Past year', calendar: 'Calendar period',
   yearHint: 'Click a day to see only that day',
   yearAria: (span) => `Usage for each day, ${span}, scrolls sideways`,
   yearFoot: (day) => `Scroll for more · records start ${day}`,
@@ -1740,7 +1735,13 @@ function liveSessions(R, keys, P) {
 // 一年排成 53～54 列，每列从周一到周日；不在这一段的格子是 null。i 是天序号，没有数据的日子是 -1
 const yearWeeks = (R, year) => weeksOf(R, Date.UTC(year, 0, 1), Date.UTC(year + 1, 0, 1))
 
-// 截止今天的最近 12 个月：去年的明天到今天
+// 日历能切到哪些自然年，从新到旧：今年，和以前有过用量的年份（不看临时点掉的设备和来源）
+function yearsOf(R) {
+  const used = R.days.filter((_, i) => Object.values(R.combos).some((c) => c.tok[i] > 0))
+  return [...new Set([...used, R.today].map((d) => Number(d.slice(0, 4))))].sort((a, b) => b - a)
+}
+
+// 截止今天的最近一年：去年的明天到今天
 function recentWeeks(R) {
   const [y, m, d] = R.today.split('-').map(Number)
   return weeksOf(R, Date.UTC(y - 1, m - 1, d + 1), Date.UTC(y, m - 1, d + 1))
@@ -2801,7 +2802,7 @@ const CAL = icon(13, '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="
 const CROSS = icon(12, '<path d="M5 5l14 14M19 5L5 19"/>', 2.5)
 const REFRESH = icon(15, '<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>')
 
-const seg = (items, cur, act, { slide = false, key = '' } = {}) => `<div class="seg${slide ? ' seg-slide' : ''}"${key ? ` data-key="${key}"` : ''}>${slide ? '<span class="seg-thumb" aria-hidden="true"></span>' : ''}${items.map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${cur === v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div>`
+const seg = (items, cur, act, { slide = false, key = '', label = '' } = {}) => `<div class="seg${slide ? ' seg-slide' : ''}"${label ? ` role="group" aria-label="${label}"` : ''}${key ? ` data-key="${key}"` : ''}>${slide ? '<span class="seg-thumb" aria-hidden="true"></span>' : ''}${items.map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${cur === v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div>`
 const headRow = (title, note = '') => `<div class="row-b"><h2>${title}</h2><span class="mut">${note}</span></div>`
 
 // 按设备分段的横条：颜色只代表设备
@@ -3045,7 +3046,7 @@ function filterBar(R, S, P, keys) {
   const cur = P.who === 'day' ? null : P.who === 'today' ? 'today' : rangeOf(R, S)
   const moved = !S.range && P.who !== 'today' // 替用户挑的，说一句为什么不是今天；没读成的电脑，不能说成没用
   const unread = countedMachines(R).some((m) => ['error', 'no-workspace'].includes(m.status))
-  return `<div class="filters"><div class="row-b">${seg([['today', L.today], ['7', L.ranges[7]], ['30', L.ranges[30]], ['all', L.ranges.all]], cur, 'range')}${dayPicker(R, S, P)}</div>${moved ? `<div class="foot">${(unread ? L.movedUnread : L.moved)({ who: P.who, n: P.len })}</div>` : ''}
+  return `<div class="filters"><div class="row-b wrap">${seg([['today', L.today], ['7', L.ranges[7]], ['30', L.ranges[30]], ['all', L.ranges.all]], cur, 'range')}${dayPicker(R, S, P)}</div>${moved ? `<div class="foot">${(unread ? L.movedUnread : L.moved)({ who: P.who, n: P.len })}</div>` : ''}
     ${S.calOpen ? calendar(R, S, P, keys) : ''}
     <div class="chips">${machineChips(R, S, P)}<button class="chip ghost" data-act="srcOpen" aria-expanded="${!!S.srcOpen}">${L.providersCap(offSrc)} <b class="turn">›</b></button></div>
     ${S.srcOpen ? sourceChips(R, S, P) : ''}
@@ -3386,7 +3387,7 @@ function sessionList(R, S, keys, P) {
 
 // ---- src/panel/views/activity.js
 // ============================================================================
-//  活动：最近 12 个月的热力图（一屏半年，可以左右滑；‹ › 切到自然年）→ 什么时候在用 → 项目 → 会话与 Bot
+//  活动：最近一年的热力图（一屏半年，可以左右滑；上面一排按钮切到自然年）→ 什么时候在用 → 项目 → 会话与 Bot
 //  日历不跟着选的时间段变；点一天，下面三块只看那天
 // ============================================================================
 
@@ -3405,16 +3406,8 @@ function dayCell(R, c, P, ctx) {
   return `<button class="cell heat${level(v, ctx.max)}${picked ? ' picked' : inside ? ' inside' : ''}" data-act="day" data-v="${c.day}" tabindex="-1" aria-label="${dayWeek(c.day)} ${v ? fmtTok(v) : L.noUse}" ${tip(dayWeek(c.day), value, rows, picked && P.who === 'day' ? L.clearTip : L.drill)}></button>`
 }
 
-// 从左到右：最早有记录的那年 … 今年、最近 12 个月（默认，year 是 null）。data-v 空着就是回到最近 12 个月
-function yearSwitch(R, year) {
-  const [first, last] = [Number(R.days[0].slice(0, 4)), Number(R.today.slice(0, 4))]
-  const at = year || last + 1
-  const go = (y, label, text) => `<button class="icon small" data-act="year" data-v="${y > last ? '' : y}" aria-label="${label}" ${y < first || y > last + 1 ? 'disabled' : ''}>${text}</button>`
-  return `<div class="years">${go(at - 1, L.prevYear, '‹')}<h2>${year ? L.year(year) : L.recentYear}</h2>${go(at + 1, L.nextYear, '›')}</div>`
-}
-
 function calendarYear(R, S, keys, P) {
-  const { year } = S
+  const years = yearsOf(R), year = years.includes(S.year) ? S.year : null // null 是最近一年
   const weeks = year ? yearWeeks(R, year) : recentWeeks(R)
   const tok = daily(R, keys, 'tok')
   const ms = shownMachines(R, S)
@@ -3424,13 +3417,13 @@ function calendarYear(R, S, keys, P) {
   const now = weeks.findIndex((w) => w.some((c) => c && c.day === R.today))
   const end = now < 0 ? 1 : Math.min(1, (now + 2) / weeks.length) // 打开时停在今天，左边是前半年
   const right = P.who === 'day' ? `<span class="picked-day num">${L.onlyDay(dayWeek(R.days[P.to]))}<button data-act="clearDay">${L.clearDay}</button></span>` : `<span class="mut">${L.yearHint}</span>`
-  return `<section><div class="row-b wrap">${yearSwitch(R, year)}${right}</div>
+  return `<section><div class="row-b wrap">${seg([['', L.recentYear], ...years.map((y) => [String(y), y])], String(year || ''), 'year', { label: L.calendar })}${right}</div>
     <div class="year" tabindex="0" role="group" aria-label="${L.yearAria(year ? L.year(year) : L.recentYear)}" data-scroll="${end}" data-key="year-${year || 'recent'}">${weeks.map((w) => `<div class="week"><span>${month(w)}</span>${w.map((c) => dayCell(R, c, P, ctx)).join('')}</div>`).join('')}</div>
     <div class="row-b mut"><span>${L.yearFoot(dayLabel(R.days[0]))}</span><span class="legend">${L.less}${[0, 1, 2, 3, 4].map((n) => `<i class="heat${n}"></i>`).join('')}${L.more}</span></div>
     ${stats(R, tok, weeks.flat().filter((c) => c && c.i >= 0).map((c) => c.i), !year)}</section>`
 }
 
-// 只数画出来的那些天；连着用了几天说的是现在，只放在最近 12 个月下面
+// 只数画出来的那些天；连着用了几天说的是现在，只放在最近一年下面
 function stats(R, tok, shown, recent) {
   const run = streak(shown.map((i) => tok[i]))
   const best = shown.reduce((a, i) => (tok[i] > tok[a] ? i : a), shown[0])
@@ -3851,7 +3844,7 @@ const app = document.getElementById('app')
 const PREFS = 'orca-usage-panel.prefs.v1'
 
 const S = {
-  // 时间段不记忆；每次打开都是 null，由 model.js 的 rangeOf 挑一段有用量的，用户点过才固定。day 是 'YYYY-MM-DD'，calMonth 是月历正在看的 'YYYY-MM'，year 是年历正在看的自然年，null 是最近 12 个月
+  // 时间段不记忆；每次打开都是 null，由 model.js 的 rangeOf 挑一段有用量的，用户点过才固定。day 是 'YYYY-MM-DD'，calMonth 是月历正在看的 'YYYY-MM'，year 是年历正在看的自然年，null 是最近一年
   view: 'main', tab: 'overview', unit: 'tok', range: null, day: null, calOpen: false, calMonth: null, year: null,
   offDev: {}, offSrc: {}, srcOpen: false, kind: 'all', sortBy: 'use', sortDir: -1, more: false,
   sync: { syncing: false, machines: [], syncedAt: null }, refreshError: false, historyError: false,

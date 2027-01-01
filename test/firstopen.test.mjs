@@ -122,13 +122,17 @@ test('分享默认给的周期和正在看的一样', async () => {
 const cells = (html) => [...html.matchAll(/class="cell ([^"]*)"(?: data-act="day" data-v="([\d-]+)")?/g)]
 const calendar = (R, S) => view(R, { tab: 'activity', ...S }).match(/<div class="year"[^]*?<div class="stats">[^]*?<\/section>/)[0]
 
-test('年初打开日历：是截止今天的最近 12 个月，标题写清楚，滑到最右边就是今天', () => {
+const years = (html) => [...html.match(/<div class="seg"[^>]*role="group"[^]*?<\/div>/)[0].matchAll(/data-act="year" data-v="(\d*)" aria-pressed="(\w+)" class="(\w*)">([^<]+)</g)].map((m) => [m[1], m[4], m[2] === 'true' && m[3] === 'on'])
+const picked = (html) => years(html).filter((y) => y[2]).map((y) => y[1]).join()
+
+test('年初打开日历：是截止今天的最近一年，滑到最右边就是今天', () => {
   const use = Object.fromEntries(Array.from({ length: 396 }, (_, n) => [n, 1e6]))
   const R = report(use) // 从 2025-12-02 起每天都有
-  for (const [lang, title, used] of [['zh', '最近 12 个月', '365 天'], ['en', 'Last 12 months', '365 days']]) {
+  for (const [lang, title, used] of [['zh', '最近一年', '365 天'], ['en', 'Past year', '365 days']]) {
     useLang(lang)
     const html = view(R, { tab: 'activity' })
-    assert.ok(html.includes(`<h2>${title}</h2>`))
+    assert.deepEqual(years(html), [['', title, true], ['2027', '2027', false], ['2026', '2026', false], ['2025', '2025', false]], '从新到旧')
+    assert.doesNotMatch(html, /[‹›](?! *<\/b>)/, '箭头没有了')
     const cal = calendar(R)
     assert.match(cal, /data-scroll="1"/)
     const days = cells(cal).map((m) => m[2]).filter(Boolean)
@@ -139,26 +143,30 @@ test('年初打开日历：是截止今天的最近 12 个月，标题写清楚�
   useLang('zh')
 })
 
-test('‹ › 照旧切到自然年，数字跟着那一年；从最近 12 个月往回是今年、去年、前年', () => {
+test('切到自然年：选中的是那一年，数字跟着那一年', () => {
   const R = report({ 0: 1e6, 1: 5e6, 2: 1e6, 3: 1e6, 380: 9e6 }) // 2027 有 1 天，2026 有 3 天，2025 有 1 天
-  const go = (html) => [...html.matchAll(/data-act="year" data-v="(\d*)"[^>]*?(disabled)?>/g)].map((m) => (m[2] ? null : m[1]))
-  const at = (year) => { const html = view(R, { tab: 'activity', year }); return [html.match(/<div class="years">.*?<h2>(.*?)<\/h2>/)[1], ...go(html), calendar(R, { year }).match(/<b class="num">(\d+ 天)/)[1], calendar(R, { year }).match(/最多的一天 · ([\d/]+)/)[1]] }
-  assert.deepEqual(at(null), ['最近 12 个月', '2027', null, '4 天', '12/31'])
-  assert.deepEqual(at(2027), ['2027 年', '2026', '', '1 天', '01/01'])
-  assert.deepEqual(at(2026), ['2026 年', '2025', '2027', '3 天', '12/31'])
-  assert.deepEqual(at(2025), ['2025 年', null, '2026', '1 天', '12/17'])
+  const at = (year) => { const cal = calendar(R, { year }); return [picked(view(R, { tab: 'activity', year })), cal.match(/<b class="num">(\d+ 天)/)[1], cal.match(/最多的一天 · ([\d/]+)/)[1]] }
+  assert.deepEqual([null, 2027, 2026, 2025].map(at), [['最近一年', '4 天', '12/31'], ['2027', '1 天', '01/01'], ['2026', '3 天', '12/31'], ['2025', '1 天', '12/17']])
   assert.match(calendar(R), /连续到今天/)
   assert.doesNotMatch(calendar(R, { year: 2025 }), /连续到/, '过去的年份里没有「连续到今天」')
   assert.equal(cells(calendar(R, { year: 2026 })).filter((m) => !m[1].includes('gone')).length, 365)
 })
 
-test('点 › 走过今年就回到最近 12 个月', async () => {
+test('有哪些年份：今年总在；只有一年也列出来；中间没用过的那年不列；点掉来源不影响；看着的那年没了就回到最近一年', () => {
+  const list = (use, S) => years(view(report(use), { tab: 'activity', ...S })).map((y) => y[1]).join()
+  assert.equal(list({ 0: 1e6 }), '最近一年,2027')
+  assert.equal(list({ 5: 1e6 }), '最近一年,2027,2026')
+  assert.equal(list({ 0: 1e6, 380: 1e6 }), '最近一年,2027,2025')
+  assert.equal(list({ 0: 1e6, 5: 1e6 }, { offSrc: { claude: true } }), '最近一年,2027,2026')
+  assert.equal(picked(view(report({ 0: 1e6 }), { tab: 'activity', year: 2025 })), '最近一年')
+})
+
+test('点年份、点某一天、清除、来了新数据：选中的年份都还在', async () => {
   const p = await panel([report({ 0: 1e6, 40: 1e6 })])
   await p.press('tab', 'activity')
-  const title = () => p.html().match(/<div class="years">.*?<h2>(.*?)<\/h2>/)[1]
-  const seen = [title()]
-  for (const v of ['2027', '2026', '2027', '']) { await p.press('year', v); seen.push(title()) }
-  assert.deepEqual(seen, ['最近 12 个月', '2027 年', '2026 年', '2027 年', '最近 12 个月'])
+  const seen = [picked(p.html())]
+  for (const [act, v] of [['year', '2027'], ['year', '2026'], ['day', day(40)], ['clearDay'], ['year', '']]) { await p.press(act, v); await p.changed(); seen.push(picked(p.html())) }
+  assert.deepEqual(seen, ['最近一年', '2027', '2026', '2026', '2026', '最近一年'])
 })
 
 // ---------------------------------------------------------------- 一点用量都没有 ----

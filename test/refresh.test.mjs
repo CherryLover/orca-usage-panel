@@ -119,11 +119,11 @@ function host(report) {
 }
 
 // 把成品面板放进真浏览器跑一段 probe，拿回它的结果
-function browse(t, setup, probe) {
+function browse(t, setup, probe, report = fixture()) {
   const dir = mkdtempSync(join(tmpdir(), 'oup-browser-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const panel = readFileSync(new URL('../panel/index.html', import.meta.url), 'utf8')
-  const page = panel.replace('<script>', () => `<script>(${setup})(${JSON.stringify(fixture())})</script><script>`)
+  const page = panel.replace('<script>', () => `<script>(${setup})(${JSON.stringify(report)})</script><script>`)
     .replace('</body>', () => `<script>${probe}().then(r => document.body.textContent = JSON.stringify(r)).catch(e => document.body.textContent = e.stack)</script></body>`)
   const file = join(dir, 'page.html')
   writeFileSync(file, page)
@@ -193,4 +193,36 @@ function sliderHost(report) {
 test('提醒滑块：拖动中重绘不打断，松手存一次；没存上就回到原来的', needsChrome, (t) => {
   assert.deepEqual(browse(t, sliderHost, 'probeSlider'), { start: '0.40 剩 20% 时通知', held: '0.74 剩 37% 时通知', after: '0.74 剩 37% 时通知', same: true, before: 0,
     landed: '0.74 剩 37% 时通知', saves: ['63', 'off'], back: 'on', said: true })
+})
+
+// 日历：切年份停在该停的地方；点某一天、清除、刷新都不动滚动位置；按钮用键盘按完，光标还在它上面
+function calendarHost(report) {
+  const events = {}, pause = () => new Promise((r) => setTimeout(r, 25))
+  window.orca = { locale: 'en', plugin: { on: (name, fn) => { events[name] = fn }, async request(name) { return name === 'usage.get' ? { report, fresh: true, syncing: false } : { ok: true } } } }
+  window.probeCalendar = async () => {
+    const query = (s) => document.querySelector(s), strip = () => query('.year')
+    const click = async (s) => { const el = query(s); el.focus({ preventScroll: true }); el.click(); await pause(); return el }
+    const on = () => query('[data-act=year][aria-pressed=true]').textContent
+    const atEnd = () => strip().scrollWidth - strip().clientWidth - strip().scrollLeft < 2
+    await pause(); await pause()
+    await click('[data-act=tab][data-v=activity]')
+    const first = [on(), atEnd()]
+    strip().scrollLeft = 120
+    const node = strip(), day = query('.cell[data-act=day]').dataset.v, kept = []
+    const same = () => kept.push(strip() === node && strip().scrollLeft === 120 && on() === first[0])
+    await click(`.cell[data-v="${day}"]`); same()
+    await click('.picked-day [data-act=clearDay]'); same()
+    await events['usage.changed'](); await pause(); same()
+    const button = await click('[data-act=year]:last-child')
+    const old = [on() === button.textContent, document.activeElement === button, button.isConnected, strip() !== node, atEnd()]
+    await click('[data-act=year]')
+    return { first, kept, old, back: [on(), atEnd()], overflow: document.documentElement.scrollWidth > innerWidth }
+  }
+}
+
+test('日历：切年份、点某一天、清除、刷新之后，滚动位置和选中状态都对', needsChrome, (t) => {
+  const now = Date.now(), cells = Array.from({ length: 396 }, (_, n) => [new Date(now - n * 86400000).toISOString().slice(0, 10), 0, 'claude', 'm', 1e6, 0, 0, 0, 0])
+  const summary = { machine: {}, orca: {}, providers: { claude: { status: 'ok' } }, bots: [], sessions: [], projects: [], cells }
+  const report = buildReport({ machines: [{ id: 'local', name: 'local', kind: 'local', status: 'ok', syncedAt: now, summary }], price: () => null, tz: 'UTC', now })
+  assert.deepEqual(browse(t, calendarHost, 'probeCalendar', report), { first: ['Past year', true], kept: [true, true, true], old: [true, true, true, true, true], back: ['Past year', true], overflow: false })
 })

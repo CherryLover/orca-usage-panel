@@ -1,12 +1,12 @@
 // ============================================================================
-//  活动：最近 12 个月的热力图（一屏半年，可以左右滑；‹ › 切到自然年）→ 什么时候在用 → 项目 → 会话与 Bot
+//  活动：最近一年的热力图（一屏半年，可以左右滑；上面一排按钮切到自然年）→ 什么时候在用 → 项目 → 会话与 Bot
 //  日历不跟着选的时间段变；点一天，下面三块只看那天
 // ============================================================================
 import { L } from '../../shared/i18n.js'
 import { dayLabel, dayWeek, esc, fmtTok, fmtUsd, pct } from '../core/format.js'
 import { tip } from '../core/dom.js'
-import { bucketSplit, daily, hourGrid, level, liveSessions, neverUsed, projectRows, recentWeeks, shownMachines, streak, total, yearWeeks } from '../core/model.js'
-import { deviceBar, deviceTips, headRow } from './frame.js'
+import { bucketSplit, daily, hourGrid, level, liveSessions, neverUsed, projectRows, recentWeeks, shownMachines, streak, total, yearsOf, yearWeeks } from '../core/model.js'
+import { deviceBar, deviceTips, headRow, seg } from './frame.js'
 import { emptyPage, spanName } from './overview.js'
 import { sessionList } from './sessions.js'
 
@@ -25,16 +25,8 @@ function dayCell(R, c, P, ctx) {
   return `<button class="cell heat${level(v, ctx.max)}${picked ? ' picked' : inside ? ' inside' : ''}" data-act="day" data-v="${c.day}" tabindex="-1" aria-label="${dayWeek(c.day)} ${v ? fmtTok(v) : L.noUse}" ${tip(dayWeek(c.day), value, rows, picked && P.who === 'day' ? L.clearTip : L.drill)}></button>`
 }
 
-// 从左到右：最早有记录的那年 … 今年、最近 12 个月（默认，year 是 null）。data-v 空着就是回到最近 12 个月
-function yearSwitch(R, year) {
-  const [first, last] = [Number(R.days[0].slice(0, 4)), Number(R.today.slice(0, 4))]
-  const at = year || last + 1
-  const go = (y, label, text) => `<button class="icon small" data-act="year" data-v="${y > last ? '' : y}" aria-label="${label}" ${y < first || y > last + 1 ? 'disabled' : ''}>${text}</button>`
-  return `<div class="years">${go(at - 1, L.prevYear, '‹')}<h2>${year ? L.year(year) : L.recentYear}</h2>${go(at + 1, L.nextYear, '›')}</div>`
-}
-
 function calendarYear(R, S, keys, P) {
-  const { year } = S
+  const years = yearsOf(R), year = years.includes(S.year) ? S.year : null // null 是最近一年
   const weeks = year ? yearWeeks(R, year) : recentWeeks(R)
   const tok = daily(R, keys, 'tok')
   const ms = shownMachines(R, S)
@@ -44,13 +36,13 @@ function calendarYear(R, S, keys, P) {
   const now = weeks.findIndex((w) => w.some((c) => c && c.day === R.today))
   const end = now < 0 ? 1 : Math.min(1, (now + 2) / weeks.length) // 打开时停在今天，左边是前半年
   const right = P.who === 'day' ? `<span class="picked-day num">${L.onlyDay(dayWeek(R.days[P.to]))}<button data-act="clearDay">${L.clearDay}</button></span>` : `<span class="mut">${L.yearHint}</span>`
-  return `<section><div class="row-b wrap">${yearSwitch(R, year)}${right}</div>
+  return `<section><div class="row-b wrap">${seg([['', L.recentYear], ...years.map((y) => [String(y), y])], String(year || ''), 'year', { label: L.calendar })}${right}</div>
     <div class="year" tabindex="0" role="group" aria-label="${L.yearAria(year ? L.year(year) : L.recentYear)}" data-scroll="${end}" data-key="year-${year || 'recent'}">${weeks.map((w) => `<div class="week"><span>${month(w)}</span>${w.map((c) => dayCell(R, c, P, ctx)).join('')}</div>`).join('')}</div>
     <div class="row-b mut"><span>${L.yearFoot(dayLabel(R.days[0]))}</span><span class="legend">${L.less}${[0, 1, 2, 3, 4].map((n) => `<i class="heat${n}"></i>`).join('')}${L.more}</span></div>
     ${stats(R, tok, weeks.flat().filter((c) => c && c.i >= 0).map((c) => c.i), !year)}</section>`
 }
 
-// 只数画出来的那些天；连着用了几天说的是现在，只放在最近 12 个月下面
+// 只数画出来的那些天；连着用了几天说的是现在，只放在最近一年下面
 function stats(R, tok, shown, recent) {
   const run = streak(shown.map((i) => tok[i]))
   const best = shown.reduce((a, i) => (tok[i] > tok[a] ? i : a), shown[0])

@@ -205,7 +205,13 @@ export function liveSessions(R, keys, P) {
 // 一年排成 53～54 列，每列从周一到周日；不在这一段的格子是 null。i 是天序号，没有数据的日子是 -1
 export const yearWeeks = (R, year) => weeksOf(R, Date.UTC(year, 0, 1), Date.UTC(year + 1, 0, 1))
 
-// 截止今天的最近 12 个月：去年的明天到今天
+// 日历能切到哪些自然年，从新到旧：今年，和以前有过用量的年份（不看临时点掉的设备和来源）
+export function yearsOf(R) {
+  const used = R.days.filter((_, i) => Object.values(R.combos).some((c) => c.tok[i] > 0))
+  return [...new Set([...used, R.today].map((d) => Number(d.slice(0, 4))))].sort((a, b) => b - a)
+}
+
+// 截止今天的最近一年：去年的明天到今天
 export function recentWeeks(R) {
   const [y, m, d] = R.today.split('-').map(Number)
   return weeksOf(R, Date.UTC(y - 1, m - 1, d + 1), Date.UTC(y, m - 1, d + 1))

@@ -281,9 +281,7 @@ const zh = {
   moreModels: (n, v) => `另外 ${n} 个模型共 ${v}`,
 
   // ---- 活动 ----
-  year: (y) => `${y} 年`, recentYear: '最近 12 个月',
-  prevYear: '往前',
-  nextYear: '往后',
+  year: (y) => `${y} 年`, recentYear: '最近一年', calendar: '日历看哪一年',
   yearHint: '点一天，下面就只看那天',
   yearAria: (span) => `${span}每天的用量，可以左右滑动`,
   yearFoot: (day) => `左右滑动看更多 · 最早的记录是 ${day}`,
@@ -684,9 +682,7 @@ const en = {
   colorNote: 'Colors show the machine',
   moreModels: (n, v) => `${s(n, 'more model')}, ${v} in total`,
 
-  year: (y) => String(y), recentYear: 'Last 12 months',
-  prevYear: 'Earlier',
-  nextYear: 'Later',
+  year: (y) => String(y), recentYear: 'Past year', calendar: 'Calendar period',
   yearHint: 'Click a day to see only that day',
   yearAria: (span) => `Usage for each day, ${span}, scrolls sideways`,
   yearFoot: (day) => `Scroll for more · records start ${day}`,
