@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Multi-Machine Usage：Orca 用量面板</title>
+<title>Multi-Machine Usage：在 Orca 里看 AI 用量、费用和额度</title>
 <script src="../lang.js?v=28ff6722"></script>
-<meta name="description" content="装在 Orca 侧边栏里的用量面板。Token、按标价估算的费用、Claude 和 Codex 的剩余额度，打开就能看到。">
+<meta name="description" content="在 Orca 侧边栏里看 Claude Code、Codex、OpenCode 等工具的 Token 用量、估算费用和剩余额度。几台电脑合成一个总数，额度快用完会提醒。免费开源。">
 <meta name="theme-color" content="#c9cffb">
 <link rel="canonical" href="https://cherrylover.github.io/orca-usage-panel/zh/">
 <link rel="alternate" hreflang="en" href="https://cherrylover.github.io/orca-usage-panel/">
@@ -19,8 +19,8 @@
 <meta property="og:site_name" content="Multi-Machine Usage">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:locale:alternate" content="en_US">
-<meta property="og:title" content="AI 花了多少，额度还剩多少｜Orca 用量面板">
-<meta property="og:description" content="Token、费用、Claude 和 Codex 的剩余额度，在 Orca 侧边栏里一眼看清。免费开源，网页上就能直接试玩。">
+<meta property="og:title" content="Multi-Machine Usage：在 Orca 里看 AI 用量、费用和额度">
+<meta property="og:description" content="在 Orca 侧边栏里看 Claude Code、Codex、OpenCode 等工具的 Token 用量、估算费用和剩余额度。几台电脑合成一个总数，额度快用完会提醒。免费开源。">
 <meta property="og:url" content="https://cherrylover.github.io/orca-usage-panel/zh/">
 <meta property="og:image" content="https://cherrylover.github.io/orca-usage-panel/img/preview-2.zh.png">
 <meta property="og:image:type" content="image/png">
@@ -28,12 +28,12 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="大字「AI 花了多少，额度还剩多少」，下面是一圈按小时画的用量柱，中间写着今天 $39.98（示意数据）">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Multi-Machine Usage">
-<meta name="twitter:description" content="Token、费用、Claude 和 Codex 的剩余额度，在 Orca 侧边栏里一眼看清。免费开源，网页上就能直接试玩。">
+<meta name="twitter:title" content="Multi-Machine Usage：在 Orca 里看 AI 用量、费用和额度">
+<meta name="twitter:description" content="在 Orca 侧边栏里看 Claude Code、Codex、OpenCode 等工具的 Token 用量、估算费用和剩余额度。几台电脑合成一个总数，额度快用完会提醒。免费开源。">
 <meta name="twitter:image" content="https://cherrylover.github.io/orca-usage-panel/img/preview-2.zh.png">
 <meta name="twitter:image:alt" content="大字「AI 花了多少，额度还剩多少」，下面是一圈按小时画的用量柱，中间写着今天 $39.98（示意数据）">
-<meta itemprop="name" content="AI 花了多少，额度还剩多少｜Orca 用量面板">
-<meta itemprop="description" content="Token、费用、Claude 和 Codex 的剩余额度，在 Orca 侧边栏里一眼看清。免费开源，网页上就能直接试玩。">
+<meta itemprop="name" content="Multi-Machine Usage：在 Orca 里看 AI 用量、费用和额度">
+<meta itemprop="description" content="在 Orca 侧边栏里看 Claude Code、Codex、OpenCode 等工具的 Token 用量、估算费用和剩余额度。几台电脑合成一个总数，额度快用完会提醒。免费开源。">
 <meta itemprop="image" content="https://cherrylover.github.io/orca-usage-panel/img/preview-square-2.zh.png">
 <link rel="preload" href="../fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../styles.css?v=03d7239a">
@@ -55,9 +55,9 @@
 
 <section class="demo" id="demo">
 <div class="wrap demo-in">
-<div class="copy"><h2>别看截图，<wbr>直接点</h2><p>这是插件 0.4.4 真正的面板，装的是示意数据。页签、日期、日历都能点，图上能看到每一格的数字。</p><p class="ask-title">不知道点哪里，从这几个问题开始：</p>
+<div class="copy"><h2>别看截图，<wbr>直接点</h2><p>这是插件 0.4.5 真正的面板，装的是示意数据。页签、日期、日历都能点，图上能看到每一格的数字。</p><p class="ask-title">不知道点哪里，从这几个问题开始：</p>
 <div class="asks"><button type="button" data-ask="0">今天的钱花在哪了？</button><button type="button" data-ask="1">哪个项目用得最多？</button><button type="button" data-ask="2">额度撑得到重置吗？</button><button type="button" data-ask="3">11 月 19 日那天忙什么？</button><button type="button" data-ask="4">做一张分享图</button></div></div>
-<div class="screen" id="screen" data-src="../demo/panel.zh.html?v=daa67fe0" data-title="可以操作的用量面板，数据是示意的"><img src="../img/ov.zh.webp" width="1320" height="1338" alt="用量面板的概览页" loading="lazy"><span class="opening">正在打开面板…</span></div>
+<div class="screen" id="screen" data-src="../demo/panel.zh.html?v=1468b6e5" data-title="可以操作的用量面板，数据是示意的"><img src="../img/ov.zh.webp" width="1320" height="1338" alt="用量面板的概览页" loading="lazy"><span class="opening">正在打开面板…</span></div>
 </div>
 </section>
 
@@ -99,7 +99,7 @@
 <section class="private"><div class="wrap private-in"><h2>记录留在<br>你的电脑上</h2><dl><div><dt>不改你的记录</dt><dd>各个工具的会话记录只读不改。统计结果存在插件自己的存储里，不会发给第三方。</dd></div><div><dt>自己只联网做两件事</dt><dd>每天拉一次公开的模型价格，每 6 小时到 GitHub 看一次有没有新版本。请求里没有你的用量、设备和账号信息。</dd></div><div><dt>代码全部公开</dt><dd>README 里列出了读写的每个位置，MIT 许可证。</dd></div></dl></div></section>
 
 <section class="more"><div class="wrap more-in"><div><h2 class="mid">常见问题</h2><details open><summary><span>这是我的账单吗？</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><p>不是。费用按各家公开的 API 标价估算。如果你用的是包月订阅，它表示这些用量按标价大约值多少钱。</p></details><details><summary><span>只有一台电脑，有必要装吗？</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><p>有。费用、额度、活动日历和分享图在一台电脑上都能用。</p></details><details><summary><span>安装时 Orca 为什么说它有完整权限？</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><p>插件要读各个工具存在你电脑上的记录，所以会运行自己的 Node 代码，Orca 对这类插件都会这样提示。</p></details><details><summary><span>Windows 和 Linux 能用吗？</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><p>macOS 是日常在用的。Windows 和 Linux（Ubuntu 24.04）用示意数据测过读取、复制和保存图片，远程设备和真实额度还没实机测过。遇到问题欢迎提 issue。</p></details><details><summary><span>能看到哪些额度？</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><p>Orca 能读到的都会显示，比如 Claude 和 Codex。没有额度的来源会写明原因。</p></details></div>
-<div><h2 class="mid">最近更新</h2><ul class="vers"><li><b>0.4.4</b><span>1 月 1 日</span><p>一个读不了的会话文件，不再拖垮整台电脑的统计。今天还没用时，打开先看近 7 天。日历换成按钮，能看最近一年，也能看有记录的每一年。0.4.1 以后还有：移除的设备保留历史，能显示预付余额，接着聊的 Codex 会话不再重复算。</p></li><li><b>0.4.1</b><span>12 月 29 日</span><p>「相当于什么」可以自己选、自己加，累计够买的会一件件点亮。分享图带上它的图，费用和等价物各有开关。同一台机器配对了两次，也只算一遍。</p></li><li><b>0.4.0</b><span>12 月 26 日</span><p>额度快用完时发系统通知，比例自己定。新增 Grok Build、Hermes、Gemini CLI。费用换成真实商品来比，Linux 能正常用了。</p></li></ul><a class="link" href="https://github.com/CherryLover/orca-usage-panel/releases">全部版本</a>
+<div><h2 class="mid">最近更新</h2><ul class="vers"><li><b>0.4.5</b><span>1 月 1 日</span><p>写硬盘少了很多：用示意数据模拟连续用 8 小时，从约 2.9 GB 降到约 180 MB，数字更新得和以前一样快。还没存的，正常退出 Orca 时会补存；突然被关掉的，下次打开从记录里补回来。</p></li><li><b>0.4.4</b><span>1 月 1 日</span><p>一个读不了的会话文件，不再拖垮整台电脑的统计。今天还没用时，打开先看近 7 天。日历换成按钮，能看最近一年，也能看有记录的每一年。0.4.1 以后还有：移除的设备保留历史，能显示预付余额，接着聊的 Codex 会话不再重复算。</p></li><li><b>0.4.1</b><span>12 月 29 日</span><p>「相当于什么」可以自己选、自己加，累计够买的会一件件点亮。分享图带上它的图，费用和等价物各有开关。同一台机器配对了两次，也只算一遍。</p></li></ul><a class="link" href="https://github.com/CherryLover/orca-usage-panel/releases">全部版本</a>
 <h3 class="thanks-h">有他们帮忙</h3><ul class="thanks"><li><a href="https://github.com/Hansen1018">Hansen1018</a><span>OpenCode 支持，补上几个模型的价格</span></li><li><a href="https://github.com/DeronQi">DeronQi</a><span>Windows 支持、远程设备同步</span></li><li><a href="https://github.com/ningzimu">ningzimu</a><span>额度页的剩余 / 已用切换，刷新时不再闪</span></li></ul></div></div></section>
 
 <section class="closing" id="install"><div class="wrap"><h2>三步装好，<wbr>看看今天花了多少</h2>

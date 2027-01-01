@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Multi-Machine Usage: a usage panel for Orca</title>
+<title>Multi-Machine Usage: token usage, cost and limits in Orca</title>
 <script src="lang.js?v=28ff6722" data-zh="zh/"></script>
-<meta name="description" content="A usage panel for the Orca sidebar. Tokens, estimated cost at list prices, and what’s left of your Claude and Codex limits, as soon as you open it.">
+<meta name="description" content="Token usage, estimated cost and usage limits for Claude Code, Codex, OpenCode and more, in the Orca sidebar. One total for all your computers, with quota alerts. Free and open source.">
 <meta name="theme-color" content="#c9cffb">
 <link rel="canonical" href="https://cherrylover.github.io/orca-usage-panel/">
 <link rel="alternate" hreflang="en" href="https://cherrylover.github.io/orca-usage-panel/">
@@ -19,8 +19,8 @@
 <meta property="og:site_name" content="Multi-Machine Usage">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="zh_CN">
-<meta property="og:title" content="Know what your AI costs, and what’s left">
-<meta property="og:description" content="Tokens, estimated cost and what’s left of your Claude and Codex limits, in the Orca sidebar. Free and open source. Try the real panel in your browser.">
+<meta property="og:title" content="Multi-Machine Usage: token usage, cost and limits in Orca">
+<meta property="og:description" content="Token usage, estimated cost and usage limits for Claude Code, Codex, OpenCode and more, in the Orca sidebar. One total for all your computers, with quota alerts. Free and open source.">
 <meta property="og:url" content="https://cherrylover.github.io/orca-usage-panel/">
 <meta property="og:image" content="https://cherrylover.github.io/orca-usage-panel/img/preview-2.en.png">
 <meta property="og:image:type" content="image/png">
@@ -28,12 +28,12 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="“Know what your AI costs” above a fan of hourly usage bars with $39.98 today in the middle (sample data)">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Multi-Machine Usage">
-<meta name="twitter:description" content="Tokens, estimated cost and what’s left of your Claude and Codex limits, in the Orca sidebar. Free and open source. Try the real panel in your browser.">
+<meta name="twitter:title" content="Multi-Machine Usage: token usage, cost and limits in Orca">
+<meta name="twitter:description" content="Token usage, estimated cost and usage limits for Claude Code, Codex, OpenCode and more, in the Orca sidebar. One total for all your computers, with quota alerts. Free and open source.">
 <meta name="twitter:image" content="https://cherrylover.github.io/orca-usage-panel/img/preview-2.en.png">
 <meta name="twitter:image:alt" content="“Know what your AI costs” above a fan of hourly usage bars with $39.98 today in the middle (sample data)">
-<meta itemprop="name" content="Know what your AI costs, and what’s left">
-<meta itemprop="description" content="Tokens, estimated cost and what’s left of your Claude and Codex limits, in the Orca sidebar. Free and open source. Try the real panel in your browser.">
+<meta itemprop="name" content="Multi-Machine Usage: token usage, cost and limits in Orca">
+<meta itemprop="description" content="Token usage, estimated cost and usage limits for Claude Code, Codex, OpenCode and more, in the Orca sidebar. One total for all your computers, with quota alerts. Free and open source.">
 <meta itemprop="image" content="https://cherrylover.github.io/orca-usage-panel/img/preview-square-2.en.png">
 <link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css?v=03d7239a">
@@ -55,9 +55,9 @@
 
 <section class="demo" id="demo">
 <div class="wrap demo-in">
-<div class="copy"><h2>Skip the screenshots. Try it.</h2><p>This is the plugin’s real panel, version 0.4.4, filled with sample data. Tabs, dates and the calendar all work, and every chart shows its numbers.</p><p class="ask-title">Not sure where to start? Ask it one of these:</p>
+<div class="copy"><h2>Skip the screenshots. Try it.</h2><p>This is the plugin’s real panel, version 0.4.5, filled with sample data. Tabs, dates and the calendar all work, and every chart shows its numbers.</p><p class="ask-title">Not sure where to start? Ask it one of these:</p>
 <div class="asks"><button type="button" data-ask="0">Where did today’s money go?</button><button type="button" data-ask="1">Which project used the most?</button><button type="button" data-ask="2">Will my limit last until the reset?</button><button type="button" data-ask="3">What happened on Nov 19?</button><button type="button" data-ask="4">Make a picture to share</button></div></div>
-<div class="screen" id="screen" data-src="demo/panel.en.html?v=aa0d4184" data-title="A working usage panel with sample data"><img src="img/ov.en.webp" width="1320" height="1338" alt="The panel’s Overview tab" loading="lazy"><span class="opening">Opening the panel…</span></div>
+<div class="screen" id="screen" data-src="demo/panel.en.html?v=3b67f036" data-title="A working usage panel with sample data"><img src="img/ov.en.webp" width="1320" height="1338" alt="The panel’s Overview tab" loading="lazy"><span class="opening">Opening the panel…</span></div>
 </div>
 </section>
 
@@ -99,7 +99,7 @@
 <section class="private"><div class="wrap private-in"><h2>Your records stay on your computer</h2><dl><div><dt>Read, never changed</dt><dd>Session records are only read. The totals live in the plugin’s own storage and aren’t sent to third parties.</dd></div><div><dt>Two reasons to go online</dt><dd>It fetches public model prices once a day and checks GitHub for a new version every 6 hours. Neither request carries your usage, machines or accounts.</dd></div><div><dt>All the code is public</dt><dd>The README lists every place it reads and writes. MIT license.</dd></div></dl></div></section>
 
 <section class="more"><div class="wrap more-in"><div><h2 class="mid">Questions</h2><details open><summary><span>Is this my bill?</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><p>No. Costs are estimated from public API list prices. On a subscription, it shows roughly what the same usage would be worth at those prices.</p></details><details><summary><span>Is it worth it with one computer?</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><p>Yes. Cost, limits, the activity calendar and the share pictures all work on a single computer.</p></details><details><summary><span>Why does Orca say it has full access?</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><p>The plugin reads records that each tool keeps on your computer, so it runs its own Node code. Orca says this about every plugin of that kind.</p></details><details><summary><span>Does it work on Windows and Linux?</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><p>macOS is in daily use. On Windows and Linux (Ubuntu 24.04), reading, copying and saving pictures were tested with sample data. Remote machines and real limits haven’t been tried there. Issues are welcome.</p></details><details><summary><span>Which limits can it show?</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><p>Whatever Orca can read, such as Claude and Codex. A provider without limits says why.</p></details></div>
-<div><h2 class="mid">What’s new</h2><ul class="vers"><li><b>0.4.4</b><span>Jan 1</span><p>One session file that can’t be read no longer stops the rest from counting. With no usage yet today, it opens on the last 7 days. The calendar has buttons for the past year and each year with records. Since 0.4.1, machines you remove keep their history, prepaid balances show up, and continued Codex sessions aren’t counted twice.</p></li><li><b>0.4.1</b><span>Dec 29</span><p>Choose what your cost is compared with, or add your own; things light up as your all-time use reaches them. The share picture shows it too, with separate switches for cost and equivalent. A machine paired twice is counted once.</p></li><li><b>0.4.0</b><span>Dec 26</span><p>A notification when a limit runs low, at the point you choose. Grok Build, Hermes and Gemini CLI are counted. Costs are compared with real products, and Linux works properly.</p></li></ul><a class="link" href="https://github.com/CherryLover/orca-usage-panel/releases">All releases</a>
+<div><h2 class="mid">What’s new</h2><ul class="vers"><li><b>0.4.5</b><span>Jan 1</span><p>Writes far less to your disk: about 180 MB instead of 2.9 GB over a simulated 8 hours of steady use, with sample data. The numbers update as fast as before. Anything not saved yet is saved when you quit Orca; if it’s closed suddenly, the plugin reads it from your records again next time.</p></li><li><b>0.4.4</b><span>Jan 1</span><p>One session file that can’t be read no longer stops the rest from counting. With no usage yet today, it opens on the last 7 days. The calendar has buttons for the past year and each year with records. Since 0.4.1, machines you remove keep their history, prepaid balances show up, and continued Codex sessions aren’t counted twice.</p></li><li><b>0.4.1</b><span>Dec 29</span><p>Choose what your cost is compared with, or add your own; things light up as your all-time use reaches them. The share picture shows it too, with separate switches for cost and equivalent. A machine paired twice is counted once.</p></li></ul><a class="link" href="https://github.com/CherryLover/orca-usage-panel/releases">All releases</a>
 <h3 class="thanks-h">With help from</h3><ul class="thanks"><li><a href="https://github.com/Hansen1018">Hansen1018</a><span>OpenCode support and missing model prices</span></li><li><a href="https://github.com/DeronQi">DeronQi</a><span>Windows support and remote sync</span></li><li><a href="https://github.com/ningzimu">ningzimu</a><span>The remaining / used switch, and refreshes without flicker</span></li></ul></div></div></section>
 
 <section class="closing" id="install"><div class="wrap"><h2>Three steps, then see what today cost</h2>
