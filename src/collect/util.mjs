@@ -86,15 +86,24 @@ export function stat(path) {
   try { const s = statSync(path); return { size: s.size, mtime: Math.floor(s.mtimeMs) } } catch { return null }
 }
 
-// ---- 从 offset 读到最后一个换行；返回完整的行和新的 offset（半行留到下次） ----
-export function readNewLines(path, offset, size) {
-  if (size <= offset) return { lines: [], offset }
-  const buf = Buffer.alloc(size - offset)
+// ---- 从 offset 起一块一块读，每次交出其中完整的行和新的 offset（半行留到下一块，最后剩下的留到下次） ----
+//  不一次读完：几百 MB 的文件转成一个字符串会超过 Node 的上限。只在换行处切开再转文字，所以多字节的字不会被切坏
+const CHUNK = 16 * 1024 * 1024
+export function* readNewLines(path, offset, size, chunk = CHUNK) {
   const fd = openSync(path, 'r')
-  try { readSync(fd, buf, 0, buf.length, offset) } finally { closeSync(fd) }
-  const end = buf.lastIndexOf(10)
-  if (end < 0) return { lines: [], offset }
-  return { lines: buf.subarray(0, end).toString('utf8').split('\n'), offset: offset + end + 1 }
+  try {
+    let half = []
+    for (let at = offset, n; at < size; at += n) {
+      const buf = Buffer.allocUnsafe(Math.min(chunk, size - at))
+      n = readSync(fd, buf, 0, buf.length, at)
+      if (!n) return // 读的时候被截短了
+      const got = buf.subarray(0, n), end = got.lastIndexOf(10)
+      if (end < 0) { half.push(got); continue }
+      const whole = Buffer.concat([...half, got.subarray(0, end)])
+      half = [got.subarray(end + 1)]
+      yield { lines: whole.toString('utf8').split('\n'), offset: at + end + 1 }
+    }
+  } finally { closeSync(fd) }
 }
 
 export function json(line) {

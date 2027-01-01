@@ -109,7 +109,7 @@ Every machine is read the same way:
 
 1. **Ask Orca first**: which providers and models it has used there, what the sessions are called, and where the account folders are.
 2. **Then read each provider's own records** in those folders. Supported today: Claude Code, Codex, Pi, Antigravity, DeepSeek Harness, OpenCode (including models such as MiniMax used through it), Grok Build, Hermes and Gemini CLI. Other tools that left sessions on the machine are named in the panel as not counted yet.
-3. **Never show unreadable as zero**: a provider Orca has used but the plugin can't read yet is marked in settings.
+3. **Never show unreadable as zero**: a provider Orca has used but the plugin can't read yet is marked in settings. If one session file can't be read (no permission, a broken link, damaged content), only that file is affected: the rest still counts, the foot of the panel says how many are missing, and a later refresh picks it up once it can be read.
 
 Providers and models are not hard-coded; the lists follow whatever your Orca uses.
 

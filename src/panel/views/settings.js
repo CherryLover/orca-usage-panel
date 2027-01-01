@@ -37,7 +37,7 @@ export function deviceSettings(R, S) {
         <input type="checkbox" data-act="include" data-v="m:${esc(m.id)}" ${m.included ? 'checked' : ''} aria-label="${L.include(esc(m.name))}"></div>`
     }
     const x = live.get(m.id) || m, twin = m.included && m.twin && names.get(m.twin)
-    const state = twin ? L.twinShort : !m.included ? (m.local ? L.notCounted : L.off) : x.status === 'syncing' ? L.reading : x.status === 'error' ? L.connectFailed : x.status === 'no-workspace' ? L.noWorkspaceShort : x.syncedAt ? L.syncedShort(hm(x.syncedAt)) : L.notRead
+    const state = twin ? L.twinShort : !m.included ? (m.local ? L.notCounted : L.off) : x.status === 'syncing' ? L.reading : x.status === 'error' ? (m.local ? L.readFailed : L.connectFailed) : x.status === 'no-workspace' ? L.noWorkspaceShort : x.syncedAt ? L.syncedShort(hm(x.syncedAt)) : L.notRead
     const warn = m.included && !twin && (x.status === 'error' || x.status === 'no-workspace')
     return `<label class="setrow"><i style="background:${m.included ? m.color : 'var(--off)'}"></i>
       <span class="grow"><span>${esc(m.name)}</span><em>${m.local ? L.thisMachine : m.wsl ? L.wsl : L.remote}${twin ? ` · ${L.twinOf(esc(twin))}` : m.included && x.error && x.status === 'error' ? ' · ' + errorText(x.error) : ''}</em></span>

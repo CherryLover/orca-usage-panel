@@ -8,7 +8,7 @@
 //
 //  同一份代码：Orca 主机上由插件 worker 直接 import；远程机器上被打包成脚本经终端运行
 // ============================================================================
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { homedir, hostname } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { totalOf } from '../shared/cost.js'
@@ -21,6 +21,7 @@ import { zstdLines } from './zstd.mjs'
 
 const CACHE_VERSION = 1
 const MIN_SESSION_TOKENS = 1000
+const MAX_TIME = 8.64e15 // 日期能表示的最晚一刻，再大就排不进哪一天
 const memCache = new Map()
 const stampOf = (file) => { const s = stat(file); return s ? `${s.size}:${s.mtime}` : '' }
 
@@ -42,7 +43,7 @@ export async function collect({ home = homedir(), tz = 'UTC', cacheFile = defaul
     if (!files.length && !used.has(id)) continue
     providers[id] = { status: files.length ? 'ok' : 'no-data', files: files.length, orcaSessions: count(orca.records, id) }
     const read = []
-    for (const f of files) read.push(await readFile(reader, f, cache))
+    for (const f of files) { const one = await readFile(reader, f, cache); if (one) read.push(one) }
     units.push(...read)
     providers[id].lost = lostOf(read)
   }
@@ -67,29 +68,40 @@ function rootsFor(reader, home, orca) {
 }
 
 // ---- 单个文件：没变就用缓存；追加写的 jsonl 只读新增部分 ----
+//  任何错都只影响这一个文件：沿用上次读到的（没有就当空的），记下原因报给面板。
+//  缓存里仍是上次的大小和偏移，所以下次还会从原来的位置再试。列出来以后被删掉的返回 null，不算少了
 async function readFile(reader, path, cache) {
-  const s = stat(path)
   const old = cache.files[path]
-  const wal = reader.stamp ? reader.stamp(path) : undefined
-  if (old && s && old.size === s.size && old.mtime === s.mtime && old.wal === wal) return { provider: reader.id, path, ...old, hit: true }
+  const unit = { provider: reader.id, path }
   try {
-    if (reader.mode === 'file') return { provider: reader.id, path, size: s.size, mtime: s.mtime, wal, st: await reader.read(path, s ? s.mtime : Date.now()), hit: false }
-    if (path.endsWith('.zst')) return { provider: reader.id, path, size: s.size, mtime: s.mtime, wal, st: await readPacked(reader, path), hit: false }
-    const resume = old && s && s.size > old.size && old.wal === wal
-    const st = resume ? old.st : blank()
-    const { lines, offset } = (reader.readNew || readNewLines)(path, resume ? old.offset : 0, s ? s.size : 0)
-    reader.parse(lines, st)
-    return { provider: reader.id, path, size: s.size, mtime: s.mtime, wal, offset, st, hit: false }
+    const s = statSync(path), now = { size: s.size, mtime: Math.floor(s.mtimeMs), wal: reader.stamp ? reader.stamp(path) : undefined }
+    if (old && old.size === now.size && old.mtime === now.mtime && old.wal === now.wal) return { ...unit, ...old, hit: true }
+    return { ...unit, ...now, ...await readAs(reader, path, now, old), hit: false }
   } catch (e) {
-    // 读不了的：这一份不算，也不进缓存（下次再试），数量报给面板；别的错照旧往外抛。
-    // 数据库以前读到过的，先用上次的；缓存里仍是上次的大小和时间，所以下次还会再试
-    if (!LOST.includes(e.code)) throw e
-    const last = reader.mode === 'file' && old ? old : { st: blank() }
-    return { provider: reader.id, path, ...last, lost: e.code, keep: last === old, hit: last === old }
+    if (gone(path)) return null
+    return { ...unit, ...(old || { st: blank() }), lost: LOST.includes(e.code) ? e.code : 'unreadable', keep: !!old, hit: !!old }
   }
 }
 
-const LOST = ['no-zstd', 'bad-zstd', 'no-sqlite', 'bad-db']
+async function readAs(reader, path, { size, mtime, wal }, old) {
+  if (reader.mode === 'file') return { st: await reader.read(path, mtime) }
+  if (path.endsWith('.zst')) return { st: await readPacked(reader, path) }
+  const resume = old && size > old.size && old.wal === wal
+  const st = resume ? structuredClone(old.st) : blank() // 读到一半出错时，缓存里的那份不能已经被改过
+  let offset = resume ? old.offset : 0
+  for (const part of (reader.readNew || readNewLines)(path, offset, size)) {
+    reader.parse(part.lines, st)
+    offset = part.offset
+  }
+  return { offset, st }
+}
+
+// 链接还在、指向的文件没了，不算被删：那份记录是真的读不到
+function gone(path) {
+  try { lstatSync(path); return false } catch (e) { return e.code === 'ENOENT' }
+}
+
+const LOST = ['no-zstd', 'bad-zstd', 'no-sqlite', 'bad-db'] // 面板说得出办法的；别的（没权限、失效的链接、解析出错）一律是 unreadable
 const blank = () => ({ sid: null, proj: null, title: null, entries: [] })
 
 // 压缩过的不会再追加，每次变了就整个重读
@@ -100,8 +112,8 @@ async function readPacked(reader, path) {
 }
 
 function lostOf(units) {
-  const lost = units.filter((u) => u.lost)
-  return lost.length ? { n: lost.length, why: lost[0].lost } : null
+  const why = units.filter((u) => u.lost).map((u) => u.lost)
+  return why.length ? { n: why.length, why: new Set(why).size === 1 ? why[0] : 'unreadable' } : null // 原因不止一种就只说读不出来
 }
 
 function loadCache(file) {
@@ -156,7 +168,7 @@ function summarize({ orca, providers, units, tz }) {
     const s = session(bySid, u, sid)
     for (const e of u.st.entries) {
       if (e[0]) { if (seen.has(e[0])) continue; seen.add(e[0]) }
-      if (!(e[1] > 0)) continue
+      if (!(e[1] > 0 && e[1] <= MAX_TIME)) continue
       const v = (e[0] ? best.get(e[0]) : e).slice(3, 8)
       const total = totalOf(v)
       if (!total) continue
@@ -231,7 +243,7 @@ function session(map, u, sid) {
   // 标题、项目优先取主记录（读取器说了算，没说就看文件名是不是会话 id），子代理的第一句话不算
   const main = u.st.main ?? basename(u.path).startsWith(sid)
   if (u.st.title && (main || !s.title)) s.title = u.st.title
-  if (u.st.proj && (main || !s.proj)) s.proj = basename(u.st.proj)
+  if (typeof u.st.proj === 'string' && u.st.proj && (main || !s.proj)) s.proj = basename(u.st.proj)
   return s
 }
 

@@ -12,6 +12,9 @@ Orca 插件：把本机和用户开启的远程设备的 Token 用量合进右�
 **远程设备和本机 WSL 默认关闭。** 只有 storage 的 `remotes` 里明确开启过的设备，才会开终端、写文件、运行采集脚本。
 旧版本留下的数据、新配对的环境都不算同意（`test/consent.test.mjs` 守着这条）。动到读写路径时同步改 README 的「读写哪些文件」。
 
+**一个坏文件只丢它自己。** 没权限、失效的链接、解析器抛错、超大文件，都只影响那一个：`main.mjs` 的 `readFile` 接住，沿用上次读到的，缓存里的大小和偏移不动，下次从原来的位置再试。
+算进「少了几个」（`lost`，同一工具原因不止一种时只说读不出来）；列出来以后被删的直接跳过，不算。读取器读不了就抛错，别返回空的当 0。文件分块读，只在换行处切（`test/badfiles.test.mjs` 守着）。
+
 **历史只增不减。** 原始记录会被各家工具清掉，所以每次采完把「天 × provider」并进 storage 的 `history.<设备>.<月>`。
 合并时整组比总量、留大的那组，不逐格取最大（换时区时同一批 Token 会落到别的小时，逐格取会算两遍）。
 读不出来的月份不写，免得拿半份盖掉完整的（`test/history.test.mjs` 守着）。
@@ -86,7 +89,7 @@ src/collect/            在每台机器上跑；只用 Node 内置模块
   orca-db.mjs           Orca 数据目录：会话记录（provider/模型/会话名/账号目录/原生 id）、模型目录、Bot 链
   cli.mjs               远程入口：run / page，带 nonce 的分页标记
   zstd.mjs              解压 .zst / .zstd：Node 自带的 → 系统 zstd 命令 → 都没有就报 no-zstd
-  util.mjs              SQLite 拷贝只读（withDb 读不了当没有；withSnapshot 读不了会报 bad-db）、递归列文件、增量读行
+  util.mjs              SQLite 拷贝只读（withDb 读不了当没有；withSnapshot 读不了会报 bad-db）、递归列文件、分块增量读行
   readers/              一个 provider 一个文件，index.mjs 登记（key = Orca provider id）
 src/shared/i18n.js      中英文案、语言判断；面板和 worker（状态栏）共用
 src/shared/goods.js     等价物的商品（带编号）、售价、汇率；用户设置的校验、清单合并；发版前按「等价物」一节复查
@@ -119,7 +122,7 @@ src/panel/              构建时按 build.mjs 里的顺序拼成一个脚本，
                         滑块那一块带 `data-own`，重绘时 dom 不碰它，位置和文字只由 slider.js 改；新值经 sync() 交给它，正拖着就等松手
   views/                页签和设置：frame 外壳与小件、filters 筛选区、goods 等价物（概览入口、消息、整页）、overview、activity、sessions、quota、alerts 额度显示和提醒、settings、main 组装
   share/                shapes 画图小件、goods + rides + generic 等价物插画（日常物件 / 车船飞机 / 自己加东西用的通用图标）、care 5 张关怀、card 分享图 SVG、dialog 弹层、挑哪句文案、文案长度、deliver 送出去
-test/                   units（解析、分页、费用）+ readers（dsh、Claude 去重、漏统计提示、DeepSeek 价格）+ opencode（新旧表、-wal、分叉、读取失败）+ grok（分叉、子代理、xAI 价格）+ hermes（新旧库、差额、算在哪天）+ gemini（新旧文件、重写的消息）+ history（历史）+ quota（额度白名单）+ alerts（额度提醒、状态栏提示、点击打开面板）+ clipboard（剪贴板）+ limits（存储 / 应答 / 分页上限）
+test/                   units（解析、分页、费用）+ badfiles（坏文件只丢自己、分块读、超过 512 MB）+ readers（dsh、Claude 去重、漏统计提示、DeepSeek 价格）+ opencode（新旧表、-wal、分叉、读取失败）+ grok（分叉、子代理、xAI 价格）+ hermes（新旧库、差额、算在哪天）+ gemini（新旧文件、重写的消息）+ history（历史）+ quota（额度白名单）+ alerts（额度提醒、状态栏提示、点击打开面板）+ clipboard（剪贴板）+ limits（存储 / 应答 / 分页上限）
                         + views（结论、关怀、年历、额度页、分享）+ panel（运行面板成品、模拟点击）+ i18n（中英文案一致、不漏翻）
                         + startup（启动时的读取状态、反馈链接）+ slider（进位、换算、连着存、拖动中来新值）+ refresh（真浏览器里刷新不闪、不位移，拖动中重绘不打断，要 CHROME_BIN，没设就跳过）+ channel（Windows 远程通道）+ limits（应答的对象数）+ badges（等价物和勋章）+ twins（同一台机器的两个编号，和不该合并的反例）+ updates（新版本提醒、GitHub 入口）+ consent（远程默认关闭）+ build（提交的产物和源码一致）+ e2e（假宿主，真采集，真 sh 通道）
 .gstack/pregate.json     提交前检查：src/panel 挪走的旧文件由哪些测试接着守

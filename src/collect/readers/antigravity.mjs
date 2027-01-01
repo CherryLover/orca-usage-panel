@@ -112,11 +112,11 @@ export default {
   stamp: (path) => `${READER_VERSION}|${walStamp(path)}|${readExecutorSetting(path) || ''}`,
   async read(path, mtime) {
     const rows = await withDb(path, (db) => ({
-      gens: db.prepare('select data from gen_metadata order by idx').all(),
+      gens: db.prepare("select 1 from sqlite_master where name = 'gen_metadata'").get() ? db.prepare('select data from gen_metadata order by idx').all() : [], // 刚建好、还没生成过的库没有这张表
       steps: safe(() => db.prepare('select metadata from steps order by idx').all(), [])
     }))
+    if (!rows) throw Object.assign(new Error('bad-db'), { code: 'bad-db' }) // 读不了不能当成 0
     const st = { sid: basename(path, '.db'), proj: null, title: null, entries: [] }
-    if (!rows) return st
     const times = rows.steps.map((s) => seconds(s.metadata)).filter(Boolean).sort((a, b) => a - b)
     let execSetting
     const fallback = () => (execSetting === undefined ? (execSetting = readExecutorSetting(path)) : execSetting)

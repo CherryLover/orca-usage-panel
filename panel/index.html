@@ -664,6 +664,7 @@ const zh = {
   allTime: '全部时间',
   titleAll: (day) => `全部时间 · ${day} 起`,
   stale: '连不上，显示上次数据',
+  staleLocal: '这次没读到，显示上次数据',
 
   busiest: (a, b, pct) => `最忙时段 ${a}:00–${b}:00，占 ${pct}%`,
   less: '少',
@@ -699,6 +700,7 @@ const zh = {
   notCounted: '不计入',
   off: '未开启',
   connectFailed: '连接失败',
+  readFailed: '读取失败',
   noWorkspaceShort: '没有工作区，读不了',
   syncedShort: (time) => `${time} 已同步`,
   notRead: '未读取',
@@ -712,6 +714,7 @@ const zh = {
   unreadTip: '这台设备上有它们的会话记录，插件还不会读，所以上面的数字不含它们',
   lostNoTool: (name, n) => `${name} 有 ${n} 个压缩过的会话没算进来：这台设备缺少解压工具，装上 zstd 后刷新就能读`,
   lostBroken: (name, n) => `${name} 有 ${n} 个压缩过的会话读不出来，没算进来`,
+  lostFile: (name, n) => `${name} 有 ${n} 个会话文件读不出来，里面新的用量没算进来`,
   lostNoSqlite: (name) => `${name} 没算进来：这台设备的 Node 太旧，读不了它的数据库（需要 22.13 以上）`,
   lostDb: (name, n) => `${name} 有 ${n} 个数据库这次没读出来，先显示以前读到的，下次刷新再试`,
   githubTip: '在浏览器里打开 GitHub 仓库',
@@ -1066,6 +1069,7 @@ const en = {
   allTime: 'All time',
   titleAll: (day) => `All time · since ${day}`,
   stale: 'can’t connect, showing last data',
+  staleLocal: 'couldn’t read, showing last data',
 
   busiest: (a, b, pct) => `Busiest ${a}:00–${b}:00 (${pct}%)`,
   less: 'Less',
@@ -1099,6 +1103,7 @@ const en = {
   notCounted: 'Not counted',
   off: 'Off',
   connectFailed: 'Can’t connect',
+  readFailed: 'Couldn’t read',
   noWorkspaceShort: 'No workspace',
   syncedShort: (time) => `Synced ${time}`,
   notRead: 'Not read yet',
@@ -1112,6 +1117,7 @@ const en = {
   unreadTip: 'These tools have sessions on this machine that the plugin can’t read yet, so the numbers above leave them out',
   lostNoTool: (name, n) => `${n} compressed ${name} ${n === 1 ? 'session isn’t' : 'sessions aren’t'} counted: this machine can’t unpack them. Install zstd, then refresh`,
   lostBroken: (name, n) => `${n} compressed ${name} ${n === 1 ? 'session' : 'sessions'} couldn’t be read and ${n === 1 ? 'isn’t' : 'aren’t'} counted`,
+  lostFile: (name, n) => `${n} ${name} session ${n === 1 ? 'file' : 'files'} couldn’t be read, so new usage in ${n === 1 ? 'it' : 'them'} isn’t counted`,
   lostNoSqlite: (name) => `${name} isn’t counted: Node on this machine is too old to read its database (22.13 or later is needed)`,
   lostDb: (name, n) => `${n} ${name} ${n === 1 ? 'database' : 'databases'} couldn’t be read this time. Showing the last numbers; the next refresh tries again`,
   githubTip: 'Open the GitHub repository in your browser',
@@ -3128,7 +3134,7 @@ function periodTitle(R, P) {
 const big = (v, fmt, id) => `<span class="num big" data-roll="${v}" data-fmt="${id}">${fmt(v)}</span>`
 
 function machineRow(m, tok, usd, all, reading) {
-  const note = `${m.archived ? L.archived : m.local ? L.thisMachine : m.wsl ? L.wsl : L.remote}${m.status === 'error' ? ` · ${L.stale}` : ''}`
+  const note = `${m.archived ? L.archived : m.local ? L.thisMachine : m.wsl ? L.wsl : L.remote}${m.status === 'error' ? ` · ${m.local ? L.staleLocal : L.stale}` : ''}`
   const text = tok ? fmtTok(tok) : reading ? L.reading : m.status === 'no-workspace' || !m.syncedAt ? L.unreadable : L.noUse
   return `<div class="drow" data-key="${esc(m.id)}"><i class="dot" style="background:${m.color}"></i><span class="cut">${esc(m.name)} <em>${note}</em></span><span class="num strong">${text}</span><span class="num soft">${tok ? fmtUsd(usd) : ''}</span><span class="num mut">${tok ? pct(tok, all) : ''}</span></div>`
 }
@@ -3655,7 +3661,7 @@ function deviceSettings(R, S) {
         <input type="checkbox" data-act="include" data-v="m:${esc(m.id)}" ${m.included ? 'checked' : ''} aria-label="${L.include(esc(m.name))}"></div>`
     }
     const x = live.get(m.id) || m, twin = m.included && m.twin && names.get(m.twin)
-    const state = twin ? L.twinShort : !m.included ? (m.local ? L.notCounted : L.off) : x.status === 'syncing' ? L.reading : x.status === 'error' ? L.connectFailed : x.status === 'no-workspace' ? L.noWorkspaceShort : x.syncedAt ? L.syncedShort(hm(x.syncedAt)) : L.notRead
+    const state = twin ? L.twinShort : !m.included ? (m.local ? L.notCounted : L.off) : x.status === 'syncing' ? L.reading : x.status === 'error' ? (m.local ? L.readFailed : L.connectFailed) : x.status === 'no-workspace' ? L.noWorkspaceShort : x.syncedAt ? L.syncedShort(hm(x.syncedAt)) : L.notRead
     const warn = m.included && !twin && (x.status === 'error' || x.status === 'no-workspace')
     return `<label class="setrow"><i style="background:${m.included ? m.color : 'var(--off)'}"></i>
       <span class="grow"><span>${esc(m.name)}</span><em>${m.local ? L.thisMachine : m.wsl ? L.wsl : L.remote}${twin ? ` · ${L.twinOf(esc(twin))}` : m.included && x.error && x.status === 'error' ? ' · ' + errorText(x.error) : ''}</em></span>
@@ -3754,7 +3760,7 @@ function unreadNote(R, S) {
 }
 
 // 没读出来的会话或数据库：说明是哪台、哪个工具、少了几个
-const LOST = { 'no-zstd': 'lostNoTool', 'bad-zstd': 'lostBroken', 'no-sqlite': 'lostNoSqlite', 'bad-db': 'lostDb' }
+const LOST = { 'no-zstd': 'lostNoTool', 'bad-zstd': 'lostBroken', 'no-sqlite': 'lostNoSqlite', 'bad-db': 'lostDb', unreadable: 'lostFile' }
 function lostNote(R, S) {
   const known = new Map(R.providers.filter((p) => p.included).map((p) => [p.id, p.name]))
   return shownMachines(R, S).flatMap((m) => Object.entries(m.providers).filter(([id, x]) => x.lost && known.has(id))

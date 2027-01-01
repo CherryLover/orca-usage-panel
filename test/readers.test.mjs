@@ -85,7 +85,7 @@ test('dsh：各种帧头都量得准（大帧、不压缩的块、可跳过的�
   const data = Buffer.concat([frame({ n: noise }), skip, frame({ z: 'a'.repeat(500000) }), frame({ s: 1 })])
   const f = log(home, 'a')
   put(f, data)
-  const got = READERS.dsh.readNew(f, 0, data.length)
+  const [got] = READERS.dsh.readNew(f, 0, data.length)
   assert.equal(got.offset, data.length)
   assert.deepEqual(got.lines.map((l) => Object.keys(JSON.parse(l))[0]), ['n', 'z', 's'])
 })

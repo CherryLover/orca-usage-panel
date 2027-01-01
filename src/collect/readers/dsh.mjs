@@ -21,7 +21,7 @@ export default {
   mode: 'lines',
   defaultHomes: (home) => [process.env.DSH_HOME, join(home, '.dsh')],
   files: (root) => walk(join(root, 'sessions'), isLog),
-  readNew: (path, offset, size) => (path.endsWith('.zstd') ? readNewFrames(path, offset, size) : readNewLines(path, offset, size)),
+  readNew: (path, offset, size) => (path.endsWith('.zstd') ? [readNewFrames(path, offset, size)] : readNewLines(path, offset, size)),
   parse(lines, st) { for (const line of lines) if (WANTED.test(line)) take(json(line), st) }
 }
 

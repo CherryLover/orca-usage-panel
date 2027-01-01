@@ -29,7 +29,7 @@ function unreadNote(R, S) {
 }
 
 // 没读出来的会话或数据库：说明是哪台、哪个工具、少了几个
-const LOST = { 'no-zstd': 'lostNoTool', 'bad-zstd': 'lostBroken', 'no-sqlite': 'lostNoSqlite', 'bad-db': 'lostDb' }
+const LOST = { 'no-zstd': 'lostNoTool', 'bad-zstd': 'lostBroken', 'no-sqlite': 'lostNoSqlite', 'bad-db': 'lostDb', unreadable: 'lostFile' }
 function lostNote(R, S) {
   const known = new Map(R.providers.filter((p) => p.included).map((p) => [p.id, p.name]))
   return shownMachines(R, S).flatMap((m) => Object.entries(m.providers).filter(([id, x]) => x.lost && known.has(id))

@@ -22,9 +22,9 @@ export default {
   mode: 'lines',
   defaultHomes: (home) => [process.env.GROK_HOME, join(home, '.grok')],
   files: (root) => subdirs(join(root, 'sessions')).flatMap(subdirs).map((d) => join(d, 'updates.jsonl')).filter(stat),
-  readNew(path, offset, size) {
-    const { lines, ...rest } = readNewLines(path, offset, size)
-    return { lines: [summaryOf(path), ...lines], ...rest }
+  * readNew(path, offset, size) {
+    yield { lines: [summaryOf(path)], offset }
+    yield* readNewLines(path, offset, size)
   },
   parse(lines, st) {
     for (const line of lines) {

@@ -17,9 +17,10 @@ export default {
   mode: 'lines',
   defaultHomes: (home) => [process.env.GEMINI_CLI_HOME, home].filter(Boolean).map((h) => join(h, '.gemini')),
   files: (root) => subdirs(join(root, 'tmp')).flatMap((d) => walk(join(d, 'chats'), (name) => /\.jsonl?$/.test(name))),
-  readNew(path, offset, size) {
-    const read = path.endsWith('.json') ? { lines: [readFileSync(path, 'utf8')], offset: 0 } : readNewLines(path, offset, size)
-    return { ...read, lines: [JSON.stringify({ where: whereOf(path) }), ...read.lines] }
+  * readNew(path, offset, size) {
+    yield { lines: [JSON.stringify({ where: whereOf(path) })], offset }
+    if (path.endsWith('.json')) yield { lines: [readFileSync(path, 'utf8')], offset: 0 }
+    else yield* readNewLines(path, offset, size)
   },
   parse(lines, st) {
     const at = new Map(st.entries.map((e, i) => [e[0], i])) // 消息 id → 在 entries 里的位置，重写的消息原地换掉

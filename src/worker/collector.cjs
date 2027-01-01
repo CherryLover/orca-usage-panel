@@ -144,18 +144,27 @@ function stat(path) {
     return null;
   }
 }
-function readNewLines(path, offset, size) {
-  if (size <= offset) return { lines: [], offset };
-  const buf2 = Buffer.alloc(size - offset);
+var CHUNK = 16 * 1024 * 1024;
+function* readNewLines(path, offset, size, chunk = CHUNK) {
   const fd = (0, import_node_fs.openSync)(path, "r");
   try {
-    (0, import_node_fs.readSync)(fd, buf2, 0, buf2.length, offset);
+    let half = [];
+    for (let at = offset, n; at < size; at += n) {
+      const buf2 = Buffer.allocUnsafe(Math.min(chunk, size - at));
+      n = (0, import_node_fs.readSync)(fd, buf2, 0, buf2.length, at);
+      if (!n) return;
+      const got = buf2.subarray(0, n), end = got.lastIndexOf(10);
+      if (end < 0) {
+        half.push(got);
+        continue;
+      }
+      const whole = Buffer.concat([...half, got.subarray(0, end)]);
+      half = [got.subarray(end + 1)];
+      yield { lines: whole.toString("utf8").split("\n"), offset: at + end + 1 };
+    }
   } finally {
     (0, import_node_fs.closeSync)(fd);
   }
-  const end = buf2.lastIndexOf(10);
-  if (end < 0) return { lines: [], offset };
-  return { lines: buf2.subarray(0, end).toString("utf8").split("\n"), offset: offset + end + 1 };
 }
 function json(line) {
   if (!line || line.charCodeAt(0) !== 123) return null;
@@ -538,11 +547,12 @@ var antigravity_default = {
   stamp: (path) => `${READER_VERSION}|${walStamp(path)}|${readExecutorSetting(path) || ""}`,
   async read(path, mtime) {
     const rows = await withDb(path, (db) => ({
-      gens: db.prepare("select data from gen_metadata order by idx").all(),
+      gens: db.prepare("select 1 from sqlite_master where name = 'gen_metadata'").get() ? db.prepare("select data from gen_metadata order by idx").all() : [],
+      // 刚建好、还没生成过的库没有这张表
       steps: safe(() => db.prepare("select metadata from steps order by idx").all(), [])
     }));
+    if (!rows) throw Object.assign(new Error("bad-db"), { code: "bad-db" });
     const st = { sid: (0, import_node_path4.basename)(path, ".db"), proj: null, title: null, entries: [] };
-    if (!rows) return st;
     const times = rows.steps.map((s) => seconds(s.metadata)).filter(Boolean).sort((a, b) => a - b);
     let execSetting;
     const fallback = () => execSetting === void 0 ? execSetting = readExecutorSetting(path) : execSetting;
@@ -824,7 +834,7 @@ var dsh_default = {
   mode: "lines",
   defaultHomes: (home) => [process.env.DSH_HOME, (0, import_node_path7.join)(home, ".dsh")],
   files: (root) => walk((0, import_node_path7.join)(root, "sessions"), isLog),
-  readNew: (path, offset, size) => path.endsWith(".zstd") ? readNewFrames(path, offset, size) : readNewLines(path, offset, size),
+  readNew: (path, offset, size) => path.endsWith(".zstd") ? [readNewFrames(path, offset, size)] : readNewLines(path, offset, size),
   parse(lines, st) {
     for (const line of lines) if (WANTED.test(line)) take(json(line), st);
   }
@@ -893,9 +903,10 @@ var gemini_default = {
   mode: "lines",
   defaultHomes: (home) => [process.env.GEMINI_CLI_HOME, home].filter(Boolean).map((h) => (0, import_node_path8.join)(h, ".gemini")),
   files: (root) => subdirs((0, import_node_path8.join)(root, "tmp")).flatMap((d) => walk((0, import_node_path8.join)(d, "chats"), (name) => /\.jsonl?$/.test(name))),
-  readNew(path, offset, size) {
-    const read = path.endsWith(".json") ? { lines: [(0, import_node_fs7.readFileSync)(path, "utf8")], offset: 0 } : readNewLines(path, offset, size);
-    return { ...read, lines: [JSON.stringify({ where: whereOf(path) }), ...read.lines] };
+  *readNew(path, offset, size) {
+    yield { lines: [JSON.stringify({ where: whereOf(path) })], offset };
+    if (path.endsWith(".json")) yield { lines: [(0, import_node_fs7.readFileSync)(path, "utf8")], offset: 0 };
+    else yield* readNewLines(path, offset, size);
   },
   parse(lines, st) {
     const at = new Map(st.entries.map((e, i) => [e[0], i]));
@@ -946,9 +957,9 @@ var grok_default = {
   mode: "lines",
   defaultHomes: (home) => [process.env.GROK_HOME, (0, import_node_path9.join)(home, ".grok")],
   files: (root) => subdirs((0, import_node_path9.join)(root, "sessions")).flatMap(subdirs).map((d) => (0, import_node_path9.join)(d, "updates.jsonl")).filter(stat),
-  readNew(path, offset, size) {
-    const { lines, ...rest } = readNewLines(path, offset, size);
-    return { lines: [summaryOf(path), ...lines], ...rest };
+  *readNew(path, offset, size) {
+    yield { lines: [summaryOf(path)], offset };
+    yield* readNewLines(path, offset, size);
   },
   parse(lines, st) {
     for (const line of lines) {
@@ -1247,6 +1258,7 @@ function touched(path) {
 // src/collect/main.mjs
 var CACHE_VERSION = 1;
 var MIN_SESSION_TOKENS = 1e3;
+var MAX_TIME = 864e13;
 var memCache = /* @__PURE__ */ new Map();
 var stampOf = (file) => {
   const s = stat(file);
@@ -1272,7 +1284,10 @@ async function collect({ home = (0, import_node_os3.homedir)(), tz = "UTC", cach
     if (!files.length && !used.has(id)) continue;
     providers[id] = { status: files.length ? "ok" : "no-data", files: files.length, orcaSessions: count(orca.records, id) };
     const read = [];
-    for (const f of files) read.push(await readFile(reader, f, cache));
+    for (const f of files) {
+      const one = await readFile(reader, f, cache);
+      if (one) read.push(one);
+    }
     units.push(...read);
     providers[id].lost = lostOf(read);
   }
@@ -1295,22 +1310,35 @@ function rootsFor(reader, home, orca) {
   return [...new Set([...reader.defaultHomes(home, orca.dirs), ...fromOrca].filter(Boolean))];
 }
 async function readFile(reader, path, cache) {
-  const s = stat(path);
   const old = cache.files[path];
-  const wal = reader.stamp ? reader.stamp(path) : void 0;
-  if (old && s && old.size === s.size && old.mtime === s.mtime && old.wal === wal) return { provider: reader.id, path, ...old, hit: true };
+  const unit = { provider: reader.id, path };
   try {
-    if (reader.mode === "file") return { provider: reader.id, path, size: s.size, mtime: s.mtime, wal, st: await reader.read(path, s ? s.mtime : Date.now()), hit: false };
-    if (path.endsWith(".zst")) return { provider: reader.id, path, size: s.size, mtime: s.mtime, wal, st: await readPacked(reader, path), hit: false };
-    const resume = old && s && s.size > old.size && old.wal === wal;
-    const st = resume ? old.st : blank2();
-    const { lines, offset } = (reader.readNew || readNewLines)(path, resume ? old.offset : 0, s ? s.size : 0);
-    reader.parse(lines, st);
-    return { provider: reader.id, path, size: s.size, mtime: s.mtime, wal, offset, st, hit: false };
+    const s = (0, import_node_fs11.statSync)(path), now = { size: s.size, mtime: Math.floor(s.mtimeMs), wal: reader.stamp ? reader.stamp(path) : void 0 };
+    if (old && old.size === now.size && old.mtime === now.mtime && old.wal === now.wal) return { ...unit, ...old, hit: true };
+    return { ...unit, ...now, ...await readAs(reader, path, now, old), hit: false };
   } catch (e) {
-    if (!LOST.includes(e.code)) throw e;
-    const last = reader.mode === "file" && old ? old : { st: blank2() };
-    return { provider: reader.id, path, ...last, lost: e.code, keep: last === old, hit: last === old };
+    if (gone(path)) return null;
+    return { ...unit, ...old || { st: blank2() }, lost: LOST.includes(e.code) ? e.code : "unreadable", keep: !!old, hit: !!old };
+  }
+}
+async function readAs(reader, path, { size, mtime, wal }, old) {
+  if (reader.mode === "file") return { st: await reader.read(path, mtime) };
+  if (path.endsWith(".zst")) return { st: await readPacked(reader, path) };
+  const resume = old && size > old.size && old.wal === wal;
+  const st = resume ? structuredClone(old.st) : blank2();
+  let offset = resume ? old.offset : 0;
+  for (const part of (reader.readNew || readNewLines)(path, offset, size)) {
+    reader.parse(part.lines, st);
+    offset = part.offset;
+  }
+  return { offset, st };
+}
+function gone(path) {
+  try {
+    (0, import_node_fs11.lstatSync)(path);
+    return false;
+  } catch (e) {
+    return e.code === "ENOENT";
   }
 }
 var LOST = ["no-zstd", "bad-zstd", "no-sqlite", "bad-db"];
@@ -1321,8 +1349,8 @@ async function readPacked(reader, path) {
   return st;
 }
 function lostOf(units) {
-  const lost = units.filter((u) => u.lost);
-  return lost.length ? { n: lost.length, why: lost[0].lost } : null;
+  const why = units.filter((u) => u.lost).map((u) => u.lost);
+  return why.length ? { n: why.length, why: new Set(why).size === 1 ? why[0] : "unreadable" } : null;
 }
 function loadCache(file) {
   const stamp = stampOf(file);
@@ -1374,7 +1402,7 @@ function summarize({ orca, providers, units, tz }) {
         if (seen.has(e[0])) continue;
         seen.add(e[0]);
       }
-      if (!(e[1] > 0)) continue;
+      if (!(e[1] > 0 && e[1] <= MAX_TIME)) continue;
       const v = (e[0] ? best.get(e[0]) : e).slice(3, 8);
       const total = totalOf(v);
       if (!total) continue;
@@ -1447,7 +1475,7 @@ function session2(map, u, sid) {
   if (!s) map.set(key, s = { p: u.provider, sid, title: null, proj: null, days: {}, models: {}, byModel: /* @__PURE__ */ new Map(), total: 0, last: 0 });
   const main2 = u.st.main ?? (0, import_node_path14.basename)(u.path).startsWith(sid);
   if (u.st.title && (main2 || !s.title)) s.title = u.st.title;
-  if (u.st.proj && (main2 || !s.proj)) s.proj = (0, import_node_path14.basename)(u.st.proj);
+  if (typeof u.st.proj === "string" && u.st.proj && (main2 || !s.proj)) s.proj = (0, import_node_path14.basename)(u.st.proj);
   return s;
 }
 function linkOrca(sessions, orca) {
